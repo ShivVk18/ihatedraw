@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Single local user for now; every workspace row belongs to a user so that
+/// multi-user support can be added without a data migration.
+model User {
+  id        String     @id @default(cuid())
+  name          String
+  /// Display name of the user's workspace (shown in the sidebar switcher).
+  workspaceName String     @default("My Workspace")
+  createdAt     DateTime   @default(now())
+  folders       Folder[]
+  drawings      Drawing[]
+  activity      Activity[]
+}
+
+model Folder {
+  id          String    @id @default(cuid())
+  name        String
+  description String    @default("")
+  /// Palette key (see FOLDER_COLORS in src/lib/contracts.ts).
+  color       String    @default("stone")
+  /// Icon key (see FOLDER_ICONS in src/lib/contracts.ts).
+  icon        String    @default("folder")
+  isPinned    Boolean   @default(false)
+  /// Blob-storage key of an optional cover image.
+  coverKey    String?
+  /// Set when the folder is in the trash. Its contents are hidden with it.
+  deletedAt   DateTime?
+  parentId  String?
+  parent    Folder?   @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Folder[]  @relation("FolderTree")
+  ownerId   String
+  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drawings  Drawing[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([ownerId, parentId])
+}
+
+model Drawing {
+  id           String        @id @default(cuid())
+  title        String
+  folderId     String?
+  folder       Folder?       @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  ownerId      String
+  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Excalidraw elements + persisted appState. Binary files live in DrawingFile/blob storage.
+  sceneData    Json
+  /// Monotonic revision used for optimistic concurrency on save.
+  version      Int           @default(1)
+  /// Blob-storage key of the PNG thumbnail (null until first render).
+  thumbnailKey String?
+  isFavorite   Boolean       @default(false)
+  lastOpenedAt DateTime?
+  /// Set when the drawing is in the trash.
+  deletedAt    DateTime?
+  files        DrawingFile[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([ownerId, folderId])
+  @@index([ownerId, lastOpenedAt])
+}
+
+/// An Excalidraw BinaryFile (e.g. pasted image). Bytes are stored on disk under `storageKey`.
+model DrawingFile {
+  drawingId  String
+  drawing    Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  /// Excalidraw's FileId (content hash) – unique per drawing.
+  fileId     String
+  mimeType   String
+  size       Int
+  storageKey String
+  createdAt  DateTime @default(now())
+
+  @@id([drawingId, fileId])
+}
+
+enum ActivityType {
+  FOLDER_CREATED
+  FOLDER_RENAMED
+  FOLDER_MOVED
+  FOLDER_DELETED
+  FOLDER_TRASHED
+  FOLDER_RESTORED
+  DRAWING_CREATED
+  DRAWING_RENAMED
+  DRAWING_MOVED
+  DRAWING_DUPLICATED
+  DRAWING_DELETED
+  DRAWING_TRASHED
+  DRAWING_RESTORED
+  DRAWING_IMPORTED
+  DRAWING_EDITED
+}
+
+/// Append-only log for the "Recent activity" feed. No FK to the target so that
+/// entries survive deletion of the item they describe.
+model Activity {
+  id         String       @id @default(cuid())
+  ownerId    String
+  owner      User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  type       ActivityType
+  targetId   String
+  targetName String
+  createdAt  DateTime     @default(now())
+
+  @@index([ownerId, createdAt])
+}
