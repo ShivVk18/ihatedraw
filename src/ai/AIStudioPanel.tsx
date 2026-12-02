@@ -23,17 +23,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AI_PROVIDERS, useBYOKStore, type AIProviderId } from "./key-store";
-import { AIProviderError, generateStructuredDiagram } from "./providers";
-import {
-  compileStructuredDiagram,
-  summarizeElementsForAI,
-  type AIStage,
-} from "./compiler";
-import {
-  AIConstructionController,
-  type AICursorState,
-  type ConstructionStatus,
-} from "./construction-controller";
+import { AIProviderError, streamStructuredDiagram } from "./providers";
+import { summarizeElementsForAI, type AIStage } from "./compiler";
+import { type AICursorState, type ConstructionStatus } from "./construction-controller";
+import { StreamingConstructionSession } from "./streaming-session";
 import {
   DEFAULT_CONSTRUCTION_PREFS,
   isReducedMotionActive,
@@ -75,7 +68,7 @@ export interface AIStudioPanelProps {
   initialPrompt?: string;
   selectedElements: readonly ExcalidrawElement[];
   onClose: () => void;
-  onApplyElements: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
+  onApplyElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
   onRemoveElementsById: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
@@ -89,7 +82,6 @@ export function AIStudioPanel({
   initialPrompt,
   selectedElements,
   onClose,
-  onApplyElements,
   onUpsertElements,
   onRemoveElementsById,
   onCursorUpdate,
@@ -120,7 +112,7 @@ export function AIStudioPanel({
   const [explanation, setExplanation] = useState<string | null>(null);
   const [lastGeneratedIds, setLastGeneratedIds] = useState<string[]>([]);
   const abortRef = useRef<AbortController | null>(null);
-  const controllerRef = useRef<AIConstructionController | null>(null);
+  const sessionRef = useRef<StreamingConstructionSession | null>(null);
 
   useEffect(() => {
     void loadConstructionPrefs().then(setPrefs);
@@ -128,7 +120,8 @@ export function AIStudioPanel({
 
   useEffect(() => {
     return () => {
-      controllerRef.current?.cancel();
+      abortRef.current?.abort();
+      sessionRef.current?.cancel();
     };
   }, []);
 
@@ -159,82 +152,82 @@ export function AIStudioPanel({
     }
 
     abortRef.current?.abort();
-    controllerRef.current?.cancel();
+    sessionRef.current?.cancel();
     const abort = new AbortController();
     abortRef.current = abort;
 
     setErrorMsg(null);
     setExplanation(null);
-    setConstructionStatus("idle");
+    setConstructionStatus("running");
+    setConstructionAction("Planning diagram…");
     setStage("understanding");
+
+    const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
+    if (replaceMode === "replace_selected" && selectedElements.length > 0) {
+      onRemoveElementsById(selectedElements.map((e) => e.id));
+    }
+
+    const session = new StreamingConstructionSession(
+      mode,
+      prefs,
+      isReducedMotionActive(prefs),
+      {
+        onUpsertElements: (batch) => {
+          onUpsertElements(batch);
+          setLastGeneratedIds(session.getConstructedIds());
+        },
+        onRemoveElements: onRemoveElementsById,
+        onCursorUpdate,
+        onAwarenessBroadcast,
+        onExplanation: (text) => setExplanation(text),
+        onStatusChange: (status, actionLabel) => {
+          setConstructionStatus(status);
+          setConstructionAction(actionLabel ?? "");
+          if (status === "completed") {
+            setLastGeneratedIds(session.getConstructedIds());
+            setStage("done");
+          }
+          if (status === "cancelled") setStage("cancelled");
+        },
+      },
+    );
+    sessionRef.current = session;
 
     try {
       const contextSummary =
         selectedElements.length > 0 ? summarizeElementsForAI(selectedElements) : undefined;
 
-      setStage("structuring");
-      const structured = await generateStructuredDiagram({
-        provider: activeProvider,
-        apiKey: currentKey,
-        model: currentModel,
-        customBaseUrl,
-        mode,
-        prompt: prompt.trim() || "Explain these selected elements.",
-        contextSummary,
-        signal: abort.signal,
-      });
-
-      if (mode === "explain" || structured.explanation) {
-        setExplanation(structured.explanation ?? "No explanation returned.");
-        setStage("done");
-        return;
-      }
-
-      setStage("layout");
-      const compiled = compileStructuredDiagram(structured, mode);
-      const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
-      if (replaceMode === "replace_selected" && selectedElements.length > 0) {
-        onRemoveElementsById(selectedElements.map((e) => e.id));
-      }
-
-      const ids = compiled.allElements.map((e) => e.id);
-      setLastGeneratedIds(ids);
-
-      const ctrl = new AIConstructionController(
-        compiled,
-        prefs,
-        isReducedMotionActive(prefs),
+      setStage("nodes");
+      await streamStructuredDiagram(
         {
-          onApplyElements: (batch) => {
-            if (prefs.style === "instant" || isReducedMotionActive(prefs)) {
-              onApplyElements(batch, "append");
-            } else {
-              onUpsertElements(batch);
-            }
-          },
-          onRemoveElements: onRemoveElementsById,
-          onCursorUpdate,
-          onAwarenessBroadcast,
-          onStatusChange: (status, actionLabel) => {
-            setConstructionStatus(status);
-            setConstructionAction(actionLabel ?? "");
-            if (status === "completed") setStage("done");
-            if (status === "cancelled") setStage("cancelled");
-          },
+          provider: activeProvider,
+          apiKey: currentKey,
+          model: currentModel,
+          customBaseUrl,
+          mode,
+          prompt: prompt.trim() || "Explain these selected elements.",
+          contextSummary,
+          signal: abort.signal,
+        },
+        (event) => {
+          session.enqueueEvent(event);
         },
       );
-      controllerRef.current = ctrl;
-      setStage("nodes");
-      ctrl.start();
+      session.markStreamCompleted();
     } catch (err) {
+      // Preserve any valid objects already created before the failure.
+      setLastGeneratedIds(session.getConstructedIds());
       if (err instanceof AIProviderError && err.code === "ABORTED") {
+        session.cancel();
         setStage("cancelled");
         return;
       }
       if (err instanceof DOMException && err.name === "AbortError") {
+        session.cancel();
         setStage("cancelled");
         return;
       }
+      session.cancel();
       setErrorMsg(err instanceof Error ? err.message : "AI generation failed.");
       setStage("error");
     }
@@ -242,12 +235,13 @@ export function AIStudioPanel({
 
   const handleCancel = () => {
     abortRef.current?.abort();
-    controllerRef.current?.cancel();
+    sessionRef.current?.cancel();
     setStage("cancelled");
   };
 
   const handleUndoGenerated = () => {
-    controllerRef.current?.cancel();
+    abortRef.current?.abort();
+    sessionRef.current?.cancel();
     if (lastGeneratedIds.length === 0) return;
     onRemoveElementsById(lastGeneratedIds);
     setLastGeneratedIds([]);
@@ -578,7 +572,7 @@ export function AIStudioPanel({
                 <button
                   type="button"
                   aria-label="Pause construction"
-                  onClick={() => controllerRef.current?.pause()}
+                  onClick={() => sessionRef.current?.pause()}
                   className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   <Pause className="size-3" />
@@ -588,7 +582,7 @@ export function AIStudioPanel({
                 <button
                   type="button"
                   aria-label="Resume construction"
-                  onClick={() => controllerRef.current?.resume()}
+                  onClick={() => sessionRef.current?.resume()}
                   className="grid size-6 place-items-center rounded text-brand-ink hover:bg-brand-soft"
                 >
                   <Play className="size-3" />
@@ -598,7 +592,7 @@ export function AIStudioPanel({
                 <button
                   type="button"
                   aria-label="Skip animation"
-                  onClick={() => controllerRef.current?.skip()}
+                  onClick={() => sessionRef.current?.skip()}
                   className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
                 >
                   <FastForward className="size-3" />
@@ -645,7 +639,10 @@ export function AIStudioPanel({
                   type="button"
                   variant="ghost"
                   size="xs"
-                  onClick={() => controllerRef.current?.replay()}
+                  onClick={() => {
+                    if (lastGeneratedIds.length > 0) onRemoveElementsById(lastGeneratedIds);
+                    void handleGenerate();
+                  }}
                 >
                   <RotateCcw className="size-3" /> Replay
                 </Button>
