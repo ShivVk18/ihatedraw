@@ -8,8 +8,8 @@ import {
   Loader2,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   Undo2,
+  Wand2,
   X,
 } from "lucide-react";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
@@ -204,18 +204,18 @@ export function AIStudioPanel({
 
   return (
     <section
-      aria-label="AI Studio"
+      aria-label="AI Create"
       data-testid="ai-studio-panel"
-      className="pointer-events-auto absolute top-3 left-16 z-20 flex w-[340px] max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-2xl border border-hairline bg-surface/98 shadow-float backdrop-blur-xs animate-in fade-in-0 slide-in-from-left-2"
+      className="pointer-events-auto absolute top-3 left-[164px] z-20 flex w-[328px] max-w-[calc(100vw-11rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-lift"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-hairline px-3.5 py-2.5">
+      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
         <div className="flex items-center gap-2">
-          <span className="grid size-6 place-items-center rounded-lg bg-brand-soft text-brand-ink">
-            <Sparkles className="size-3.5" />
+          <span className="grid size-6 place-items-center rounded-md bg-brand-soft text-brand-ink">
+            <Wand2 className="size-3.5" />
           </span>
           <div>
-            <div className="text-[13px] font-semibold leading-tight">AI Studio</div>
+            <div className="text-[12.5px] font-semibold leading-tight">AI Create</div>
             <div className="text-[10.5px] text-muted-foreground">
               {providerPreset.label} · {currentModel}
             </div>
@@ -465,7 +465,7 @@ export function AIStudioPanel({
             disabled={isBusy || (!prompt.trim() && mode !== "explain")}
             onClick={() => void handleGenerate()}
           >
-            <Sparkles className="size-3.5" />
+            <Wand2 className="size-3.5" />
             {isBusy ? "Generating…" : "Generate"}
           </Button>
         </div>

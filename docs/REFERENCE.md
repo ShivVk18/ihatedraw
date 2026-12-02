@@ -39,28 +39,21 @@ SketchAI is an infinite, AI-native, collaborative visual workspace where users c
    - Save status indicator (`Saved`, `Unsaved`, `Saving…`, `Offline`, `Conflict`).
    - Search (`⌘K`), Share button, Export menu, Focus Mode (`⌘.`), and Theme toggle.
 2. **Left Vertical Toolbar**:
-   - Compact floating vertical dock on the left edge of the canvas:
-     - `Select` (`V` / `1`)
-     - `Hand / Pan` (`H`)
-     - `Pen / Freedraw` (`P` / `7`)
-     - `Rectangle` (`R` / `2`)
-     - `Circle / Ellipse` (`O` / `4`)
-     - `Diamond` (`D` / `3`)
-     - `Arrow / Connector` (`A` / `5`)
-     - `Text` (`T` / `8`)
-     - `Image Upload` (`I` / `9`)
-     - Divider
-     - `AI Create` (opens floating AI Studio popover)
-     - `Layers / Objects` (toggles compact object inspector)
-     - `More Tools` (Line, Frame, Eraser, Laser)
-3. **Center Infinite Canvas**:
+   - Named, logically grouped vertical tool rail on the left edge with subtle keyboard shortcut hints:
+     - **Navigation**: `Select` (`V`), `Hand` (`H`)
+     - **Create**: `Draw` (`P`), `Shape` (`R` Rectangle / `O` Circle / `D` Diamond / `L` Line), `Text` (`T`), `Connector` (`A`), `Image` (`9`)
+     - **Assist & Structure**: `AI Create` (`⌘J`, independent canvas tool opening a compact floating prompt), `Layers`
+3. **Right Contextual Inspector**:
+   - Appears contextually when objects are selected or when `Layers` is toggled—never shows a permanent AI generation form.
+   - **Style tab**: Adapts by selected object type (Stroke, Fill, Width, Style, Corner radius, Font size, Alignment, Opacity, Layer order).
+   - **AI tab**: Contextual AI-assisted editing (`Edit`, `Expand`, `Restyle`, `Explain`) for selected elements.
+   - **Layers tab**: Object stack and selection navigation.
+4. **Center Infinite Canvas**:
    - Dotted paper background (`paper-dots`), smooth wheel/trackpad pan & zoom.
-   - Contextual floating style/action toolbar when objects are selected (including quick AI actions: Edit, Expand, Restyle, Explain).
-   - Bottom-right / bottom-left compact Zoom Controls + collapsible Minimap.
-4. **AI Studio Interface**:
-   - **Hidden by default**—never permanently consumes canvas space.
-   - Triggered via the Left Toolbar (`AI Create`), shortcut, or contextual selection popover.
-   - Floating panel with mode selector (Diagram, Flowchart, Mindmap, Illustration), prompt input, BYOK provider/model badge, and real stage-driven progress indicator.
+   - Contextual floating selection bar (`AI Edit`, `Expand`, `Restyle`, `Explain`, `Delete`).
+   - Bottom-right compact Zoom Controls + collapsible Minimap.
+5. **AI Create Interface**:
+   - **Hidden by default**—triggered as an independent tool (`AI Create` / `⌘J`), opening a compact floating prompt popover.
 
 ### Private vs. Shared Document Experience
 - **Private**: Local-first IndexedDB + optional cloud sync to `local-user` / authenticated owner. Badge reads `Private`. No WebSocket connection opened.

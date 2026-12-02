@@ -1,6 +1,6 @@
 "use client";
 
-import { Expand, HelpCircle, Palette, Sparkles, Trash2 } from "lucide-react";
+import { Expand, HelpCircle, Palette, Trash2, Wand2 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export type AiContextAction = "edit" | "expand" | "restyle" | "explain";
@@ -20,7 +20,7 @@ export function SelectionBar({ selectedCount, onAiAction, onDeleteSelected, read
       role="toolbar"
       aria-label="Selection actions"
       data-testid="selection-bar"
-      className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-hairline bg-surface/95 px-1.5 py-1 shadow-lift backdrop-blur-xs animate-in fade-in-0 slide-in-from-top-1"
+      className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-hairline bg-surface px-1.5 py-1 shadow-card"
     >
       <span className="px-2 text-[11.5px] font-medium text-muted-foreground">
         {selectedCount} {selectedCount === 1 ? "object" : "objects"}
@@ -34,7 +34,7 @@ export function SelectionBar({ selectedCount, onAiAction, onDeleteSelected, read
             onClick={() => onAiAction("edit")}
             className="flex h-7 items-center gap-1.5 rounded-lg px-2 text-[12px] font-medium text-brand-ink hover:bg-brand-soft"
           >
-            <Sparkles className="size-3.5" />
+            <Wand2 className="size-3.5" />
             <span>AI Edit</span>
           </button>
         </TooltipTrigger>
