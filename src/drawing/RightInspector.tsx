@@ -58,10 +58,6 @@ export interface RightInspectorProps {
   allElements: readonly ExcalidrawElement[];
   layersOpen: boolean;
   activeTab: InspectorTab;
-  gridStyle: GridStyle;
-  snapToGrid: boolean;
-  onGridStyleChange: (style: GridStyle) => void;
-  onSnapToGridChange: (snap: boolean) => void;
   onTabChange: (tab: InspectorTab) => void;
   onCloseLayers: () => void;
   onUpdateSelected: (patch: Record<string, unknown>) => void;
@@ -110,10 +106,6 @@ export function RightInspector({
   allElements,
   layersOpen,
   activeTab,
-  gridStyle,
-  snapToGrid,
-  onGridStyleChange,
-  onSnapToGridChange,
   onTabChange,
   onCloseLayers,
   onUpdateSelected,
@@ -137,7 +129,7 @@ export function RightInspector({
   if (!visible) return null;
 
   const effectiveTab: InspectorTab =
-    !hasSelection && activeTab === "ai" ? "layers" : activeTab;
+    !hasSelection ? "layers" : activeTab;
 
   const first = selectedElements[0];
   const types = new Set(selectedElements.map((e) => e.type));
@@ -195,19 +187,21 @@ export function RightInspector({
       {/* Header / Contextual Tabs */}
       <div className="flex items-center justify-between border-b border-hairline px-2 py-1.5">
         <div className="flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => onTabChange("properties")}
-            className={cn(
-              "flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition-colors",
-              effectiveTab === "properties"
-                ? "bg-sunken text-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <SlidersHorizontal className="size-3" />
-            {hasSelection ? "Properties" : "Canvas"}
-          </button>
+          {hasSelection && (
+            <button
+              type="button"
+              onClick={() => onTabChange("properties")}
+              className={cn(
+                "flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition-colors",
+                effectiveTab === "properties"
+                  ? "bg-sunken text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <SlidersHorizontal className="size-3" />
+              Properties
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onTabChange("layers")}
@@ -249,44 +243,6 @@ export function RightInspector({
           </button>
         )}
       </div>
-
-      {/* Canvas Settings when nothing is selected */}
-      {effectiveTab === "properties" && !hasSelection && (
-        <div className="space-y-4 p-3 text-[12px]">
-          <div>
-            <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
-              <Grid3X3 className="size-3.5" /> Paper Grid
-            </div>
-            <div className="grid grid-cols-4 gap-1">
-              {(["crosshair", "dots", "lines", "none"] as const).map((style) => (
-                <button
-                  key={style}
-                  type="button"
-                  onClick={() => onGridStyleChange(style)}
-                  className={cn(
-                    "h-7 rounded border text-[10.5px] font-medium capitalize",
-                    gridStyle === style
-                      ? "border-brand bg-brand-soft text-brand-ink"
-                      : "border-hairline text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {style === "crosshair" ? "Cross" : style}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <label className="flex cursor-pointer items-center justify-between rounded border border-hairline px-2.5 py-2">
-            <span className="text-[12px] font-medium">Snap to grid &amp; objects</span>
-            <input
-              type="checkbox"
-              checked={snapToGrid}
-              onChange={(e) => onSnapToGridChange(e.target.checked)}
-              className="accent-[var(--brand)]"
-            />
-          </label>
-        </div>
-      )}
 
       {/* Properties Tab (Object selected) */}
       {effectiveTab === "properties" && hasSelection && first && (
@@ -483,37 +439,109 @@ export function RightInspector({
               </div>
             )}
 
-            {/* Connector Arrowhead */}
+            {/* Connector Routing, Arrowheads & Connection Points */}
             {hasConnector && "endArrowhead" in first && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  Endpoint
+              <div className="space-y-2.5">
+                <div>
+                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+                    Routing
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSelected({ elbowed: false })}
+                      className={cn(
+                        "h-7 rounded border text-[11px]",
+                        !("elbowed" in first && first.elbowed)
+                          ? "border-brand bg-brand-soft text-brand-ink"
+                          : "border-hairline text-muted-foreground",
+                      )}
+                    >
+                      Straight
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSelected({ elbowed: true })}
+                      className={cn(
+                        "h-7 rounded border text-[11px]",
+                        "elbowed" in first && first.elbowed
+                          ? "border-brand bg-brand-soft text-brand-ink"
+                          : "border-hairline text-muted-foreground",
+                      )}
+                    >
+                      Elbowed
+                    </button>
+                  </div>
                 </div>
-                <div className="grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSelected({ endArrowhead: "arrow" })}
-                    className={cn(
-                      "h-7 rounded border text-[11px]",
-                      first.endArrowhead === "arrow"
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline text-muted-foreground",
-                    )}
-                  >
-                    Arrow
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSelected({ endArrowhead: null })}
-                    className={cn(
-                      "h-7 rounded border text-[11px]",
-                      first.endArrowhead === null
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline text-muted-foreground",
-                    )}
-                  >
-                    None
-                  </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+                      Start
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSelected({ startArrowhead: null })}
+                        className={cn(
+                          "h-7 rounded border text-[10.5px]",
+                          first.startArrowhead === null
+                            ? "border-brand bg-brand-soft text-brand-ink"
+                            : "border-hairline text-muted-foreground",
+                        )}
+                      >
+                        None
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSelected({ startArrowhead: "arrow" })}
+                        className={cn(
+                          "h-7 rounded border text-[10.5px]",
+                          first.startArrowhead === "arrow"
+                            ? "border-brand bg-brand-soft text-brand-ink"
+                            : "border-hairline text-muted-foreground",
+                        )}
+                      >
+                        Arrow
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+                      End
+                    </div>
+                    <div className="grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSelected({ endArrowhead: "arrow" })}
+                        className={cn(
+                          "h-7 rounded border text-[10.5px]",
+                          first.endArrowhead === "arrow"
+                            ? "border-brand bg-brand-soft text-brand-ink"
+                            : "border-hairline text-muted-foreground",
+                        )}
+                      >
+                        Arrow
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateSelected({ endArrowhead: null })}
+                        className={cn(
+                          "h-7 rounded border text-[10.5px]",
+                          first.endArrowhead === null
+                            ? "border-brand bg-brand-soft text-brand-ink"
+                            : "border-hairline text-muted-foreground",
+                        )}
+                      >
+                        None
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between rounded border border-hairline bg-sunken/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
+                  <span>Start: {first.startBinding ? "Bound" : "Free"}</span>
+                  <span>End: {first.endBinding ? "Bound" : "Free"}</span>
                 </div>
               </div>
             )}
@@ -580,6 +608,37 @@ export function RightInspector({
                         {f.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+                    Weight
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["regular", "medium", "bold"] as const).map((w) => {
+                      const currentWeight =
+                        ((first.customData as Record<string, unknown> | undefined)?.fontWeight as string | undefined) ??
+                        "regular";
+                      return (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSelected({
+                              customData: { ...(first.customData ?? {}), fontWeight: w },
+                            })
+                          }
+                          className={cn(
+                            "h-7 rounded border text-[11px] capitalize",
+                            currentWeight === w
+                              ? "border-brand bg-brand-soft text-brand-ink"
+                              : "border-hairline text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {w}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2">

@@ -130,7 +130,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [compactRail, setCompactRail] = useState(true);
     const [gridStyle, setGridStyle] = useState<GridStyle>("crosshair");
     const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
-    const [snapToGrid, setSnapToGrid] = useState(true);
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
@@ -760,13 +759,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             allElements={canvasElements}
             layersOpen={layersOpen}
             activeTab={inspectorTab}
-            gridStyle={gridStyle}
-            snapToGrid={snapToGrid}
-            onGridStyleChange={setGridStyle}
-            onSnapToGridChange={(snap) => {
-              setSnapToGrid(snap);
-              apiRef.current?.updateScene({ appState: { objectsSnapModeEnabled: snap } });
-            }}
             onTabChange={setInspectorTab}
             onCloseLayers={() => setLayersOpen(false)}
             onUpdateSelected={handleUpdateSelected}
