@@ -43,6 +43,11 @@ import { AICommandPalette } from "@/ai/AICommandPalette";
 import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
 import { AICursorOverlay } from "@/ai/AICursorOverlay";
 import type { AICursorState } from "@/ai/construction-controller";
+import { CanvasCommandExecutor, type CommandExecutionResult } from "@/ai/commands/executor";
+import { parseDeterministicCommand } from "@/ai/commands/local-parser";
+import { planCanvasCommandWithLLM } from "@/ai/commands/llm-planner";
+import type { CanvasCommand } from "@/ai/commands/schema";
+import { useBYOKStore } from "@/ai/key-store";
 import type { AIGenerationMode } from "@/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
 import { LiveCursors } from "@/collab/LiveCursors";
@@ -146,6 +151,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
+    const [commandStatus, setCommandStatus] = useState<CommandExecutionResult | null>(null);
+    const lastAiElementIdsRef = useRef<string[]>([]);
+    const pendingAmbiguousCommandRef = useRef<CanvasCommand | null>(null);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
     const collabRef = useRef<YjsCollabRoom | null>(null);
     const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
@@ -617,7 +625,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         return el;
       });
       const added = batch.filter((el) => !seen.has(el.id));
-      ex.updateScene({ elements: [...updated, ...added] });
+      ex.updateScene({ elements: [...updated, ...added], captureUpdate: "NEVER" });
       if (added.length > 0) {
         ex.scrollToContent(added, { fitToContent: false, animate: true });
       }
@@ -642,13 +650,123 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             ? [...existing.filter((el) => !sel[el.id]), ...newElements]
             : [...existing, ...newElements];
         const nextSelected = Object.fromEntries(newElements.map((el) => [el.id, true as const]));
+        lastAiElementIdsRef.current = newElements.map((el) => el.id);
         ex.updateScene({
           elements: merged,
           appState: { selectedElementIds: nextSelected },
+          captureUpdate: "IMMEDIATELY",
         });
         ex.scrollToContent(newElements, { fitToContent: true, animate: true });
       },
       [],
+    );
+
+    const commandExecutorRef = useRef<CanvasCommandExecutor | null>(null);
+    const getCommandExecutor = useCallback(() => {
+      if (!commandExecutorRef.current) {
+        commandExecutorRef.current = new CanvasCommandExecutor({
+          getElements: () => apiRef.current?.getSceneElements() ?? [],
+          getSelectedIds: () => apiRef.current?.getAppState().selectedElementIds ?? {},
+          updateScene: ({ elements: nextEls, selectedIds: nextSel, captureUpdate }) => {
+            const ex = apiRef.current;
+            if (!ex) return;
+            ex.updateScene({
+              elements: nextEls,
+              appState:
+                nextSel !== undefined
+                  ? {
+                      selectedElementIds: Object.fromEntries(
+                        Object.entries(nextSel)
+                          .filter(([, v]) => v)
+                          .map(([k]) => [k, true as const]),
+                      ),
+                    }
+                  : undefined,
+              captureUpdate: captureUpdate ?? "IMMEDIATELY",
+            });
+          },
+          undo: () => collabRef.current?.undo() ?? false,
+          redo: () => collabRef.current?.redo() ?? false,
+          getLastAiElementIds: () => lastAiElementIdsRef.current,
+          clearLastAiElementIds: () => {
+            lastAiElementIdsRef.current = [];
+          },
+          onExpandSection: (targetIds, prompt) => {
+            if (targetIds.length > 0) {
+              apiRef.current?.updateScene({
+                appState: {
+                  selectedElementIds: Object.fromEntries(targetIds.map((id) => [id, true as const])),
+                },
+              });
+            }
+            setAiInitialMode("expand");
+            setAiInitialPrompt(prompt ?? "Expand selection with related nodes");
+            if (!aiOpen) onToggleAi?.();
+          },
+        });
+      }
+      return commandExecutorRef.current;
+    }, [aiOpen, onToggleAi]);
+
+    const executeCanvasCommand = useCallback(
+      async (command: CanvasCommand) => {
+        const res = await getCommandExecutor().execute(command);
+        if (res.status === "ambiguous") {
+          pendingAmbiguousCommandRef.current = command;
+        } else {
+          pendingAmbiguousCommandRef.current = null;
+        }
+        setCommandStatus(res);
+      },
+      [getCommandExecutor],
+    );
+
+    const handleExecutePrompt = useCallback(
+      async (prompt: string): Promise<boolean> => {
+        const ex = apiRef.current;
+        const elements = ex?.getSceneElements() ?? [];
+        const sel = ex?.getAppState().selectedElementIds ?? {};
+        const hasSel = Object.values(sel).some(Boolean);
+
+        const localCmd = parseDeterministicCommand(prompt, hasSel);
+        if (localCmd) {
+          await executeCanvasCommand(localCmd);
+          return true;
+        }
+
+        const byok = useBYOKStore.getState();
+        const apiKey = byok.keys[byok.activeProvider] ?? "";
+        if (apiKey || byok.activeProvider === "custom") {
+          const planned = await planCanvasCommandWithLLM({
+            provider: byok.activeProvider,
+            apiKey,
+            model: byok.models[byok.activeProvider],
+            customBaseUrl: byok.customBaseUrl,
+            prompt,
+            elements,
+            selectedIds: sel,
+          });
+          if (planned.kind === "command") {
+            await executeCanvasCommand(planned.command);
+            return true;
+          }
+        }
+        return false;
+      },
+      [executeCanvasCommand],
+    );
+
+    const handleSelectCandidate = useCallback(
+      async (candidateId: string) => {
+        const pending = pendingAmbiguousCommandRef.current;
+        if (!pending) return;
+        const nextCmd = {
+          ...pending,
+          ...("target" in pending ? { target: { kind: "by_ids" as const, ids: [candidateId] } } : {}),
+        } as CanvasCommand;
+        await executeCanvasCommand(nextCmd);
+      },
+      [executeCanvasCommand],
     );
 
     // Capture Cmd/Ctrl+K inside the editor for the AI Command Palette.
@@ -802,6 +920,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
               setAiInitialPrompt(presetPrompt);
               if (!aiOpen) onToggleAi?.();
             }}
+            onExecuteDirectCommand={(cmd) => {
+              void executeCanvasCommand(cmd);
+            }}
           />
 
           <LiveCursors peers={peers} />
@@ -821,6 +942,18 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             <AskSketchAIBar
               hasSelection={selectedElements.length > 0}
               onOpenPalette={() => setAiPaletteOpen(true)}
+              onExecutePrompt={handleExecutePrompt}
+              commandStatus={commandStatus}
+              onConfirmCommand={(cmd) => {
+                void executeCanvasCommand(cmd);
+              }}
+              onSelectCandidate={(candidateId) => {
+                void handleSelectCandidate(candidateId);
+              }}
+              onUndoCommand={() => {
+                void executeCanvasCommand({ type: "undo" });
+              }}
+              onDismissStatus={() => setCommandStatus(null)}
               onQuickAction={(mode, presetPrompt) => {
                 setAiInitialMode(mode);
                 setAiInitialPrompt(presetPrompt);

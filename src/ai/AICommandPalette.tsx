@@ -8,6 +8,9 @@ import {
   Minimize2,
   Network,
   Presentation,
+  RotateCcw,
+  RotateCw,
+  Trash2,
   Wand2,
 } from "lucide-react";
 import {
@@ -18,6 +21,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import type { CanvasCommand } from "./commands/schema";
 import type { AIGenerationMode } from "./schema";
 
 export interface AICommandPaletteProps {
@@ -25,6 +29,7 @@ export interface AICommandPaletteProps {
   hasSelection: boolean;
   onOpenChange: (open: boolean) => void;
   onRunCommand: (mode: AIGenerationMode, presetPrompt?: string, switchSlides?: boolean) => void;
+  onExecuteDirectCommand?: (command: CanvasCommand) => void;
 }
 
 export function AICommandPalette({
@@ -32,10 +37,16 @@ export function AICommandPalette({
   hasSelection,
   onOpenChange,
   onRunCommand,
+  onExecuteDirectCommand,
 }: AICommandPaletteProps) {
   const trigger = (mode: AIGenerationMode, presetPrompt?: string, switchSlides = false) => {
     onOpenChange(false);
     onRunCommand(mode, presetPrompt, switchSlides);
+  };
+
+  const runDirect = (command: CanvasCommand) => {
+    onOpenChange(false);
+    onExecuteDirectCommand?.(command);
   };
 
   return (
@@ -89,6 +100,32 @@ export function AICommandPalette({
             <span>Turn canvas into slides</span>
           </CommandItem>
         </CommandGroup>
+
+        {onExecuteDirectCommand && (
+          <CommandGroup heading="Canvas Commands">
+            <CommandItem onSelect={() => runDirect({ type: "undo" })}>
+              <RotateCcw className="size-4" /> Undo last action
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "redo" })}>
+              <RotateCw className="size-4" /> Redo action
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "undo_last_ai" })}>
+              <RotateCcw className="size-4" /> Undo last AI diagram
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "reorganize_diagram", direction: "DOWN" })}>
+              <Network className="size-4" /> Reorganize diagram (vertical)
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "change_layout_direction", direction: "RIGHT" })}>
+              <Network className="size-4" /> Make diagram horizontal
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "delete_connectors" })}>
+              <Trash2 className="size-4" /> Remove all connectors
+            </CommandItem>
+            <CommandItem onSelect={() => runDirect({ type: "clear_canvas" })}>
+              <Trash2 className="size-4 text-danger" /> Clear canvas
+            </CommandItem>
+          </CommandGroup>
+        )}
       </CommandList>
     </CommandDialog>
   );
