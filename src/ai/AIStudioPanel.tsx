@@ -22,11 +22,18 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { AI_PROVIDERS, useBYOKStore, type AIProviderId } from "./key-store";
+import {
+  AI_PROVIDERS,
+  isHigherLatencyModel,
+  useBYOKStore,
+  type AIProviderId,
+  type GenerationQualityMode,
+} from "./key-store";
 import { AIProviderError, streamStructuredDiagram } from "./providers";
 import { summarizeElementsForAI, type AIStage } from "./compiler";
 import { type AICursorState, type ConstructionStatus } from "./construction-controller";
 import { StreamingConstructionSession } from "./streaming-session";
+import { GenerationMetricsTracker, type GenerationMetricsSnapshot } from "./perf-metrics";
 import {
   DEFAULT_CONSTRUCTION_PREFS,
   isReducedMotionActive,
@@ -101,6 +108,7 @@ export function AIStudioPanel({
   } = useBYOKStore();
 
   const [mode, setMode] = useState<AIGenerationMode>(initialMode ?? "diagram");
+  const [qualityMode, setQualityMode] = useState<GenerationQualityMode>("fast");
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -111,6 +119,7 @@ export function AIStudioPanel({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [lastGeneratedIds, setLastGeneratedIds] = useState<string[]>([]);
+  const [metricsSnapshot, setMetricsSnapshot] = useState<GenerationMetricsSnapshot | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const sessionRef = useRef<StreamingConstructionSession | null>(null);
 
@@ -158,10 +167,12 @@ export function AIStudioPanel({
 
     setErrorMsg(null);
     setExplanation(null);
+    setMetricsSnapshot(null);
     setConstructionStatus("running");
     setConstructionAction("Planning diagram…");
     setStage("understanding");
 
+    const metrics = new GenerationMetricsTracker();
     const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
     if (replaceMode === "replace_selected" && selectedElements.length > 0) {
       onRemoveElementsById(selectedElements.map((e) => e.id));
@@ -174,7 +185,6 @@ export function AIStudioPanel({
       {
         onUpsertElements: (batch) => {
           onUpsertElements(batch);
-          setLastGeneratedIds(session.getConstructedIds());
         },
         onRemoveElements: onRemoveElementsById,
         onCursorUpdate,
@@ -185,11 +195,16 @@ export function AIStudioPanel({
           setConstructionAction(actionLabel ?? "");
           if (status === "completed") {
             setLastGeneratedIds(session.getConstructedIds());
+            setMetricsSnapshot(metrics.snapshot());
             setStage("done");
           }
-          if (status === "cancelled") setStage("cancelled");
+          if (status === "cancelled") {
+            setLastGeneratedIds(session.getConstructedIds());
+            setStage("cancelled");
+          }
         },
       },
+      { qualityMode, metrics },
     );
     sessionRef.current = session;
 
@@ -205,9 +220,11 @@ export function AIStudioPanel({
           model: currentModel,
           customBaseUrl,
           mode,
+          qualityMode,
           prompt: prompt.trim() || "Explain these selected elements.",
           contextSummary,
           signal: abort.signal,
+          metrics,
         },
         (event) => {
           session.enqueueEvent(event);
@@ -488,7 +505,7 @@ export function AIStudioPanel({
         </div>
       )}
 
-      {/* Mode Pills */}
+      {/* Mode Pills + Fast/Detailed toggle */}
       <div className="space-y-2 px-3.5 pt-3">
         <div className="flex flex-wrap gap-1">
           {CREATE_MODES.map((m) => (
@@ -497,7 +514,7 @@ export function AIStudioPanel({
               type="button"
               onClick={() => setMode(m.id)}
               className={cn(
-                "rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors",
+                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
                 mode === m.id
                   ? "bg-primary text-primary-foreground"
                   : "bg-sunken text-muted-foreground hover:text-foreground",
@@ -506,6 +523,31 @@ export function AIStudioPanel({
               {m.label}
             </button>
           ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[11px]">
+          <div className="inline-flex rounded-md border border-hairline bg-sunken/50 p-0.5">
+            {(["fast", "detailed"] as const).map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => setQualityMode(q)}
+                className={cn(
+                  "rounded px-2 py-0.5 text-[10.5px] font-medium capitalize transition-colors",
+                  qualityMode === q
+                    ? "bg-surface text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+          {isHigherLatencyModel(currentModel) && (
+            <span className="truncate text-[10px] text-warning" title="Reasoning/large model may increase first-token latency">
+              Higher-latency model
+            </span>
+          )}
         </div>
 
         {selectedElements.length > 0 && (
@@ -667,6 +709,11 @@ export function AIStudioPanel({
             {stage === "done" && lastGeneratedIds.length === 0 && !explanation && (
               <span className="inline-flex items-center gap-1 text-[11px] text-success">
                 <Check className="size-3" /> Done
+              </span>
+            )}
+            {stage === "done" && metricsSnapshot?.time_to_first_visible_node !== null && metricsSnapshot && (
+              <span className="type-meta text-[10px] text-muted-foreground">
+                1st node {metricsSnapshot.time_to_first_visible_node}ms · Total {metricsSnapshot.total_generation_time ?? 0}ms
               </span>
             )}
           </div>

@@ -7,6 +7,8 @@ import {
   IncrementalLayoutCoordinator,
   type PositionedAINode,
 } from "./incremental-layout";
+import type { GenerationQualityMode } from "./key-store";
+import type { GenerationMetricsTracker } from "./perf-metrics";
 import type { AIEdge, AIGenerationMode } from "./schema";
 import type { AIStreamEvent } from "./stream-protocol";
 
@@ -47,6 +49,10 @@ export class StreamingConstructionSession {
     private readonly prefs: AIConstructionPreferences,
     private readonly reducedMotion: boolean,
     private readonly callbacks: StreamingSessionCallbacks,
+    private readonly options?: {
+      qualityMode?: GenerationQualityMode;
+      metrics?: GenerationMetricsTracker;
+    },
   ) {
     this.callbacks.onStatusChange("running", "Planning diagram…");
   }
@@ -74,12 +80,17 @@ export class StreamingConstructionSession {
     }
 
     if (event.type === "node_created") {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
       const added = this.layout.addNode(event.node);
+      this.options?.metrics?.addLayoutTime(
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
+      );
       if (!added) return;
       this.queue.push({ kind: "node", node: added.positioned });
       for (const re of added.readyEdges) {
         this.queue.push({ kind: "edge", edge: re });
       }
+      this.options?.metrics?.recordQueueDepth(this.queue.length);
       this.pump();
       return;
     }
@@ -169,6 +180,7 @@ export class StreamingConstructionSession {
       const { shapeEl, labelEl } = compileNodeElements(item.node);
       if (shapeEl) this.elementMap.set(shapeEl.id, shapeEl);
       this.elementMap.set(labelEl.id, labelEl);
+      this.options?.metrics?.markFirstVisibleNode();
       this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
     } else {
       const from = this.layout.getNode(item.edge.from);
@@ -183,7 +195,11 @@ export class StreamingConstructionSession {
 
   private animateItem(item: QueuedWork): void {
     const speedMult = this.prefs.speed === "slow" ? 1.6 : this.prefs.speed === "fast" ? 0.45 : 1.0;
-    const duration = Math.round((item.kind === "node" ? 340 : 280) * speedMult);
+    // Compress step duration dynamically as queue depth grows so animation never bottlenecks the stream.
+    const queueScale =
+      this.queue.length > 0 ? Math.max(0.25, 1 / (1 + this.queue.length * 0.3)) : 1;
+    const baseMs = item.kind === "node" ? 320 : 260;
+    const duration = Math.round(baseMs * speedMult * queueScale);
 
     let targetX = this.cursorX;
     let targetY = this.cursorY;
@@ -262,6 +278,7 @@ export class StreamingConstructionSession {
     if (this.status === "cancelled" || this.status === "completed") return;
 
     if (this.prefs.autoLayout && this.layout.getAllNodes().length > 1) {
+      const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
       this.callbacks.onStatusChange("running", "Organizing layout…");
       const updates = this.layout.reconcileFinalLayout(this.mode);
       for (const node of this.layout.getAllNodes()) {
@@ -316,8 +333,12 @@ export class StreamingConstructionSession {
         }
       }
       this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+      this.options?.metrics?.addLayoutTime(
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
+      );
     }
 
+    this.options?.metrics?.finish();
     this.callbacks.onCursorUpdate({ visible: false, x: this.cursorX, y: this.cursorY, action: "" });
     this.callbacks.onAwarenessBroadcast?.(null);
     this.status = "completed";
