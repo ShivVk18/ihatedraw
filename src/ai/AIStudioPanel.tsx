@@ -285,10 +285,10 @@ export function AIStudioPanel({
     <section
       aria-label="AI Create"
       data-testid="ai-studio-panel"
-      className="pointer-events-auto absolute top-3 left-16 z-20 flex w-[328px] max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-lift"
+      className="pointer-events-auto absolute top-3 left-16 z-20 flex max-h-[calc(100vh-5.5rem)] w-[328px] max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-lift"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between border-b border-hairline px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="grid size-6 place-items-center rounded-md bg-brand-soft text-brand-ink">
             <Wand2 className="size-3.5" />
@@ -333,7 +333,7 @@ export function AIStudioPanel({
 
       {/* AI Construction Preferences Drawer */}
       {prefsOpen && (
-        <div className="space-y-2.5 border-b border-hairline bg-sunken/50 px-3.5 py-3 text-[11.5px]">
+        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-hairline bg-sunken/50 px-3.5 py-3 text-[11.5px]">
           <div className="font-semibold text-foreground">AI Construction</div>
           <div className="grid grid-cols-2 gap-2">
             <div>
@@ -427,7 +427,7 @@ export function AIStudioPanel({
 
       {/* BYOK Settings Drawer */}
       {settingsOpen && (
-        <div className="space-y-2.5 border-b border-hairline bg-sunken/60 px-3.5 py-3 text-[12px]">
+        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-hairline bg-sunken/60 px-3.5 py-3 text-[12px]">
           <div className="flex items-center justify-between">
             <span className="font-medium text-foreground">Provider &amp; BYOK Key</span>
             <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
@@ -521,7 +521,7 @@ export function AIStudioPanel({
       )}
 
       {/* Mode Pills + Fast/Detailed toggle */}
-      <div className="space-y-2 px-3.5 pt-3">
+      <div className="shrink-0 space-y-2 px-3.5 pt-3">
         <div className="flex flex-wrap gap-1">
           {CREATE_MODES.map((m) => (
             <button
@@ -589,8 +589,8 @@ export function AIStudioPanel({
         )}
       </div>
 
-      {/* Prompt Input */}
-      <div className="space-y-2.5 p-3.5">
+      {/* Scrollable Prompt & Status Body */}
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overflow-x-hidden p-3.5">
         <Textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
@@ -600,7 +600,7 @@ export function AIStudioPanel({
               void handleGenerate();
             }
           }}
-          rows={3}
+          rows={4}
           placeholder={
             mode === "mindmap"
               ? "Describe a central topic and branches…"
@@ -610,7 +610,7 @@ export function AIStudioPanel({
                   ? "Optional question about the selected diagram…"
                   : "Describe the diagram you want to create…"
           }
-          className="resize-none text-[12.5px]"
+          className="max-h-[200px] min-h-[84px] resize-none overflow-y-auto [field-sizing:fixed] text-[12.5px]"
         />
 
         {/* Real stage-driven progress & construction playback controls */}
@@ -687,8 +687,10 @@ export function AIStudioPanel({
             {explanation}
           </div>
         )}
+      </div>
 
-        <div className="flex items-center justify-between gap-2">
+      {/* Sticky Action Footer */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface px-3.5 py-2.5">
           <div className="flex flex-wrap items-center gap-1">
             {lastGeneratedIds.length > 0 && !isBusy && (
               <>
@@ -744,7 +746,6 @@ export function AIStudioPanel({
             {isBusy ? "Generating…" : "Generate"}
           </Button>
         </div>
-      </div>
     </section>
   );
 }
