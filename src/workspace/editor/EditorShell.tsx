@@ -26,6 +26,7 @@ import {
   Loader2,
   Lock,
   Maximize2,
+  MessageSquare,
   Minimize2,
   Moon,
   MoreHorizontal,
@@ -163,6 +164,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [shareOpen, setShareOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [canvasMode, setCanvasMode] = useState<CanvasMode>("canvas");
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
@@ -430,6 +432,19 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
+                    variant={commentsOpen ? "secondary" : "ghost"}
+                    size="icon-sm"
+                    aria-label="Comments"
+                    onClick={() => setCommentsOpen((v) => !v)}
+                  >
+                    <MessageSquare className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Comments</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
                     variant={historyOpen ? "secondary" : "ghost"}
                     size="icon-sm"
                     aria-label="Visual history"
@@ -552,6 +567,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             canvasMode={canvasMode}
             historyOpen={historyOpen}
             onCloseHistory={() => setHistoryOpen(false)}
+            commentsOpen={commentsOpen}
+            onCloseComments={() => setCommentsOpen(false)}
             visibility={visibility}
             aiOpen={aiOpen}
             onToggleAi={() => setAiOpen((v) => !v)}

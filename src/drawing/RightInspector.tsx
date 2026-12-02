@@ -11,7 +11,6 @@ import {
   AlignVerticalSpaceAround,
   ArrowDown,
   ArrowUp,
-  Grid3X3,
   Layers,
   Loader2,
   SlidersHorizontal,
@@ -22,7 +21,6 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { GridStyle } from "./ExcalidrawCanvas";
 import { cn } from "@/lib/utils";
 import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
 import { generateStructuredDiagram } from "@/ai/providers";

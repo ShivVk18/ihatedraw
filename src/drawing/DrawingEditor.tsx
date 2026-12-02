@@ -36,6 +36,7 @@ import { SelectionBar, type AiContextAction } from "./SelectionBar";
 import { RightInspector, type InspectorTab } from "./RightInspector";
 import { AssetsPopover } from "./AssetsPopover";
 import { VisualHistoryDrawer } from "./VisualHistoryDrawer";
+import { CommentsOverlay } from "@/collab/CommentsOverlay";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
@@ -73,6 +74,8 @@ export interface DrawingEditorProps {
   readOnly?: boolean;
   historyOpen?: boolean;
   onCloseHistory?: () => void;
+  commentsOpen?: boolean;
+  onCloseComments?: () => void;
   visibility?: "PRIVATE" | "SHARED";
   shareToken?: string | null;
   aiOpen?: boolean;
@@ -96,6 +99,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       readOnly = false,
       historyOpen = false,
       onCloseHistory,
+      commentsOpen = false,
+      onCloseComments,
       visibility = "PRIVATE",
       shareToken = null,
       aiOpen = false,
@@ -783,6 +788,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
               });
             }}
             onClose={() => onCloseHistory?.()}
+          />
+
+          <CommentsOverlay
+            open={commentsOpen}
+            drawingId={drawingId}
+            anchorPos={selectedElements[0] ? { x: selectedElements[0].x, y: selectedElements[0].y } : null}
+            onClose={() => onCloseComments?.()}
           />
         </div>
 
