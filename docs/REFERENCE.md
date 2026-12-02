@@ -225,6 +225,13 @@ flowchart TB
 - **Command Executor & History (`src/ai/commands/executor.ts`, `src/collab/yjs-room.ts`)**: Executes validated mutations with internal snapshot undo/redo, `Y.UndoManager` (`local-canvas` origin), `captureUpdate: "NEVER"` during streaming frames vs `"IMMEDIATELY"` on final commits, confirmation prompts for `clear_canvas` and `delete_group`, and automatic rollback on failure.
 - **UI Integration (`src/ai/AskSketchAIBar.tsx`, `src/ai/AICommandPalette.tsx`, `src/drawing/DrawingEditor.tsx`)**: Bottom command bar with instant execution, result banner + clickable Undo, confirmation buttons, ambiguity picker, and optional Web Speech voice input.
 
+### Semantic AI Diagram Generation & Layout Pipeline
+- **Semantic Schema (`src/ai/schema.ts`, `src/ai/providers.ts`)**: `aiNodeSchema` is strictly semantic (IDs, labels, optional `description`, `shape`, `layer`, `groupId`) with layout coordinates excluded/stripped; `groups` support logical service containers.
+- **Graph Validation (`src/ai/graph-validator.ts`)**: `validateAndNormalizeGraph` validates unique node/edge IDs, valid endpoints, self-loops, duplicate relationships, empty labels, and complexity bounds while preserving distinct nodes that share labels.
+- **Text Measurement (`src/ai/text-measure.ts`)**: Cached font/size/weight/line-height word-wrapping and padding calculator (`measureNodeGeometry`, `measureEdgeLabelSize`) ensuring titles and secondary descriptions fit inside node boundaries.
+- **Hierarchical ELK Layout & Geometry Verification (`src/ai/elk-layout.ts`, `src/ai/geometry-check.ts`)**: Infers architectural layers (`client → gateway → application → business → worker → data`), builds ELK compound group containers, places edge labels, and validates node overlaps, edge-node/edge-label intersections, text overflow, and boundary path validity with automatic repair.
+- **Streaming Reconciliation (`src/ai/incremental-layout.ts`, `src/ai/streaming-session.ts`)**: Renders progressive nodes/edges with measured dimensions and reconciles group containers, node bounds, orthogonal arrow routes, and edge labels together upon `generation_completed`.
+
 ### Pending
 - [ ] Multi-user authentication & session provider (replacing `local-user` in `src/server/services/user.ts`).
 - [ ] External object storage (S3/GCS) adapter for `BlobStore`.

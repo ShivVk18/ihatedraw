@@ -43,4 +43,8 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `c65339b` | Added typed allowlisted `CanvasCommand` schema, contextual target resolver, and deterministic local parser. | `pnpm typecheck`, `pnpm lint` |
 | 2026-12-02 | `ad39328` | Added `CanvasCommandExecutor`, compact metadata LLM command planner, and `Y.UndoManager` in `YjsCollabRoom`. | `pnpm typecheck`, `pnpm lint` |
 | 2026-12-02 | `d269c82` | Wired natural language command bar, `AICommandPalette` direct commands, voice input, and `captureUpdate` streaming/commit separation. | `pnpm typecheck`, `pnpm lint` |
-| 2026-12-02 | Command Tests | Added `tests/ai/commands.test.ts` (9 tests) and updated `docs/REFERENCE.md` and `docs/CHANGELOG.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (13 files, 75 tests passed) |
+| 2026-12-02 | `ee302e0` | Added `tests/ai/commands.test.ts` (9 tests) and updated `docs/REFERENCE.md` and `docs/CHANGELOG.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (13 files, 75 tests passed) |
+| 2026-12-02 | `591759e` | Separated semantic `aiNodeSchema` from layout coordinates, added `graph-validator.ts` and cached `text-measure.ts`. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `972a720` | Upgraded `elk-layout.ts` (layer partitioning, compound groups, edge labels) and `geometry-check.ts` (label, overflow, path checks). | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `73f619c` | Wired measured node sizing, group container rendering, and edge-label reconciliation into `compiler.ts`, `incremental-layout.ts`, and `streaming-session.ts`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (13 files, 75 tests passed) |
+| 2026-12-02 | Pipeline Regression | Added 7-fixture visual & geometry regression suite (`tests/ai/pipeline-regression.test.ts`) with SVG snapshots and updated docs. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (14 files, 86 tests passed) |

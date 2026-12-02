@@ -1,0 +1,386 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { DEFAULT_CONSTRUCTION_PREFS } from "@/ai/construction-prefs";
+import {
+  edgeKey,
+  layoutAndRouteWithElk,
+  toGeometryCheckInputs,
+  type ElkLayoutOutput,
+} from "@/ai/elk-layout";
+import {
+  placeEdgeLabelSafely,
+  validateDiagramGeometry,
+  type RectBox,
+  type TextBoundingBox,
+} from "@/ai/geometry-check";
+import { validateAndNormalizeGraph } from "@/ai/graph-validator";
+import { aiNodeSchema, type AIEdge, type AIGroup, type AINode } from "@/ai/schema";
+import { StreamingConstructionSession } from "@/ai/streaming-session";
+import { measureEdgeLabelSize, measureNodeGeometry } from "@/ai/text-measure";
+
+const SVG_OUT_DIR =
+  "/Users/shivanshsaxena/.gemini/antigravity/brain/463d9012-2faf-4126-819a-3704d8ee37b5/scratch/diagrams";
+
+function renderLayoutToSvg(
+  name: string,
+  nodes: AINode[],
+  edges: AIEdge[],
+  elkOut: ElkLayoutOutput,
+): string {
+  const allBoxes = [
+    ...Array.from(elkOut.nodes.values()),
+    ...Array.from(elkOut.groups.values()),
+  ];
+  const maxX = Math.max(...allBoxes.map((b) => b.x + b.width), 600) + 80;
+  const maxY = Math.max(...allBoxes.map((b) => b.y + b.height), 400) + 80;
+
+  const esc = (s: string) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${maxX}" height="${maxY}" viewBox="0 0 ${maxX} ${maxY}" style="background:#f8f6f2;font-family:Helvetica,sans-serif">`,
+    `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2b2a28"/></marker></defs>`,
+  ];
+
+  for (const g of elkOut.groups.values()) {
+    parts.push(
+      `<rect x="${g.x}" y="${g.y}" width="${g.width}" height="${g.height}" rx="8" fill="#f3efe8" stroke="#8b857c" stroke-dasharray="5,4"/>`,
+      `<text x="${g.x + 12}" y="${g.y + 22}" font-size="12" font-weight="600" fill="#5c574f">${esc(g.label)}</text>`,
+    );
+  }
+
+  for (const n of nodes) {
+    const pos = elkOut.nodes.get(n.id);
+    if (!pos) continue;
+    const fill = n.backgroundColor ?? "#ffffff";
+    const stroke = n.strokeColor ?? "#2b2a28";
+    parts.push(
+      `<rect x="${pos.x}" y="${pos.y}" width="${pos.width}" height="${pos.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+      `<text x="${pos.x + pos.width / 2}" y="${pos.y + pos.height / 2 + 4}" text-anchor="middle" font-size="13" font-weight="600" fill="#2b2a28">${esc(n.label)}</text>`,
+    );
+  }
+
+  edges.forEach((e, idx) => {
+    const pts = elkOut.edgeRoutes.get(edgeKey(e, idx));
+    if (!pts || pts.length < 2) return;
+    const d = pts.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
+    parts.push(
+      `<path d="${d}" fill="none" stroke="#2b2a28" stroke-width="1.5" marker-end="url(#arrow)"/>`,
+    );
+    if (e.label) {
+      const lbl = elkOut.edgeLabels.get(edgeKey(e, idx));
+      if (lbl) {
+        parts.push(
+          `<rect x="${lbl.x}" y="${lbl.y}" width="${lbl.width}" height="${lbl.height}" rx="4" fill="#f8f6f2" stroke="none"/>`,
+          `<text x="${lbl.x + lbl.width / 2}" y="${lbl.y + lbl.height / 2 + 4}" text-anchor="middle" font-size="11" fill="#5c574f">${esc(e.label)}</text>`,
+        );
+      }
+    }
+  });
+
+  parts.push("</svg>");
+  mkdirSync(SVG_OUT_DIR, { recursive: true });
+  writeFileSync(join(SVG_OUT_DIR, `${name}.svg`), parts.join("\n"), "utf8");
+  return parts.join("\n");
+}
+
+async function verifyFixture(
+  name: string,
+  rawNodes: AINode[],
+  rawEdges: AIEdge[],
+  rawGroups: AIGroup[] = [],
+) {
+  const validated = validateAndNormalizeGraph(rawNodes, rawEdges, rawGroups);
+  expect(validated.valid).toBe(true);
+
+  const elkOut = await layoutAndRouteWithElk(
+    validated.nodes,
+    validated.edges,
+    "diagram",
+    { x: 120, y: 120 },
+    validated.groups,
+  );
+
+  // Fill any missing edge label positions safely before geometry validation
+  const nodeBoxes: RectBox[] = Array.from(elkOut.nodes.values());
+  const placedLabels: RectBox[] = [];
+  validated.edges.forEach((e, idx) => {
+    if (!e.label) return;
+    const rk = edgeKey(e, idx);
+    if (elkOut.edgeLabels.has(rk)) {
+      const existing = elkOut.edgeLabels.get(rk)!;
+      placedLabels.push({ id: `${rk}_lbl`, ...existing });
+      return;
+    }
+    const pts = elkOut.edgeRoutes.get(rk);
+    if (!pts) return;
+    const sz = measureEdgeLabelSize(e.label);
+    const pos = placeEdgeLabelSafely(pts, sz.width, sz.height, nodeBoxes, placedLabels);
+    elkOut.edgeLabels.set(rk, { x: pos.x, y: pos.y, width: sz.width, height: sz.height });
+    placedLabels.push({ id: `${rk}_lbl`, x: pos.x, y: pos.y, width: sz.width, height: sz.height });
+  });
+
+  // Verify text bounding boxes fit inside every node
+  const textBoxes: TextBoundingBox[] = [];
+  for (const n of validated.nodes) {
+    const pos = elkOut.nodes.get(n.id)!;
+    const m = pos.measured ?? measureNodeGeometry(n);
+    const contentW = Math.max(m.titleBlockWidth, m.descriptionBlockWidth);
+    const contentH =
+      m.titleBlockHeight + (m.descriptionBlockHeight > 0 ? 6 + m.descriptionBlockHeight : 0);
+    textBoxes.push({
+      id: `${n.id}_txt`,
+      containerId: n.id,
+      x: pos.x + (pos.width - contentW) / 2,
+      y: pos.y + (pos.height - contentH) / 2,
+      width: contentW,
+      height: contentH,
+    });
+  }
+
+  const { rects, routedEdges } = toGeometryCheckInputs(
+    elkOut.nodes,
+    validated.edges,
+    elkOut.edgeRoutes,
+    elkOut.edgeLabels,
+  );
+  const geo = validateDiagramGeometry(rects, routedEdges, textBoxes);
+  expect(geo.violations, `Geometry violations in ${name}: ${JSON.stringify(geo.violations)}`).toEqual([]);
+
+  renderLayoutToSvg(name, validated.nodes, validated.edges, elkOut);
+  return { validated, elkOut };
+}
+
+describe("Semantic schema & graph validation", () => {
+  it("strips hallucinated layout coordinates from LLM node output", () => {
+    const parsed = aiNodeSchema.parse({
+      id: "n1",
+      label: "API Gateway",
+      x: 999,
+      y: 888,
+      width: 50,
+      height: 20,
+      layer: "gateway",
+    });
+    expect(parsed).not.toHaveProperty("x");
+    expect(parsed).not.toHaveProperty("y");
+    expect(parsed).not.toHaveProperty("width");
+    expect(parsed).not.toHaveProperty("height");
+    expect(parsed.layer).toBe("gateway");
+  });
+
+  it("rejects self-loops, duplicate edges, and missing endpoints while preserving duplicate labels", () => {
+    const res = validateAndNormalizeGraph(
+      [
+        { id: "n1", label: "Worker", shape: "rectangle" },
+        { id: "n2", label: "Worker", shape: "rectangle" },
+      ],
+      [
+        { from: "n1", to: "n1" }, // self-loop
+        { from: "n1", to: "n2", label: "sync" },
+        { from: "n1", to: "n2", label: "sync" }, // duplicate
+        { from: "n1", to: "missing" }, // missing endpoint
+      ],
+    );
+    expect(res.nodes).toHaveLength(2);
+    expect(res.ambiguousLabels).toEqual(["worker"]);
+    expect(res.edges).toHaveLength(1);
+    expect(res.issues.some((i) => i.code === "SELF_LOOP")).toBe(true);
+    expect(res.issues.some((i) => i.code === "DUPLICATE_EDGE")).toBe(true);
+    expect(res.issues.some((i) => i.code === "MISSING_ENDPOINT")).toBe(true);
+  });
+
+  it("measures wrapped labels and secondary descriptions without clipping", () => {
+    const m = measureNodeGeometry({
+      label: "Distributed Payment Settlement Orchestrator",
+      description: "Handles idempotent retries and ledger commits",
+      shape: "rectangle",
+    });
+    expect(m.titleLines.length).toBeGreaterThan(1);
+    expect(m.descriptionLines.length).toBeGreaterThan(1);
+    expect(m.height).toBeGreaterThan(90);
+    expect(m.width).toBeGreaterThanOrEqual(m.titleBlockWidth + m.paddingX * 2);
+  });
+});
+
+describe("7-fixture visual & geometric regression suite", () => {
+  it("1. Simple linear flowchart", async () => {
+    await verifyFixture(
+      "01-linear-flowchart",
+      [
+        { id: "n1", label: "User Request", shape: "ellipse", layer: "client" },
+        { id: "n2", label: "Validate Token", shape: "diamond", layer: "gateway" },
+        { id: "n3", label: "Process Order", shape: "rectangle", layer: "business" },
+        { id: "n4", label: "Save to Postgres", shape: "rectangle", layer: "data" },
+      ],
+      [
+        { from: "n1", to: "n2", label: "HTTPS" },
+        { from: "n2", to: "n3", label: "Valid" },
+        { from: "n3", to: "n4", label: "SQL" },
+      ],
+    );
+  });
+
+  it("2. One-to-many architecture", async () => {
+    await verifyFixture(
+      "02-one-to-many",
+      [
+        { id: "gw", label: "API Gateway", shape: "rectangle", layer: "gateway" },
+        { id: "s1", label: "Users Service", shape: "rectangle", layer: "business" },
+        { id: "s2", label: "Orders Service", shape: "rectangle", layer: "business" },
+        { id: "s3", label: "Billing Service", shape: "rectangle", layer: "business" },
+        { id: "s4", label: "Search Service", shape: "rectangle", layer: "business" },
+      ],
+      [
+        { from: "gw", to: "s1" },
+        { from: "gw", to: "s2" },
+        { from: "gw", to: "s3" },
+        { from: "gw", to: "s4" },
+      ],
+    );
+  });
+
+  it("3. Many-to-one architecture", async () => {
+    await verifyFixture(
+      "03-many-to-one",
+      [
+        { id: "a", label: "Web Client", shape: "ellipse", layer: "client" },
+        { id: "b", label: "Mobile iOS", shape: "ellipse", layer: "client" },
+        { id: "c", label: "Partner CLI", shape: "ellipse", layer: "client" },
+        { id: "agg", label: "Unified Telemetry Collector", shape: "rectangle", layer: "gateway" },
+      ],
+      [
+        { from: "a", to: "agg" },
+        { from: "b", to: "agg" },
+        { from: "c", to: "agg" },
+      ],
+    );
+  });
+
+  it("4. Complex microservices architecture with groups and descriptions", async () => {
+    await verifyFixture(
+      "04-microservices-grouped",
+      [
+        { id: "web", label: "Web App", shape: "ellipse", layer: "client" },
+        { id: "gw", label: "Edge API Gateway", description: "Rate limiting & JWT", shape: "rectangle", layer: "gateway" },
+        { id: "ord", label: "Order Service", shape: "rectangle", groupId: "core" },
+        { id: "pay", label: "Payment Service", shape: "rectangle", groupId: "core" },
+        { id: "inv", label: "Inventory Service", shape: "rectangle", groupId: "core" },
+        { id: "pg", label: "PostgreSQL Primary", shape: "rectangle", layer: "data" },
+        { id: "redis", label: "Redis Cluster", shape: "rectangle", layer: "data" },
+      ],
+      [
+        { from: "web", to: "gw", label: "REST" },
+        { from: "gw", to: "ord", label: "gRPC" },
+        { from: "ord", to: "pay" },
+        { from: "ord", to: "inv" },
+        { from: "ord", to: "pg" },
+        { from: "pay", to: "pg" },
+        { from: "inv", to: "redis" },
+      ],
+      [{ id: "core", label: "Core Commerce Services" }],
+    );
+  });
+
+  it("5. Shared database dependencies", async () => {
+    await verifyFixture(
+      "05-shared-db",
+      [
+        { id: "s1", label: "Auth API", shape: "rectangle", layer: "application" },
+        { id: "s2", label: "Profile API", shape: "rectangle", layer: "application" },
+        { id: "s3", label: "Audit Worker", shape: "rectangle", layer: "worker" },
+        { id: "db", label: "Shared Postgres", shape: "rectangle", layer: "data" },
+        { id: "cache", label: "Shared Redis", shape: "rectangle", layer: "data" },
+      ],
+      [
+        { from: "s1", to: "db" },
+        { from: "s2", to: "db" },
+        { from: "s3", to: "db" },
+        { from: "s1", to: "cache" },
+        { from: "s2", to: "cache" },
+      ],
+    );
+  });
+
+  it("6. Event-driven architecture", async () => {
+    await verifyFixture(
+      "06-event-driven",
+      [
+        { id: "api", label: "Ingest API", shape: "rectangle", layer: "application" },
+        { id: "bus", label: "Kafka Event Bus", shape: "rectangle", layer: "worker" },
+        { id: "w1", label: "Email Worker", shape: "rectangle", layer: "worker" },
+        { id: "w2", label: "Analytics Consumer", shape: "rectangle", layer: "worker" },
+        { id: "dw", label: "BigQuery Warehouse", shape: "rectangle", layer: "data" },
+      ],
+      [
+        { from: "api", to: "bus", label: "publish" },
+        { from: "bus", to: "w1", label: "consume" },
+        { from: "bus", to: "w2", label: "consume" },
+        { from: "w2", to: "dw", label: "batch load" },
+      ],
+    );
+  });
+
+  it("7. Large 36-node diagram", async () => {
+    const nodes: AINode[] = Array.from({ length: 36 }, (_, i) => ({
+      id: `n${i}`,
+      label: `Component ${i + 1}`,
+      shape: "rectangle",
+      layer: i < 4 ? "client" : i < 10 ? "gateway" : i < 24 ? "business" : "data",
+    }));
+    const edges: AIEdge[] = [];
+    for (let i = 0; i < 35; i++) {
+      edges.push({ from: `n${i}`, to: `n${i + 1}` });
+      if (i + 6 < 36 && i % 5 === 0) {
+        edges.push({ from: `n${i}`, to: `n${i + 6}` });
+      }
+    }
+    await verifyFixture("07-large-36-nodes", nodes, edges);
+  });
+});
+
+describe("StreamingConstructionSession reconciliation", () => {
+  it("reconciles groups, node dimensions, arrow routes, and edge labels together", async () => {
+    let latest: ExcalidrawElement[] = [];
+    const session = new StreamingConstructionSession(
+      "diagram",
+      { ...DEFAULT_CONSTRUCTION_PREFS, style: "instant" },
+      true,
+      {
+        onUpsertElements: (els) => {
+          latest = els;
+        },
+        onRemoveElements: () => {},
+        onCursorUpdate: () => {},
+        onStatusChange: () => {},
+      },
+    );
+
+    session.enqueueEvent({ type: "group_created", id: "g1", label: "Backend", nodeIds: ["a", "b"] });
+    session.enqueueEvent({
+      type: "node_created",
+      node: { id: "a", label: "Gateway", shape: "rectangle", groupId: "g1" },
+    });
+    session.enqueueEvent({
+      type: "node_created",
+      node: { id: "b", label: "Service With Longer Name", shape: "rectangle", groupId: "g1" },
+    });
+    session.enqueueEvent({
+      type: "edge_created",
+      edge: { id: "e1", from: "a", to: "b", label: "HTTP" },
+    });
+    session.enqueueEvent({ type: "generation_completed" });
+
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(latest.some((e) => e.id.startsWith("ai_grp_g1"))).toBe(true);
+    const arrow = latest.find((e) => e.type === "arrow");
+    const edgeLbl = latest.find(
+      (e) => e.type === "text" && (e as unknown as { containerId?: string }).containerId === arrow?.id,
+    );
+    expect(arrow).toBeDefined();
+    expect(edgeLbl).toBeDefined();
+  });
+});
