@@ -3,14 +3,14 @@
 import { Database, Diamond, Frame, Square, StickyNote, X } from "lucide-react";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { compileStructuredDiagram } from "@/ai/compiler";
-import type { StructuredDiagram } from "@/ai/schema";
+import type { LayoutDiagramInput } from "@/ai/schema";
 
 interface AssetTemplate {
   id: string;
   label: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
-  diagram: StructuredDiagram;
+  diagram: LayoutDiagramInput;
 }
 
 const ASSET_TEMPLATES: AssetTemplate[] = [

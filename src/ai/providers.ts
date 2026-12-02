@@ -39,11 +39,12 @@ function buildSystemPrompt(mode: AIGenerationMode): string {
   }
 
   return [
-    "You are SketchAI, an expert visual diagramming assistant.",
+    "You are SketchAI, an expert system architect and visual diagramming assistant.",
     `Mode: ${mode}.`,
+    "Generate GRAPH SEMANTICS ONLY. Do NOT output x, y, width, height, or any coordinates/positions.",
     "Return ONLY valid JSON matching this schema (no markdown, no prose):",
-    '{ "title": string, "nodes": [{ "id": string, "label": string, "shape": "rectangle"|"ellipse"|"diamond"|"text", "x"?: number, "y"?: number, "width"?: number, "height"?: number, "strokeColor"?: string, "backgroundColor"?: string, "fillStyle"?: "hachure"|"solid" }], "edges": [{ "from": string, "to": string, "label"?: string, "style"?: "solid"|"dashed"|"dotted", "endArrowhead"?: "arrow"|"none" }] }.',
-    "Use warm muted colors (#1f1d1a stroke, #f7e6de / #e9e5de / #e3f1e8 / #e6eef5 fills). Keep node ids short and unique.",
+    '{ "title": string, "groups"?: [{ "id": string, "label": string, "layer"?: "client"|"gateway"|"application"|"business"|"data"|"worker" }], "nodes": [{ "id": string, "label": string, "description"?: string, "shape": "rectangle"|"ellipse"|"diamond"|"text", "layer"?: "client"|"gateway"|"application"|"business"|"data"|"worker", "groupId"?: string }], "edges": [{ "id"?: string, "from": string, "to": string, "label"?: string, "style"?: "solid"|"dashed"|"dotted", "endArrowhead"?: "arrow"|"none" }] }.',
+    "Keep node ids short and unique (n1, n2, ...). Never emit duplicate node IDs or self-referencing edges.",
   ].join(" ");
 }
 
@@ -199,22 +200,24 @@ function buildStreamingSystemPrompt(
   if (qualityMode === "fast") {
     return [
       `SketchAI (${mode}). Output NDJSON only (1 JSON/line, no fences/prose).`,
-      "Use concise 1-3 word labels. Emit first node_created immediately on line 1:",
-      '{"type":"node_created","node":{"id":"n1","label":"...","shape":"rectangle"|"ellipse"|"diamond"}}',
-      '{"type":"edge_created","edge":{"from":"n1","to":"n2"}}',
+      "Generate semantics ONLY (no x, y, width, height). Use concise labels and unique IDs.",
+      '{"type":"group_created","id":"g1","label":"Group Name","nodeIds":[]}',
+      '{"type":"node_created","node":{"id":"n1","label":"...","shape":"rectangle"|"ellipse"|"diamond","layer":"client"|"gateway"|"application"|"business"|"data"|"worker","groupId":"g1"}}',
+      '{"type":"edge_created","edge":{"id":"e1","from":"n1","to":"n2","label":"optional"}}',
       '{"type":"generation_completed"}',
     ].join("\n");
   }
 
   return [
-    "You are SketchAI, a visual diagramming assistant.",
+    "You are SketchAI, a system architecture diagramming assistant.",
     `Mode: ${mode}.`,
-    "Stream your response as NDJSON (one complete JSON object per line, NO markdown fences, NO extra prose).",
-    "Emit events in this exact order:",
+    "Generate GRAPH SEMANTICS ONLY as NDJSON (1 JSON object/line, NO fences, NO prose). NEVER output x, y, width, height, or coordinates.",
+    "Emit events in this order:",
     '1. {"type":"planning_started","title":"Short Title"}',
-    '2. One line per node: {"type":"node_created","node":{"id":"n1","label":"Rich Label","shape":"rectangle"|"ellipse"|"diamond"|"text","strokeColor":"#2B2A28","backgroundColor":"#FFFFFF"|"#F8F6F2"|"#FCE8E1"|"#E3F1E8"|"#E6EEF5"}}',
-    '3. One line per edge (ONLY after both endpoint nodes were emitted): {"type":"edge_created","edge":{"from":"n1","to":"n2","label":"optional"}}',
-    '4. Final line: {"type":"generation_completed","title":"Short Title"}',
+    '2. Optional groups: {"type":"group_created","id":"g1","label":"Service Group","nodeIds":["n1","n2"]}',
+    '3. One line per node: {"type":"node_created","node":{"id":"n1","label":"Node Name","description":"Optional short subtitle","shape":"rectangle"|"ellipse"|"diamond"|"text","layer":"client"|"gateway"|"application"|"business"|"data"|"worker","groupId":"g1"}}',
+    '4. One line per edge (ONLY after both endpoints exist, no self-loops, unique id): {"type":"edge_created","edge":{"id":"e1","from":"n1","to":"n2","label":"optional"}}',
+    '5. Final line: {"type":"generation_completed","title":"Short Title"}',
   ].join("\n");
 }
 
