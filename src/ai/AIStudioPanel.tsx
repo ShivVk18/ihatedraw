@@ -208,7 +208,7 @@ export function AIStudioPanel({
     <section
       aria-label="AI Create"
       data-testid="ai-studio-panel"
-      className="pointer-events-auto absolute top-3 left-3 z-20 flex w-[328px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-lg border border-hairline bg-surface shadow-lift"
+      className="pointer-events-auto absolute top-3 left-16 z-20 flex w-[328px] max-w-[calc(100vw-5rem)] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-lift"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-hairline px-3 py-2">

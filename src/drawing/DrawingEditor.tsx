@@ -40,6 +40,7 @@ import { CommentsOverlay } from "@/collab/CommentsOverlay";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
+import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
 import type { AIGenerationMode } from "@/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
 import { LiveCursors } from "@/collab/LiveCursors";
@@ -762,6 +763,18 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onZoomReset={handleZoomReset}
             onFitToContent={handleFitToContent}
           />
+
+          {!readOnly && (
+            <AskSketchAIBar
+              hasSelection={selectedElements.length > 0}
+              onOpenPalette={() => setAiPaletteOpen(true)}
+              onQuickAction={(mode, presetPrompt) => {
+                setAiInitialMode(mode);
+                setAiInitialPrompt(presetPrompt);
+                if (!aiOpen) onToggleAi?.();
+              }}
+            />
+          )}
         </div>
 
         <RightInspector
