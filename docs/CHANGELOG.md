@@ -35,4 +35,8 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `04ce7ac` | Added `GenerationMetricsTracker` (`src/ai/perf-metrics.ts`) for AI generation latency instrumentation. | `pnpm typecheck`, `pnpm lint` |
 | 2026-12-02 | `5eeec6b` | Added `Fast` (default) and `Detailed` generation modes with compact first-token NDJSON prompt optimization. | `pnpm typecheck`, `pnpm lint` |
 | 2026-12-02 | `cc237e8` | Added adaptive queue-depth animation scaling, `Fast`/`Detailed` UI toggle, and live timing summary in `AIStudioPanel`. | `pnpm typecheck`, `pnpm lint` |
-| 2026-12-02 | Perf Tests | Added `tests/ai/perf.test.ts` and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
+| 2026-12-02 | `1e5489b` | Added `tests/ai/perf.test.ts` and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
+| 2026-12-02 | `e4204ea` | Switched Gemini defaults to live `gemini-3-flash-preview` / `gemini-3.1-flash-lite` and auto-scrolled newly streamed nodes into view. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
+| 2026-12-02 | `5a3d25d` | Added `elkjs` orthogonal graph router (`elk-layout.ts`) and geometry validator (`geometry-check.ts`). | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `a59a88d` | Replaced center-to-center connectors with boundary-attached orthogonal routes and ELK layered final reconciliation. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
+| 2026-12-02 | Routing Tests | Added 7-topology geometry & routing validation suite (`tests/ai/routing.test.ts`) and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (12 files, 66 tests passed) |
