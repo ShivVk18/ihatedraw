@@ -164,18 +164,24 @@ export function AIStudioPanel({
   const handleGenerate = async () => {
     if (!prompt.trim() && mode !== "explain") return;
 
-    // Route natural-language edit commands through CanvasCommandExecutor before LLM generation
-    if (
-      onExecuteCommandPrompt &&
-      prompt.trim() &&
-      (mode === "edit" || classifyPromptIntent(prompt) === "EDIT_COMMAND")
-    ) {
-      const handled = await onExecuteCommandPrompt(prompt.trim());
-      if (handled) {
-        setErrorMsg(null);
-        setStage("done");
+    // Route natural-language edit commands through CanvasCommandExecutor; never regenerate for edits
+    if (prompt.trim() && (mode === "edit" || classifyPromptIntent(prompt) === "EDIT_COMMAND")) {
+      if (onExecuteCommandPrompt) {
+        const handled = await onExecuteCommandPrompt(prompt.trim());
+        if (handled) {
+          setErrorMsg(null);
+          setStage("done");
+          setConstructionStatus("idle");
+          setPrompt("");
+          return;
+        }
+      }
+      if (classifyPromptIntent(prompt) === "EDIT_COMMAND") {
+        setErrorMsg(
+          "Could not resolve that edit command on the current canvas. Select the target node or specify its exact name; existing diagram was not modified.",
+        );
+        setStage("error");
         setConstructionStatus("idle");
-        setPrompt("");
         return;
       }
     }

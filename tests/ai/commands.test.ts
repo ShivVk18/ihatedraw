@@ -442,11 +442,13 @@ describe("CanvasCommandExecutor", () => {
         expect(arr).toBe(arrowRefsBefore[idx]);
       });
 
-    // B. Change Dashboard to green success styling (only Dashboard fill changes)
-    const styleCmd = parseDeterministicCommand(
-      "Change the Dashboard node to a green success style.",
-      false,
-    );
+    // B. Change Dashboard to green success styling (both short and multi-sentence; only Dashboard fill changes)
+    const beforeStyleGraph = snapshotFullGraph();
+    const longStylePrompt =
+      "Change the Dashboard node to a green success style. Only update its background fill to #E5F1EC. Do not change its label, position, dimensions, connectors, or any other canvas object. Do not regenerate the diagram.";
+    expect(classifyPromptIntent(longStylePrompt)).toBe("EDIT_COMMAND");
+    expect(classifyPromptIntent("Change Dashboard to green.")).toBe("EDIT_COMMAND");
+    const styleCmd = parseDeterministicCommand(longStylePrompt, false);
     expect(styleCmd).toEqual({
       type: "style_elements",
       target: { kind: "by_name", name: "Dashboard" },
@@ -454,8 +456,21 @@ describe("CanvasCommandExecutor", () => {
     });
     const styleRes = await h.executor.execute(styleCmd!);
     expect(styleRes.status).toBe("executed");
-    expect(h.getElements().find((e) => e.id === "db")!.backgroundColor).toBe("#E5F1EC");
-    expect(h.getElements().find((e) => e.id === "err")!.backgroundColor).toBe("#e6eef5");
+    const afterStyleGraph = snapshotFullGraph();
+    expect(afterStyleGraph.filter((e) => e.type === "arrow")).toHaveLength(6);
+    for (let i = 0; i < beforeStyleGraph.length; i++) {
+      if (beforeStyleGraph[i]!.id === "db") {
+        expect(afterStyleGraph[i]!.backgroundColor).toBe("#E5F1EC");
+        expect({ ...afterStyleGraph[i]!, backgroundColor: beforeStyleGraph[i]!.backgroundColor }).toEqual(
+          beforeStyleGraph[i]!,
+        );
+      } else if (beforeStyleGraph[i]!.id === "lp_txt") {
+        // Already renamed in step A
+        expect(afterStyleGraph[i]!.text).toBe("Sign In");
+      } else {
+        expect(afterStyleGraph[i]).toEqual(beforeStyleGraph[i]);
+      }
+    }
     expect(snapshotEdges()).toEqual(edgesBeforeRename);
 
     // C. Move Error Message (updates Error Message + attached arrows e5/e6, leaves e1-e4 untouched)

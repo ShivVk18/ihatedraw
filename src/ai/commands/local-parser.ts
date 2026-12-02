@@ -112,7 +112,9 @@ export function parseDeterministicCommand(
   input: string,
   hasSelection: boolean,
 ): CanvasCommand | null {
-  const raw = input.trim().replace(/[.!?]+$/, "").trim();
+  const fullRaw = input.trim().replace(/[.!?]+$/, "").trim();
+  // Use the primary clause/sentence when users append safety constraints like ". Do not regenerate..."
+  const raw = (fullRaw.split(/[.!?]+\s+/)[0] ?? fullRaw).trim();
   const low = raw.toLowerCase();
 
   // 1. History commands
@@ -202,16 +204,19 @@ export function parseDeterministicCommand(
   }
 
   const styleMatch = raw.match(
-    /^(?:change|set|make|update)\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?(?:to\s+(?:a\s+)?|fill\s+(?:to\s+)?|color\s+(?:to\s+)?|style\s+(?:to\s+)?)(.+)$/i,
+    /^(?:change|set|make|update|color)\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?(?:to\s+(?:a\s+)?|fill\s+(?:to\s+)?|color\s+(?:to\s+)?|style\s+(?:to\s+)?|)(.+)$/i,
   );
   if (styleMatch && !/same size|horizontal|vertical/i.test(low)) {
-    const styleWords = styleMatch[2].toLowerCase().split(/\s+/);
-    let fill: string | undefined;
-    for (const w of styleWords) {
-      const cleanW = w.replace(/[^a-z]/g, "");
-      if (FILL_COLOR_MAP[cleanW]) {
-        fill = FILL_COLOR_MAP[cleanW];
-        break;
+    const hexMatch = fullRaw.match(/#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i);
+    let fill: string | undefined = hexMatch?.[0]?.toUpperCase();
+    if (!fill) {
+      const styleWords = styleMatch[2].toLowerCase().split(/\s+/);
+      for (const w of styleWords) {
+        const cleanW = w.replace(/[^a-z]/g, "");
+        if (FILL_COLOR_MAP[cleanW]) {
+          fill = FILL_COLOR_MAP[cleanW];
+          break;
+        }
       }
     }
     if (fill) {

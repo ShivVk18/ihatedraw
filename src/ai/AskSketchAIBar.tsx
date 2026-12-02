@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { CommandExecutionResult } from "./commands/executor";
+import { classifyPromptIntent } from "./commands/local-parser";
 import type { CanvasCommand } from "./commands/schema";
 import type { AIGenerationMode } from "./schema";
 
@@ -82,6 +83,10 @@ export function AskSketchAIBar({
         } finally {
           setBusy(false);
         }
+      }
+      // Hard guard: never route an EDIT_COMMAND into diagram generation
+      if (classifyPromptIntent(trimmed) === "EDIT_COMMAND") {
+        return;
       }
       onQuickAction(hasSelection ? "edit" : "diagram", trimmed);
     },
