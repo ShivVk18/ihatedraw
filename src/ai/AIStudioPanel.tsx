@@ -31,6 +31,7 @@ import {
 } from "./key-store";
 import { AIProviderError, streamStructuredDiagram } from "./providers";
 import { summarizeElementsForAI, type AIStage } from "./compiler";
+import { createDiagramId, findAvailableDiagramOrigin } from "./diagram-placement";
 import { type AICursorState, type ConstructionStatus } from "./construction-controller";
 import { StreamingConstructionSession } from "./streaming-session";
 import { GenerationMetricsTracker, type GenerationMetricsSnapshot } from "./perf-metrics";
@@ -74,6 +75,7 @@ export interface AIStudioPanelProps {
   initialMode?: AIGenerationMode;
   initialPrompt?: string;
   selectedElements: readonly ExcalidrawElement[];
+  existingElements?: readonly ExcalidrawElement[];
   onClose: () => void;
   onApplyElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
@@ -89,6 +91,7 @@ export function AIStudioPanel({
   initialMode,
   initialPrompt,
   selectedElements,
+  existingElements = [],
   onClose,
   onUpsertElements,
   onCommitElements,
@@ -176,9 +179,14 @@ export function AIStudioPanel({
 
     const metrics = new GenerationMetricsTracker();
     const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
+    const isCreationMode =
+      mode === "diagram" || mode === "flowchart" || mode === "mindmap" || mode === "illustration";
     if (replaceMode === "replace_selected" && selectedElements.length > 0) {
       onRemoveElementsById(selectedElements.map((e) => e.id));
     }
+
+    const origin = isCreationMode ? findAvailableDiagramOrigin(existingElements) : undefined;
+    const diagramId = createDiagramId();
 
     const session = new StreamingConstructionSession(
       mode,
@@ -209,13 +217,15 @@ export function AIStudioPanel({
           }
         },
       },
-      { qualityMode, metrics },
+      { qualityMode, metrics, origin, diagramId },
     );
     sessionRef.current = session;
 
     try {
       const contextSummary =
-        selectedElements.length > 0 ? summarizeElementsForAI(selectedElements) : undefined;
+        !isCreationMode && selectedElements.length > 0
+          ? summarizeElementsForAI(selectedElements)
+          : undefined;
 
       setStage("nodes");
       await streamStructuredDiagram(

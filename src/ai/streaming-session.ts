@@ -47,7 +47,7 @@ type QueuedWork =
  * - Reconciles final layout when `markStreamCompleted()` is called.
  */
 export class StreamingConstructionSession {
-  private readonly layout = new IncrementalLayoutCoordinator();
+  private readonly layout: IncrementalLayoutCoordinator;
   private readonly queue: QueuedWork[] = [];
   private readonly elementMap = new Map<string, ExcalidrawElement>();
   private status: ConstructionStatus = "running";
@@ -69,8 +69,15 @@ export class StreamingConstructionSession {
     private readonly options?: {
       qualityMode?: GenerationQualityMode;
       metrics?: GenerationMetricsTracker;
+      origin?: { x: number; y: number };
+      diagramId?: string;
     },
   ) {
+    this.layout = new IncrementalLayoutCoordinator(options?.origin, options?.diagramId);
+    if (options?.origin) {
+      this.cursorX = options.origin.x;
+      this.cursorY = options.origin.y;
+    }
     this.callbacks.onStatusChange("running", "Planning diagram…");
   }
 
@@ -209,7 +216,7 @@ export class StreamingConstructionSession {
 
   private applyWorkImmediately(item: QueuedWork): void {
     if (item.kind === "node") {
-      const { shapeEl, labelEl } = compileNodeElements(item.node);
+      const { shapeEl, labelEl } = compileNodeElements(item.node, this.layout.diagramId);
       if (shapeEl) this.elementMap.set(shapeEl.id, shapeEl);
       this.elementMap.set(labelEl.id, labelEl);
       this.options?.metrics?.markFirstVisibleNode();
@@ -228,6 +235,7 @@ export class StreamingConstructionSession {
         this.layout.getAllNodes(),
         routedPts,
         Math.max(0, edgeIdx),
+        this.layout.diagramId,
       );
       const elkLbl = this.finalEdgeLabels.get(rk);
       if (labelEl && elkLbl) {
@@ -270,7 +278,7 @@ export class StreamingConstructionSession {
         1,
         Math.max(0, (2 * (item.node.width + item.node.height) - 260) / 640),
       );
-      const { shapeEl, labelEl } = compileNodeElements(item.node);
+      const { shapeEl, labelEl } = compileNodeElements(item.node, this.layout.diagramId);
 
       if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
         phases.push({
@@ -350,6 +358,7 @@ export class StreamingConstructionSession {
         this.layout.getAllNodes(),
         absPts,
         Math.max(0, edgeIdx),
+        this.layout.diagramId,
       );
       const elkLbl = this.finalEdgeLabels.get(rk);
       if (labelEl && elkLbl) {
@@ -563,7 +572,7 @@ export class StreamingConstructionSession {
           // Prepend group containers so they render behind nodes
           const groupElements: ExcalidrawElement[] = [];
           for (const gbox of groupBoxes.values()) {
-            groupElements.push(...compileGroupContainerElements(gbox));
+            groupElements.push(...compileGroupContainerElements(gbox, this.layout.diagramId));
           }
           if (groupElements.length > 0) {
             const existing = Array.from(this.elementMap.entries());

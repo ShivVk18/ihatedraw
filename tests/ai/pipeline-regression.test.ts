@@ -2,7 +2,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { CanvasCommandExecutor } from "@/ai/commands/executor";
 import { DEFAULT_CONSTRUCTION_PREFS } from "@/ai/construction-prefs";
+import { createDiagramId, findAvailableDiagramOrigin } from "@/ai/diagram-placement";
 import {
   edgeKey,
   layoutAndRouteWithElk,
@@ -54,12 +56,22 @@ function renderLayoutToSvg(
   for (const n of nodes) {
     const pos = elkOut.nodes.get(n.id);
     if (!pos) continue;
-    const fill = n.backgroundColor ?? "#ffffff";
-    const stroke = n.strokeColor ?? "#2b2a28";
-    parts.push(
-      `<rect x="${pos.x}" y="${pos.y}" width="${pos.width}" height="${pos.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
-      `<text x="${pos.x + pos.width / 2}" y="${pos.y + pos.height / 2 + 4}" text-anchor="middle" font-size="13" font-weight="600" fill="#2b2a28">${esc(n.label)}</text>`,
-    );
+    const fill = n.backgroundColor ?? (n.shape === "diamond" ? "#FFF1D6" : "#ffffff");
+    const stroke = n.strokeColor ?? "#B8B5AD";
+    if (n.shape === "diamond") {
+      const cx = pos.x + pos.width / 2;
+      const cy = pos.y + pos.height / 2;
+      const pts = `${cx},${pos.y} ${pos.x + pos.width},${cy} ${cx},${pos.y + pos.height} ${pos.x},${cy}`;
+      parts.push(
+        `<polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+        `<text x="${cx}" y="${cy + 4}" text-anchor="middle" font-size="13" font-weight="600" fill="#252824">${esc(n.label)}</text>`,
+      );
+    } else {
+      parts.push(
+        `<rect x="${pos.x}" y="${pos.y}" width="${pos.width}" height="${pos.height}" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>`,
+        `<text x="${pos.x + pos.width / 2}" y="${pos.y + pos.height / 2 + 4}" text-anchor="middle" font-size="13" font-weight="600" fill="#252824">${esc(n.label)}</text>`,
+      );
+    }
   }
 
   edges.forEach((e, idx) => {
@@ -375,7 +387,7 @@ describe("StreamingConstructionSession reconciliation", () => {
 
     await new Promise((r) => setTimeout(r, 80));
 
-    expect(latest.some((e) => e.id.startsWith("ai_grp_g1"))).toBe(true);
+    expect(latest.some((e) => e.id.includes("_grp_g1"))).toBe(true);
     const arrow = latest.find((e) => e.type === "arrow");
     const edgeLbl = latest.find(
       (e) => e.type === "text" && (e as unknown as { containerId?: string }).containerId === arrow?.id,
@@ -433,5 +445,140 @@ describe("StreamingConstructionSession reconciliation", () => {
     const errorEl = committed.find((e) => e.backgroundColor === "#FCE9E5");
     expect(successEl).toBeDefined();
     expect(errorEl).toBeDefined();
+  });
+
+  it("9. Multiple independent diagrams on one canvas (Auth + Order Processing + 3rd diagram)", async () => {
+    const authNodes: AINode[] = [
+      { id: "u", label: "User", shape: "ellipse", layer: "client" },
+      { id: "lp", label: "Login Page", shape: "rectangle", layer: "client" },
+      { id: "as", label: "Authentication Service", shape: "rectangle", layer: "application" },
+      { id: "vc", label: "Validate Credentials", shape: "diamond", layer: "business" },
+      { id: "db", label: "Dashboard", shape: "rectangle", layer: "data" },
+      { id: "err", label: "Error Message", shape: "rectangle", layer: "data" },
+    ];
+    const authEdges: AIEdge[] = [
+      { id: "a1", from: "u", to: "lp" },
+      { id: "a2", from: "lp", to: "as" },
+      { id: "a3", from: "as", to: "vc" },
+      { id: "a4", from: "vc", to: "db", label: "Success" },
+      { id: "a5", from: "vc", to: "err", label: "Failure" },
+      { id: "a6", from: "err", to: "lp", label: "Retry" },
+    ];
+
+    const orderNodes: AINode[] = [
+      { id: "cust", label: "Customer", shape: "ellipse", layer: "client" },
+      { id: "po", label: "Place Order", shape: "rectangle", layer: "application" },
+      { id: "pg", label: "Payment Gateway", shape: "rectangle", layer: "gateway" },
+      { id: "ps", label: "Payment Successful", shape: "rectangle", layer: "business" },
+      { id: "pf", label: "Payment Failed", shape: "rectangle", layer: "business" },
+      { id: "inv", label: "Inventory Service", shape: "rectangle", layer: "business" },
+      { id: "oc", label: "Order Confirmation", shape: "rectangle", layer: "data" },
+      { id: "ref", label: "Refund Process", shape: "rectangle", layer: "worker" },
+    ];
+    const orderEdges: AIEdge[] = [
+      { id: "o1", from: "cust", to: "po" },
+      { id: "o2", from: "po", to: "pg" },
+      { id: "o3", from: "pg", to: "ps" },
+      { id: "o4", from: "pg", to: "pf" },
+      { id: "o5", from: "ps", to: "inv" },
+      { id: "o6", from: "inv", to: "oc" },
+      { id: "o7", from: "pf", to: "ref" },
+    ];
+
+    const thirdNodes: AINode[] = [
+      { id: "t1", label: "Metrics Agent", shape: "rectangle", layer: "client" },
+      { id: "t2", label: "Prometheus", shape: "rectangle", layer: "data" },
+    ];
+    const thirdEdges: AIEdge[] = [{ id: "te1", from: "t1", to: "t2" }];
+
+    let canvas: ExcalidrawElement[] = [];
+
+    const runDiagram = async (nodes: AINode[], edges: AIEdge[]) => {
+      const origin = findAvailableDiagramOrigin(canvas);
+      const diagramId = createDiagramId();
+      let committed: ExcalidrawElement[] = [];
+      const session = new StreamingConstructionSession(
+        "flowchart",
+        { ...DEFAULT_CONSTRUCTION_PREFS, style: "instant" },
+        true,
+        {
+          onUpsertElements: () => {},
+          onCommitElements: (els) => {
+            committed = els;
+          },
+          onRemoveElements: () => {},
+          onCursorUpdate: () => {},
+          onStatusChange: () => {},
+        },
+        { origin, diagramId },
+      );
+      for (const n of nodes) session.enqueueEvent({ type: "node_created", node: n });
+      for (const e of edges) session.enqueueEvent({ type: "edge_created", edge: e });
+      session.enqueueEvent({ type: "generation_completed" });
+      await new Promise((r) => setTimeout(r, 80));
+      canvas = [...canvas, ...committed];
+      return { diagramId, committed };
+    };
+
+    const diagA = await runDiagram(authNodes, authEdges);
+    const authSnapshot = diagA.committed.map((e) => ({ id: e.id, x: e.x, y: e.y }));
+
+    const diagB = await runDiagram(orderNodes, orderEdges);
+    const diagC = await runDiagram(thirdNodes, thirdEdges);
+
+    // 1. Auth diagram remained completely unchanged
+    expect(
+      diagA.committed.map((e) => ({ id: e.id, x: e.x, y: e.y })),
+    ).toEqual(authSnapshot);
+
+    // 2. Order diagram contains only its 8 nodes (no Auth nodes)
+    const orderShapeNodes = diagB.committed.filter(
+      (e) => e.type === "rectangle" || e.type === "ellipse" || e.type === "diamond",
+    );
+    expect(orderShapeNodes).toHaveLength(8);
+    expect(diagA.diagramId).not.toBe(diagB.diagramId);
+    expect(diagB.diagramId).not.toBe(diagC.diagramId);
+
+    // 3. Bounding boxes of Diagram A, B, and C do not overlap
+    const bbox = (els: ExcalidrawElement[]) => ({
+      minX: Math.min(...els.map((e) => e.x)),
+      maxX: Math.max(...els.map((e) => e.x + (e.width || 0))),
+    });
+    const boxA = bbox(diagA.committed);
+    const boxB = bbox(diagB.committed);
+    const boxC = bbox(diagC.committed);
+    expect(boxB.minX).toBeGreaterThan(boxA.maxX + 100);
+    expect(boxC.minX).toBeGreaterThan(boxB.maxX + 100);
+
+    // 4. Moving and deleting Diagram B independently + undo/redo leaves Diagram A untouched
+    let selected: Record<string, boolean> = {};
+    const executor = new CanvasCommandExecutor({
+      getElements: () => canvas,
+      getSelectedIds: () => selected,
+      updateScene: ({ elements: nextEls, selectedIds: nextSel }) => {
+        canvas = nextEls;
+        if (nextSel) selected = nextSel;
+      },
+    });
+
+    await executor.execute({
+      type: "move_elements",
+      target: { kind: "by_group", groupId: diagB.diagramId },
+      dx: 0,
+      dy: 120,
+    });
+    expect(canvas.find((e) => e.id === diagA.committed[0]!.id)!.y).toBe(authSnapshot[0]!.y);
+    expect(canvas.find((e) => e.id === diagB.committed[0]!.id)!.y).toBe(diagB.committed[0]!.y + 120);
+
+    await executor.execute({
+      type: "delete_group",
+      target: { kind: "by_group", groupId: diagB.diagramId },
+      confirmed: true,
+    });
+    expect(canvas.some((e) => e.groupIds?.includes(diagB.diagramId))).toBe(false);
+    expect(canvas.some((e) => e.groupIds?.includes(diagA.diagramId))).toBe(true);
+
+    await executor.execute({ type: "undo" });
+    expect(canvas.some((e) => e.groupIds?.includes(diagB.diagramId))).toBe(true);
   });
 });

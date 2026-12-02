@@ -1,4 +1,5 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { createDiagramId } from "./diagram-placement";
 import { layoutDiagramNodes } from "./compiler";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import {
@@ -48,9 +49,14 @@ export class IncrementalLayoutCoordinator {
   private readonly pendingEdges: AIEdge[] = [];
   private readonly seenEdges = new Set<string>();
   private readonly origin: { x: number; y: number };
+  readonly diagramId: string;
 
-  constructor(origin: { x: number; y: number } = { x: 160, y: 140 }) {
+  constructor(
+    origin: { x: number; y: number } = { x: 160, y: 140 },
+    diagramId: string = createDiagramId(),
+  ) {
     this.origin = origin;
+    this.diagramId = diagramId;
   }
 
   addGroup(group: AIGroup): void {
@@ -128,8 +134,11 @@ export class IncrementalLayoutCoordinator {
       width: w,
       height: h,
       measured,
-      exShapeId: `ai_node_${id}_${Math.random().toString(36).slice(2, 6)}`,
-      exLabelId: node.shape === "text" ? undefined : `ai_lbl_${id}_${Math.random().toString(36).slice(2, 6)}`,
+      exShapeId: `${this.diagramId}_node_${id}_${Math.random().toString(36).slice(2, 6)}`,
+      exLabelId:
+        node.shape === "text"
+          ? undefined
+          : `${this.diagramId}_lbl_${id}_${Math.random().toString(36).slice(2, 6)}`,
     };
     this.nodes.set(id, positioned);
 
@@ -306,13 +315,20 @@ function baseProps(id: string, type: string, x: number, y: number, width: number
   };
 }
 
-export function compileNodeElements(node: PositionedAINode): {
+export function compileNodeElements(
+  node: PositionedAINode,
+  diagramId?: string,
+): {
   shapeEl: ExcalidrawElement | null;
   labelEl: ExcalidrawElement;
 } {
+  const groupIds = diagramId ? [diagramId] : [];
+  const customData = diagramId ? { diagramId } : undefined;
   if (node.shape === "text") {
     const labelEl = {
       ...baseProps(node.exShapeId, "text", node.x, node.y, node.width, 32),
+      groupIds,
+      customData,
       strokeColor: node.strokeColor ?? "#2B2A28",
       text: node.label,
       originalText: node.label,
@@ -330,6 +346,8 @@ export function compileNodeElements(node: PositionedAINode): {
   const colors = resolveNodeColors(node);
   const shapeEl = {
     ...baseProps(node.exShapeId, node.shape, node.x, node.y, node.width, node.height),
+    groupIds,
+    customData,
     strokeColor: colors.strokeColor,
     backgroundColor: colors.backgroundColor,
     fillStyle: node.fillStyle ?? "solid",
@@ -355,6 +373,8 @@ export function compileNodeElements(node: PositionedAINode): {
       Math.max(40, node.width - measured.paddingX * 2),
       textHeight,
     ),
+    groupIds,
+    customData,
     strokeColor: colors.textColor,
     text: fullText,
     originalText: fullText,
@@ -370,23 +390,33 @@ export function compileNodeElements(node: PositionedAINode): {
   return { shapeEl, labelEl };
 }
 
-export function compileGroupContainerElements(group: ElkGroupBox): ExcalidrawElement[] {
-  const boxId = `ai_grp_${group.id}`;
-  const lblId = `ai_grplbl_${group.id}`;
+export function compileGroupContainerElements(
+  group: ElkGroupBox,
+  diagramId?: string,
+): ExcalidrawElement[] {
+  const prefix = diagramId ? `${diagramId}_` : "ai_";
+  const boxId = `${prefix}grp_${group.id}`;
+  const lblId = `${prefix}grplbl_${group.id}`;
+  const groupIds = diagramId ? [diagramId] : [];
+  const customData = diagramId ? { diagramId } : undefined;
   const box = {
     ...baseProps(boxId, "rectangle", group.x, group.y, group.width, group.height),
-    strokeColor: "#8b857c",
-    backgroundColor: "#f8f6f2",
+    groupIds,
+    customData,
+    strokeColor: SKETCH_PALETTE.groupBorder,
+    backgroundColor: SKETCH_PALETTE.groupBg,
     fillStyle: "solid",
     strokeStyle: "dashed",
     strokeWidth: 1,
-    opacity: 65,
+    opacity: 80,
   } as unknown as ExcalidrawElement;
 
   const title = {
     ...baseProps(lblId, "text", group.x + 14, group.y + 10, Math.max(80, group.width - 28), 22),
+    groupIds,
+    customData,
     roundness: null,
-    strokeColor: "#5c574f",
+    strokeColor: SKETCH_PALETTE.secondaryLabel,
     text: group.label,
     originalText: group.label,
     fontSize: 13,
@@ -408,9 +438,12 @@ export function compileEdgeElements(
   obstacles: PositionedAINode[] = [],
   routedPoints?: Array<{ x: number; y: number }>,
   edgeIndex = 0,
+  diagramId?: string,
 ): { arrowEl: ExcalidrawElement; labelEl: ExcalidrawElement | null; routeKey: string } {
   const routeKey = edgeKey(edge, edgeIndex);
-  const arrowId = `ai_edge_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}`;
+  const prefix = diagramId ? `${diagramId}_` : "ai_";
+  const groupIds = diagramId ? [diagramId] : [];
+  const arrowId = `${prefix}edge_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}`;
 
   const absPts =
     routedPoints && routedPoints.length >= 2
@@ -430,7 +463,7 @@ export function compileEdgeElements(
     maxRy = Math.max(maxRy, ry);
   }
 
-  const lblId = edge.label ? `ai_elbl_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}` : null;
+  const lblId = edge.label ? `${prefix}elbl_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}` : null;
 
   const arrowEl = {
     ...baseProps(
@@ -441,6 +474,7 @@ export function compileEdgeElements(
       Math.max(1, maxRx - minRx),
       Math.max(1, maxRy - minRy),
     ),
+    groupIds,
     strokeStyle: edge.style ?? "solid",
     points: relPts,
     lastCommittedPoint: null,
@@ -450,7 +484,7 @@ export function compileEdgeElements(
     endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
     elbowed: relPts.length > 2,
     boundElements: lblId ? [{ id: lblId, type: "text" as const }] : [],
-    customData: { routeKey },
+    customData: diagramId ? { routeKey, diagramId } : { routeKey },
   } as unknown as ExcalidrawElement;
 
   const lblSize = edge.label ? measureEdgeLabelSize(edge.label) : null;
@@ -463,6 +497,7 @@ export function compileEdgeElements(
     edge.label && lblId && lblSize && labelPos
       ? ({
           ...baseProps(lblId, "text", labelPos.x, labelPos.y, lblSize.width, lblSize.height),
+          groupIds,
           strokeColor: SKETCH_PALETTE.secondaryLabel,
           text: lblSize.lines.join("\n"),
           originalText: lblSize.lines.join("\n"),
@@ -473,7 +508,7 @@ export function compileEdgeElements(
           containerId: arrowId,
           lineHeight: 1.22,
           autoResize: false,
-          customData: { routeKey },
+          customData: diagramId ? { routeKey, diagramId } : { routeKey },
         } as unknown as ExcalidrawElement)
       : null;
 

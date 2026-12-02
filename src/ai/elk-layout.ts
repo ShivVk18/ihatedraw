@@ -15,6 +15,7 @@ export interface ElkNodeResult {
   y: number;
   width: number;
   height: number;
+  shape?: LayoutNodeInput["shape"];
   measured?: MeasuredNodeGeometry;
 }
 
@@ -410,6 +411,8 @@ export async function layoutAndRouteWithElk(
 
   const groupOffsets = new Map<string, { x: number; y: number }>();
 
+  const shapeMap = new Map(nodes.map((n) => [n.id, n.shape]));
+
   for (const child of laidOut.children ?? []) {
     if (child.id.startsWith("__grp__")) {
       const gid = child.id.slice("__grp__".length);
@@ -435,6 +438,7 @@ export async function layoutAndRouteWithElk(
           y: Math.round(gy + (grand.y ?? 0)),
           width: Math.round(grand.width ?? sz?.width ?? 160),
           height: Math.round(grand.height ?? sz?.height ?? 64),
+          shape: shapeMap.get(grand.id),
           measured: measuredMap.get(grand.id),
         });
       }
@@ -446,6 +450,7 @@ export async function layoutAndRouteWithElk(
         y: Math.round((child.y ?? 0) + origin.y),
         width: Math.round(child.width ?? sz?.width ?? 160),
         height: Math.round(child.height ?? sz?.height ?? 64),
+        shape: shapeMap.get(child.id),
         measured: measuredMap.get(child.id),
       });
     }
@@ -667,6 +672,61 @@ export function allocateConnectorLanesAndPorts(
       }
     }
   });
+
+  // Snap endpoints onto exact shape boundaries (critical for diamond rhombuses)
+  // and simplify redundant collinear intermediate points.
+  edges.forEach((e, idx) => {
+    const rk = edgeKey(e, idx);
+    const pts = edgeRoutes.get(rk);
+    if (!pts || pts.length < 2) return;
+    const src = nodes.get(e.from);
+    const dst = nodes.get(e.to);
+    if (src) snapPointToShapeBoundary(pts[0]!, detectSide(pts[0]!, src), src);
+    if (dst) snapPointToShapeBoundary(pts[pts.length - 1]!, detectSide(pts[pts.length - 1]!, dst), dst);
+    edgeRoutes.set(rk, simplifyOrthogonalPath(pts));
+  });
+}
+
+function snapPointToShapeBoundary(
+  pt: { x: number; y: number },
+  side: BoundarySide,
+  box: ElkNodeResult,
+): void {
+  if (box.shape !== "diamond") return;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const hw = Math.max(1, box.width / 2);
+  const hh = Math.max(1, box.height / 2);
+
+  if (side === "top" || side === "bottom") {
+    const clampedX = Math.max(box.x + 8, Math.min(box.x + box.width - 8, pt.x));
+    const normX = Math.min(1, Math.abs(clampedX - cx) / hw);
+    pt.x = Math.round(clampedX);
+    pt.y = Math.round(side === "bottom" ? cy + hh * (1 - normX) : cy - hh * (1 - normX));
+  } else {
+    const clampedY = Math.max(box.y + 8, Math.min(box.y + box.height - 8, pt.y));
+    const normY = Math.min(1, Math.abs(clampedY - cy) / hh);
+    pt.y = Math.round(clampedY);
+    pt.x = Math.round(side === "right" ? cx + hw * (1 - normY) : cx - hw * (1 - normY));
+  }
+}
+
+function simplifyOrthogonalPath(pts: Array<{ x: number; y: number }>): Array<{ x: number; y: number }> {
+  if (pts.length <= 2) return pts;
+  const out: Array<{ x: number; y: number }> = [pts[0]!];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = out[out.length - 1]!;
+    const curr = pts[i]!;
+    const next = pts[i + 1]!;
+    const sameX = Math.abs(prev.x - curr.x) < 2 && Math.abs(curr.x - next.x) < 2;
+    const sameY = Math.abs(prev.y - curr.y) < 2 && Math.abs(curr.y - next.y) < 2;
+    const zeroLen = Math.hypot(curr.x - prev.x, curr.y - prev.y) < 2;
+    if (!sameX && !sameY && !zeroLen) {
+      out.push(curr);
+    }
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
 }
 
 export function toGeometryCheckInputs(

@@ -4,6 +4,7 @@ export interface RectBox {
   y: number;
   width: number;
   height: number;
+  shape?: "rectangle" | "ellipse" | "diamond" | "text";
 }
 
 export interface TextBoundingBox extends RectBox {
@@ -48,7 +49,15 @@ export function rectsOverlap(a: RectBox, b: RectBox, tolerance = 0): boolean {
   );
 }
 
-function pointStrictlyInsideRect(p: { x: number; y: number }, r: RectBox, margin = 2): boolean {
+function pointStrictlyInsideShape(p: { x: number; y: number }, r: RectBox, margin = 2): boolean {
+  if (r.shape === "diamond") {
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    const hw = Math.max(1, r.width / 2);
+    const hh = Math.max(1, r.height / 2);
+    const norm = Math.abs(p.x - cx) / hw + Math.abs(p.y - cy) / hh;
+    return norm < 1 - margin / Math.min(hw, hh);
+  }
   return (
     p.x > r.x + margin &&
     p.x < r.x + r.width - margin &&
@@ -57,17 +66,41 @@ function pointStrictlyInsideRect(p: { x: number; y: number }, r: RectBox, margin
   );
 }
 
+function distanceToSegment(
+  p: { x: number; y: number },
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) return Math.hypot(p.x - a.x, p.y - a.y);
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function distanceToShapeBoundary(p: { x: number; y: number }, r: RectBox): number {
+  if (r.shape === "diamond") {
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    const top = { x: cx, y: r.y };
+    const right = { x: r.x + r.width, y: cy };
+    const bottom = { x: cx, y: r.y + r.height };
+    const left = { x: r.x, y: cy };
+    return Math.min(
+      distanceToSegment(p, top, right),
+      distanceToSegment(p, right, bottom),
+      distanceToSegment(p, bottom, left),
+      distanceToSegment(p, left, top),
+    );
+  }
+  return distanceToRectBoundary(p, r);
+}
 function distanceToRectBoundary(p: { x: number; y: number }, r: RectBox): number {
   const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.width));
   const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.height));
   if (dx > 0 || dy > 0) return Math.hypot(dx, dy);
-  // Inside rect: distance to nearest edge
-  return Math.min(
-    p.x - r.x,
-    r.x + r.width - p.x,
-    p.y - r.y,
-    r.y + r.height - p.y,
-  );
+  return Math.min(p.x - r.x, r.x + r.width - p.x, p.y - r.y, r.y + r.height - p.y);
 }
 
 /**
@@ -185,14 +218,14 @@ export function validateDiagramGeometry(
 
     const startPt = edge.points[0]!;
     const endPt = edge.points[edge.points.length - 1]!;
-    if (pointStrictlyInsideRect(startPt, src, 3)) {
+    if (pointStrictlyInsideShape(startPt, src, 3)) {
       violations.push({
         kind: "arrowhead_inside_node",
         message: `Edge ${edge.id} start point is inside source node ${src.id}`,
         ids: [edge.id, src.id],
       });
     }
-    if (pointStrictlyInsideRect(endPt, dst, 3)) {
+    if (pointStrictlyInsideShape(endPt, dst, 3)) {
       violations.push({
         kind: "arrowhead_inside_node",
         message: `Edge ${edge.id} end point is inside target node ${dst.id}`,
@@ -200,7 +233,7 @@ export function validateDiagramGeometry(
       });
     }
 
-    if (distanceToRectBoundary(startPt, src) > 14 || distanceToRectBoundary(endPt, dst) > 14) {
+    if (distanceToShapeBoundary(startPt, src) > 8 || distanceToShapeBoundary(endPt, dst) > 8) {
       violations.push({
         kind: "invalid_connector_path",
         message: `Edge ${edge.id} endpoints are detached from node boundaries`,

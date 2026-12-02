@@ -930,6 +930,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             initialMode={aiInitialMode}
             initialPrompt={aiInitialPrompt}
             selectedElements={selectedElements}
+            existingElements={canvasElements}
             onClose={() => onToggleAi?.()}
             onApplyElements={handleApplyAiElements}
             onUpsertElements={handleUpsertAiElements}
