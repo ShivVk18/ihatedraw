@@ -7,4 +7,5 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `a39ad5f` (baseline) | Audited existing `ihatedraw` codebase (Next.js 16, Excalidraw 0.18.1, Prisma 7, Postgres, Zustand). | `pnpm typecheck`, `pnpm lint`, `pnpm test` (5 files, 35 tests passed) |
 | 2026-12-02 | `75d2a62` | Added `docs/REFERENCE.md` and `docs/CHANGELOG.md` documenting SketchAI product & technical architecture. | Docs verified |
 | 2026-12-02 | `3617416` | Refined UI to SketchAI: left vertical toolbar, dotted canvas, zoom/minimap controls, layers panel, contextual selection bar, and visibility badge. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (35 tests passed) |
-| 2026-12-02 | Milestone 3 | Added Dexie IndexedDB local-first persistence, local snapshots, offline sync queue, and unit tests. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (6 files, 39 tests passed) |
+| 2026-12-02 | `63c9a3f` | Added Dexie IndexedDB local-first persistence, local snapshots, offline sync queue, and unit tests. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (6 files, 39 tests passed) |
+| 2026-12-02 | Milestone 4 | Implemented AI Studio with volatile BYOK (OpenAI, Gemini, Anthropic, Custom), structured diagram compiler, staged animations, and contextual actions. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (7 files, 43 tests passed) |

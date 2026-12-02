@@ -223,14 +223,14 @@ flowchart TB
 - [x] **Baseline Tests**: `typecheck`, `lint`, and 35 Vitest unit/integration tests passing.
 
 - [x] **Design System & Editor Layout Refinement**: Rebranded to SketchAI, added `Private`/`Shared` visibility indicator and collaborator slot, moved tools to compact `LeftToolbar`, added `CanvasControls` (zoom + minimap), `SelectionBar`, `LayersPanel`, and dotted canvas background.
+- [x] **Local-First Persistence (Dexie / IndexedDB)**: `SketchAILocalDB` (`src/local/db.ts`, `src/local/persistence.ts`) storing private drawings, capped local snapshots (20/drawing), offline sync queue, and non-secret preferences, wired into `DrawingEditor` and `EditorShell`.
+- [x] **AI Studio (BYOK)**: Volatile in-memory BYOK key store (`src/ai/key-store.ts`) for OpenAI, Gemini, Anthropic, and Custom endpoints; Zod structured diagram schema (`src/ai/schema.ts`), layout & Excalidraw element compiler (`src/ai/compiler.ts`), staged generation animations, cancel/undo/regenerate, and contextual Edit/Expand/Restyle/Explain (`src/ai/AIStudioPanel.tsx`).
 
 ### In Progress
-- [ ] **Local-First Persistence (Dexie / IndexedDB)**: Private documents, snapshots, offline queue.
+- [ ] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode, invite links, server-enforced Viewer/Editor/Owner permissions, live cursors, presence avatars, comments, offline sync.
 
 ### Pending
-- [ ] **Local-First Persistence (Dexie / IndexedDB)**: Private documents, snapshots, offline queue.
-- [ ] **AI Studio (BYOK)**: OpenAI, Gemini, Anthropic, Custom endpoints; structured diagram/mindmap/flowchart/illustration generation; staged progress animations; contextual edit/expand/restyle/explain.
-- [ ] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode, invite links, server-enforced Viewer/Editor/Owner permissions, live cursors, presence avatars, comments, offline sync.
+- [ ] Multi-user authentication & external object storage (S3/GCS) adapter.
 
 ### Known Limitations & Technical Debt
 - Single local user (`local-user` in `src/server/services/user.ts`) until multi-user/session auth is wired.

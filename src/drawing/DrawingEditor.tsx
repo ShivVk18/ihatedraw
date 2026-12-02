@@ -35,6 +35,8 @@ import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
 import { LayersPanel } from "./LayersPanel";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
+import { AIStudioPanel } from "@/ai/AIStudioPanel";
+import type { AIGenerationMode } from "@/ai/schema";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -105,6 +107,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [zoom, setZoom] = useState<number>(1);
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
+    const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
       () => drawing.sceneData.elements as unknown as ExcalidrawElement[],
     );
@@ -381,7 +384,40 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       if (target) ex.scrollToContent([target], { fitToContent: false, animate: true });
     }, []);
 
-    const selectedCount = Object.values(selectedIds).filter(Boolean).length;
+    const handleRemoveElementsById = useCallback((ids: string[]) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const idSet = new Set(ids);
+      const updated = ex.getSceneElements().map((el) => (idSet.has(el.id) ? { ...el, isDeleted: true } : el));
+      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
+    }, []);
+
+    const handleApplyAiElements = useCallback(
+      (newElements: ExcalidrawElement[], mode: "append" | "replace_selected" = "append") => {
+        const ex = apiRef.current;
+        if (!ex) return;
+        const existing = ex.getSceneElements();
+        const sel = ex.getAppState().selectedElementIds ?? {};
+        const merged =
+          mode === "replace_selected"
+            ? [...existing.filter((el) => !sel[el.id]), ...newElements]
+            : [...existing, ...newElements];
+        const nextSelected = Object.fromEntries(newElements.map((el) => [el.id, true as const]));
+        ex.updateScene({
+          elements: merged,
+          appState: { selectedElementIds: nextSelected },
+        });
+        ex.scrollToContent(newElements, { fitToContent: true, animate: true });
+      },
+      [],
+    );
+
+    const selectedElements = useMemo(
+      () => canvasElements.filter((el) => !el.isDeleted && selectedIds[el.id]),
+      [canvasElements, selectedIds],
+    );
+
+    const selectedCount = selectedElements.length;
 
     return (
       <div className="relative h-full w-full">
@@ -419,12 +455,20 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           readOnly={readOnly}
           onDeleteSelected={handleDeleteSelected}
           onAiAction={(action) => {
-            const ex = apiRef.current;
-            if (!ex) return;
-            const sel = ex.getAppState().selectedElementIds ?? {};
-            const selected = ex.getSceneElements().filter((el) => !el.isDeleted && sel[el.id]);
-            onAiContextAction?.(action, selected);
+            setAiInitialMode(action);
+            if (onAiContextAction) onAiContextAction(action, selectedElements);
+            else if (!aiOpen) onToggleAi?.();
           }}
+        />
+
+        <AIStudioPanel
+          key={aiInitialMode ?? "default"}
+          open={aiOpen && !readOnly}
+          initialMode={aiInitialMode}
+          selectedElements={selectedElements}
+          onClose={() => onToggleAi?.()}
+          onApplyElements={handleApplyAiElements}
+          onRemoveElementsById={handleRemoveElementsById}
         />
 
         <CanvasControls
