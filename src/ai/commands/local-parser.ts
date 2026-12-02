@@ -271,18 +271,50 @@ export function parseDeterministicCommand(
   }
 
   // 8. Styling (fill, background, border/stroke, opacity)
+  const parseOpacityValue = (rawVal: string): number | null => {
+    const m = rawVal.trim().match(/^(\d+(?:\.\d+)?)\s*(%)?$/);
+    if (!m) return null;
+    const num = parseFloat(m[1]);
+    if (!Number.isFinite(num)) return null;
+    const hasPercent = Boolean(m[2]);
+    const pct = !hasPercent && num > 0 && num < 1 ? Math.round(num * 100) : Math.round(num);
+    return Math.max(0, Math.min(100, pct));
+  };
+
+  // Explicit opacity patterns BEFORE general styleTargetMatch so
+  // "Make Error Message 50% opacity" doesn't split "Error" vs "Message 50% opacity".
+  const explicitOpacityMatch =
+    raw.match(
+      /^(?:change|set|make|update|restore|reset)\s+(?:the\s+)?(.+?)\s+(?:(?:node|box|shape)\s+)?(?:opacity\s+(?:to\s+|at\s+)?|(?:to\s+|at\s+)?)(\d+(?:\.\d+)?\s*%?)\s*(?:opacity|transparent|transparency)$/i,
+    ) ??
+    raw.match(
+      /^(?:change|set|make|update|restore|reset)\s+(?:the\s+)?(.+?)\s+(?:(?:node|box|shape)\s+)?opacity\s+(?:to\s+|at\s+)?(\d+(?:\.\d+)?\s*%?)$/i,
+    );
+  if (explicitOpacityMatch) {
+    const rawTarget = explicitOpacityMatch[1].trim();
+    const opacity = parseOpacityValue(explicitOpacityMatch[2]);
+    if (opacity !== null && rawTarget && !/^(?:opacity|of)$/i.test(rawTarget)) {
+      const cleanedTarget = rawTarget.replace(/\s+(?:to|at)$/i, "").trim();
+      return {
+        type: "style_elements",
+        target: parseTargetPhrase(cleanedTarget, hasSelection),
+        opacity,
+      };
+    }
+  }
+
   // Pattern A: "change/set/update [the] [fill|color|background|border|stroke] of <target> to <val>"
   const styleOfMatch = raw.match(
-    /^(?:change|set|update)\s+(?:the\s+)?(fill|color|background(?:\s+fill|\s+color)?|border|stroke|opacity)\s+of\s+(.+?)\s+to\s+(.+)$/i,
+    /^(?:change|set|update|restore|reset)\s+(?:the\s+)?(fill|color|background(?:\s+fill|\s+color)?|border|stroke|opacity)\s+of\s+(.+?)\s+to\s+(.+)$/i,
   );
   if (styleOfMatch) {
     const prop = styleOfMatch[1].toLowerCase();
     const target = parseTargetPhrase(styleOfMatch[2], hasSelection);
     const valText = styleOfMatch[3];
     if (prop === "opacity") {
-      const num = parseInt(valText, 10);
-      if (Number.isFinite(num)) {
-        return { type: "style_elements", target, opacity: Math.max(10, Math.min(100, num)) };
+      const opacity = parseOpacityValue(valText.replace(/\s*(?:opacity|transparent|transparency)\s*$/i, ""));
+      if (opacity !== null) {
+        return { type: "style_elements", target, opacity };
       }
     } else if (prop === "border" || prop === "stroke") {
       const stroke = extractColor(valText, STROKE_COLOR_MAP);

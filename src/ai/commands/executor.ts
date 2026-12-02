@@ -1001,7 +1001,12 @@ export class CanvasCommandExecutor {
             patch.strokeColor = command.stroke;
           }
           if (command.opacity !== undefined) {
-            patch.opacity = command.opacity;
+            const rawOp = command.opacity;
+            const normalizedOp =
+              rawOp > 0 && rawOp < 1
+                ? Math.round(rawOp * 100)
+                : Math.round(Math.max(0, Math.min(100, rawOp)));
+            patch.opacity = normalizedOp;
           }
           if (command.fontFamily !== undefined && el.type === "text") {
             patch.fontFamily = command.fontFamily;

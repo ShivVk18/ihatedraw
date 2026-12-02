@@ -620,4 +620,73 @@ describe("CanvasCommandExecutor", () => {
     expect(bulkDel.status).toBe("needs_confirmation");
     expect(h.getElements().filter((e) => e.id.startsWith("o_"))).toHaveLength(9);
   });
+
+  it("updates opacity (100%, 75%, 50%, 25%, restore 100%) on named node + bound text even when 23 diagram elements are selected", async () => {
+    const authEls = [
+      ...makeBox("u", "User", 100, 60, 140, 56, ["diag_auth"]),
+      ...makeBox("lp", "Login Page", 100, 160, 160, 60, ["diag_auth"]),
+      ...makeBox("as", "Authentication Service", 80, 270, 200, 60, ["diag_auth"]),
+      ...makeBox("vc", "Validate Credentials", 90, 380, 180, 72, ["diag_auth"]),
+      ...makeBox("db", "Dashboard", 20, 520, 150, 60, ["diag_auth"]),
+      ...makeBox("err", "Error Message", 210, 520, 160, 60, ["diag_auth"]),
+      makeArrow("e1", "u", "lp"),
+      makeArrow("e2", "lp", "as"),
+      makeArrow("e3", "as", "vc"),
+      makeArrow("e4", "vc", "db"),
+      makeArrow("e5", "vc", "err"),
+      makeArrow("e6", "err", "lp"),
+    ];
+    // Mark Error Message with distinct fill & stroke to ensure they are preserved
+    const styledAuthEls = authEls.map((el) =>
+      el.id === "err"
+        ? ({ ...el, backgroundColor: "#FCE8E6", strokeColor: "#C5221F", opacity: 100 } as typeof el)
+        : ({ ...el, opacity: 100 } as typeof el),
+    );
+    // Select ALL elements (simulating 23 selected objects on canvas)
+    const allSelected = Object.fromEntries(styledAuthEls.map((e) => [e.id, true]));
+    const h = createHarness(styledAuthEls, allSelected);
+
+    const otherBaseline = () =>
+      JSON.stringify(h.getElements().filter((e) => e.id !== "err" && e.id !== "err_txt"));
+    const initialOther = otherBaseline();
+
+    const cases: Array<{ prompt: string; expected: number }> = [
+      { prompt: "Make Error Message 100% opacity", expected: 100 },
+      { prompt: "Make Error Message 75% opacity", expected: 75 },
+      { prompt: "Make Error Message 50% opacity", expected: 50 },
+      { prompt: "Change the opacity of Error Message to 25%", expected: 25 },
+      { prompt: "Restore Error Message opacity to 100%", expected: 100 },
+    ];
+
+    for (const { prompt, expected } of cases) {
+      const cmd = parseDeterministicCommand(prompt, true);
+      expect(cmd).not.toBeNull();
+      expect(cmd?.type).toBe("style_elements");
+      const res = await h.executor.execute(cmd!);
+      expect(res.status).toBe("executed");
+      expect(res.affectedIds).toEqual(["err"]);
+
+      const errShape = h.getElements().find((e) => e.id === "err");
+      const errText = h.getElements().find((e) => e.id === "err_txt");
+      expect(errShape?.opacity).toBe(expected);
+      expect(errText?.opacity).toBe(expected);
+      // Preserve fill, stroke, and geometry
+      expect(errShape?.backgroundColor).toBe("#FCE8E6");
+      expect(errShape?.strokeColor).toBe("#C5221F");
+      expect(errShape?.x).toBe(210);
+      expect(errShape?.y).toBe(520);
+      // All other diagram objects remain byte-for-byte untouched
+      expect(otherBaseline()).toBe(initialOther);
+    }
+
+    // Also normalize fractional 0..1 opacity if provided by an LLM
+    const fracRes = await h.executor.execute({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Error Message" },
+      opacity: 0.5,
+    });
+    expect(fracRes.status).toBe("executed");
+    expect(h.getElements().find((e) => e.id === "err")?.opacity).toBe(50);
+    expect(h.getElements().find((e) => e.id === "err_txt")?.opacity).toBe(50);
+  });
 });

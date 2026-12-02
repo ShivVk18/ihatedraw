@@ -100,7 +100,7 @@ export const canvasCommandSchema = z.discriminatedUnion("type", [
     fill: z.string().optional(),
     stroke: z.string().optional(),
     fontFamily: z.number().int().optional(),
-    opacity: z.number().min(10).max(100).optional(),
+    opacity: z.number().min(0).max(100).optional(),
   }),
   z.object({
     type: z.literal("align_elements"),
