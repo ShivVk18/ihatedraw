@@ -186,7 +186,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-display text-[13.5px] leading-4 font-semibold tracking-[-0.01em]">{name}</span>
-                <span className="block truncate text-[11px] leading-4 text-muted-foreground">ihatedraw</span>
+                <span className="block truncate text-[11px] leading-4 text-muted-foreground">SketchAI</span>
               </span>
               <ChevronsUpDown className="size-3.5 shrink-0 text-faint" />
             </>
