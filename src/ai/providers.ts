@@ -1,6 +1,7 @@
-import type { AIProviderId } from "./key-store";
+import type { AIProviderId, GenerationQualityMode } from "./key-store";
 import { parseStructuredDiagram, type AIGenerationMode, type StructuredDiagram } from "./schema";
 import { IncrementalEventParser, type AIStreamEvent } from "./stream-protocol";
+import type { GenerationMetricsTracker } from "./perf-metrics";
 
 export class AIProviderError extends Error {
   readonly code: "MISSING_KEY" | "INVALID_KEY" | "RATE_LIMIT" | "PROVIDER_ERROR" | "INVALID_OUTPUT" | "ABORTED";
@@ -21,9 +22,11 @@ export interface GenerateDiagramRequest {
   model: string;
   customBaseUrl?: string;
   mode: AIGenerationMode;
+  qualityMode?: GenerationQualityMode;
   prompt: string;
   contextSummary?: string;
   signal?: AbortSignal;
+  metrics?: GenerationMetricsTracker;
 }
 
 function buildSystemPrompt(mode: AIGenerationMode): string {
@@ -185,13 +188,22 @@ export async function generateStructuredDiagram(req: GenerateDiagramRequest): Pr
   }
 }
 
-function buildStreamingSystemPrompt(mode: AIGenerationMode): string {
+function buildStreamingSystemPrompt(
+  mode: AIGenerationMode,
+  qualityMode: GenerationQualityMode = "fast",
+): string {
   if (mode === "explain") {
+    return 'SketchAI assistant. Emit ONE JSON line: {"type":"generation_completed","explanation":"..."}';
+  }
+
+  if (qualityMode === "fast") {
     return [
-      "You are SketchAI, a visual diagramming assistant.",
-      "Emit ONE JSON object on a single line:",
-      '{"type":"generation_completed","explanation":"..."}',
-    ].join(" ");
+      `SketchAI (${mode}). Output NDJSON only (1 JSON/line, no fences/prose).`,
+      "Use concise 1-3 word labels. Emit first node_created immediately on line 1:",
+      '{"type":"node_created","node":{"id":"n1","label":"...","shape":"rectangle"|"ellipse"|"diamond"}}',
+      '{"type":"edge_created","edge":{"from":"n1","to":"n2"}}',
+      '{"type":"generation_completed"}',
+    ].join("\n");
   }
 
   return [
@@ -200,7 +212,7 @@ function buildStreamingSystemPrompt(mode: AIGenerationMode): string {
     "Stream your response as NDJSON (one complete JSON object per line, NO markdown fences, NO extra prose).",
     "Emit events in this exact order:",
     '1. {"type":"planning_started","title":"Short Title"}',
-    '2. One line per node: {"type":"node_created","node":{"id":"n1","label":"Label","shape":"rectangle"|"ellipse"|"diamond"|"text","strokeColor":"#2B2A28","backgroundColor":"#FFFFFF"|"#F8F6F2"|"#FCE8E1"|"#E3F1E8"|"#E6EEF5"}}',
+    '2. One line per node: {"type":"node_created","node":{"id":"n1","label":"Rich Label","shape":"rectangle"|"ellipse"|"diamond"|"text","strokeColor":"#2B2A28","backgroundColor":"#FFFFFF"|"#F8F6F2"|"#FCE8E1"|"#E3F1E8"|"#E6EEF5"}}',
     '3. One line per edge (ONLY after both endpoint nodes were emitted): {"type":"edge_created","edge":{"from":"n1","to":"n2","label":"optional"}}',
     '4. Final line: {"type":"generation_completed","title":"Short Title"}',
   ].join("\n");
@@ -243,7 +255,8 @@ export async function streamStructuredDiagram(
     throw new AIProviderError("MISSING_KEY", "Enter your API key in AI Studio settings before generating.");
   }
 
-  const systemPrompt = buildStreamingSystemPrompt(req.mode);
+  const qualityMode = req.qualityMode ?? "fast";
+  const systemPrompt = buildStreamingSystemPrompt(req.mode, qualityMode);
   const userPrompt = req.contextSummary
     ? `Selected canvas context:\n${req.contextSummary}\n\nRequest: ${req.prompt}`
     : req.prompt;
@@ -336,7 +349,9 @@ export async function streamStructuredDiagram(
 
         const textDelta = extractSseTextDelta(req.provider, payload);
         if (!textDelta) continue;
+        req.metrics?.markFirstToken();
         for (const ev of parser.push(textDelta)) {
+          req.metrics?.markFirstValidEvent();
           if (ev.type === "generation_completed") emittedCompleted = true;
           onEvent(ev);
         }
@@ -344,10 +359,12 @@ export async function streamStructuredDiagram(
     }
 
     for (const ev of parser.flush()) {
+      req.metrics?.markFirstValidEvent();
       if (ev.type === "generation_completed") emittedCompleted = true;
       onEvent(ev);
     }
 
+    req.metrics?.markModelCompleted();
     if (!emittedCompleted) {
       onEvent({ type: "generation_completed" });
     }

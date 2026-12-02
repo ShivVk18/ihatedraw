@@ -9,6 +9,12 @@
 import { create } from "zustand";
 
 export type AIProviderId = "openai" | "gemini" | "anthropic" | "custom";
+export type GenerationQualityMode = "fast" | "detailed";
+
+export function isHigherLatencyModel(model: string): boolean {
+  const m = model.toLowerCase();
+  return m.includes("opus") || m.startsWith("o4") || m.startsWith("o3");
+}
 
 export interface ProviderPreset {
   id: AIProviderId;
