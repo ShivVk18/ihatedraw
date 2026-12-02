@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
 import { generateStructuredDiagram } from "@/ai/providers";
 import { compileStructuredDiagram, summarizeElementsForAI } from "@/ai/compiler";
+import { classifyPromptIntent } from "@/ai/commands/local-parser";
 import { ReferenceAttachments } from "./ReferenceAttachments";
 
 export type InspectorTab = "properties" | "layers" | "ai";
@@ -48,6 +49,7 @@ export interface RightInspectorProps {
   onDistributeSelected: (axis: "horizontal" | "vertical") => void;
   onSelectElement: (id: string) => void;
   onApplyAiElements: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
+  onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
   readOnly?: boolean;
 }
 
@@ -125,6 +127,7 @@ export function RightInspector({
   onAlignSelected,
   onSelectElement,
   onApplyAiElements,
+  onExecuteCommandPrompt,
   readOnly = false,
 }: RightInspectorProps) {
   const [aiAction, setAiAction] = useState<"edit" | "expand" | "restyle" | "explain">("edit");
@@ -155,6 +158,29 @@ export function RightInspector({
 
   const runContextualAi = async () => {
     if (!hasSelection) return;
+    const trimmedPrompt = aiPrompt.trim();
+    if (trimmedPrompt && (aiAction === "edit" || aiAction === "restyle" || classifyPromptIntent(trimmedPrompt) === "EDIT_COMMAND")) {
+      if (onExecuteCommandPrompt) {
+        setAiBusy(true);
+        setAiError(null);
+        try {
+          const handled = await onExecuteCommandPrompt(trimmedPrompt);
+          if (handled) {
+            setAiPrompt("");
+            return;
+          }
+        } finally {
+          setAiBusy(false);
+        }
+      }
+      if (classifyPromptIntent(trimmedPrompt) === "EDIT_COMMAND") {
+        setAiError(
+          "Could not resolve that edit command on the canvas. Specify the exact node name; existing diagram was not modified.",
+        );
+        return;
+      }
+    }
+
     if (activeProvider !== "custom" && !keys[activeProvider]?.trim()) {
       setAiError(`Add your ${AI_PROVIDERS[activeProvider].label} key in AI Create first.`);
       return;

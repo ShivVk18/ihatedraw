@@ -1038,6 +1038,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           onDistributeSelected={handleDistributeSelected}
           onSelectElement={handleSelectLayerElement}
           onApplyAiElements={handleApplyAiElements}
+          onExecuteCommandPrompt={handleExecutePrompt}
           readOnly={readOnly}
         />
 
