@@ -4,16 +4,22 @@ import {
   computeBoundaryOrthogonalRoute,
   edgeKey,
   layoutAndRouteWithElk,
+  toGeometryCheckInputs,
+  type ElkEdgeLabelPos,
+  type ElkGroupBox,
 } from "./elk-layout";
-import type { AIEdge, AIGenerationMode, AINode } from "./schema";
+import { placeEdgeLabelSafely, validateDiagramGeometry } from "./geometry-check";
+import type { AIEdge, AIGenerationMode, AIGroup, LayoutNodeInput } from "./schema";
+import { measureEdgeLabelSize, measureNodeGeometry, type MeasuredNodeGeometry } from "./text-measure";
 
-export interface PositionedAINode extends AINode {
+export interface PositionedAINode extends LayoutNodeInput {
   x: number;
   y: number;
   width: number;
   height: number;
   exShapeId: string;
   exLabelId?: string;
+  measured?: MeasuredNodeGeometry;
 }
 
 const DEFAULT_W = 176;
@@ -36,12 +42,25 @@ function boxesOverlap(
 
 export class IncrementalLayoutCoordinator {
   private readonly nodes = new Map<string, PositionedAINode>();
+  private readonly groups = new Map<string, AIGroup>();
   private readonly edges: AIEdge[] = [];
   private readonly pendingEdges: AIEdge[] = [];
+  private readonly seenEdges = new Set<string>();
   private readonly origin: { x: number; y: number };
 
   constructor(origin: { x: number; y: number } = { x: 160, y: 140 }) {
     this.origin = origin;
+  }
+
+  addGroup(group: AIGroup): void {
+    const id = group.id?.trim();
+    const label = group.label?.trim();
+    if (!id || !label || this.groups.has(id)) return;
+    this.groups.set(id, { ...group, id, label });
+  }
+
+  getAllGroups(): AIGroup[] {
+    return Array.from(this.groups.values());
   }
 
   getNode(id: string): PositionedAINode | undefined {
@@ -64,11 +83,14 @@ export class IncrementalLayoutCoordinator {
    * Adds a node with a collision-free provisional position and releases any
    * pending edges whose both endpoints now exist.
    */
-  addNode(node: AINode): { positioned: PositionedAINode; readyEdges: AIEdge[] } | null {
-    if (this.nodes.has(node.id)) return null;
+  addNode(node: LayoutNodeInput): { positioned: PositionedAINode; readyEdges: AIEdge[] } | null {
+    const id = node.id?.trim();
+    const label = node.label?.trim();
+    if (!id || !label || this.nodes.has(id)) return null;
 
-    const w = node.width ?? DEFAULT_W;
-    const h = node.height ?? (node.shape === "diamond" ? 92 : DEFAULT_H);
+    const measured = measureNodeGeometry(node);
+    const w = node.width ?? measured.width;
+    const h = node.height ?? measured.height;
 
     let x = typeof node.x === "number" ? node.x + this.origin.x : this.origin.x;
     let y = typeof node.y === "number" ? node.y + this.origin.y : this.origin.y;
@@ -77,39 +99,43 @@ export class IncrementalLayoutCoordinator {
       const idx = this.nodes.size;
       const col = idx % 3;
       const row = Math.floor(idx / 3);
-      x = this.origin.x + col * (DEFAULT_W + PAD_X);
-      y = this.origin.y + row * (DEFAULT_H + PAD_Y);
+      x = this.origin.x + col * (Math.max(DEFAULT_W, w) + PAD_X);
+      y = this.origin.y + row * (Math.max(DEFAULT_H, h) + PAD_Y);
     }
 
     // Resolve any collision against already-placed nodes.
     let guard = 0;
     while (
-      guard < 40 &&
+      guard < 60 &&
       Array.from(this.nodes.values()).some((other) => boxesOverlap({ x, y, width: w, height: h }, other))
     ) {
-      x += DEFAULT_W + PAD_X;
-      if (x > this.origin.x + 3 * (DEFAULT_W + PAD_X)) {
+      x += w + PAD_X;
+      if (x > this.origin.x + 3 * (w + PAD_X)) {
         x = this.origin.x;
-        y += DEFAULT_H + PAD_Y;
+        y += h + PAD_Y;
       }
       guard += 1;
     }
 
     const positioned: PositionedAINode = {
       ...node,
+      id,
+      label,
+      description: node.description?.trim() || undefined,
       x: Math.round(x),
       y: Math.round(y),
       width: w,
       height: h,
-      exShapeId: `ai_node_${node.id}_${Math.random().toString(36).slice(2, 6)}`,
-      exLabelId: node.shape === "text" ? undefined : `ai_lbl_${node.id}_${Math.random().toString(36).slice(2, 6)}`,
+      measured,
+      exShapeId: `ai_node_${id}_${Math.random().toString(36).slice(2, 6)}`,
+      exLabelId: node.shape === "text" ? undefined : `ai_lbl_${id}_${Math.random().toString(36).slice(2, 6)}`,
     };
-    this.nodes.set(node.id, positioned);
+    this.nodes.set(id, positioned);
 
     // Check if any pending edges now have both endpoints.
     const readyEdges: AIEdge[] = [];
     for (let i = this.pendingEdges.length - 1; i >= 0; i--) {
-      const pe = this.pendingEdges[i];
+      const pe = this.pendingEdges[i]!;
       if (this.nodes.has(pe.from) && this.nodes.has(pe.to)) {
         this.pendingEdges.splice(i, 1);
         this.edges.push(pe);
@@ -121,10 +147,16 @@ export class IncrementalLayoutCoordinator {
   }
 
   /**
-   * Registers an edge. If either endpoint is missing, buffers it in `pendingEdges`
+   * Registers an edge. Rejects self-loops and duplicate relationships.
+   * If either endpoint is missing, buffers it in `pendingEdges`
    * so broken connectors are never created.
    */
   addEdge(edge: AIEdge): boolean {
+    if (edge.from === edge.to) return false;
+    const relKey = `${edge.from}->${edge.to}::${edge.label?.trim().toLowerCase() ?? ""}`;
+    if (this.seenEdges.has(relKey)) return false;
+    this.seenEdges.add(relKey);
+
     if (this.nodes.has(edge.from) && this.nodes.has(edge.to)) {
       this.edges.push(edge);
       return true;
@@ -175,14 +207,52 @@ export class IncrementalLayoutCoordinator {
    */
   async reconcileFinalLayoutWithElk(mode: AIGenerationMode): Promise<{
     nodeUpdates: Map<string, { x: number; y: number; width: number; height: number }>;
+    groupBoxes: Map<string, ElkGroupBox>;
     edgeRoutes: Map<string, Array<{ x: number; y: number }>>;
+    edgeLabels: Map<string, ElkEdgeLabelPos>;
   }> {
     const nodeList = this.getAllNodes().map((n) => ({
       ...n,
       x: undefined,
       y: undefined,
     }));
-    const elkOut = await layoutAndRouteWithElk(nodeList, this.edges, mode, this.origin);
+    const elkOut = await layoutAndRouteWithElk(
+      nodeList,
+      this.edges,
+      mode,
+      this.origin,
+      this.getAllGroups(),
+    );
+
+    // Validate & repair any remaining edge-node intersections
+    const { rects, routedEdges } = toGeometryCheckInputs(
+      elkOut.nodes,
+      this.edges,
+      elkOut.edgeRoutes,
+      elkOut.edgeLabels,
+    );
+    const check = validateDiagramGeometry(rects, routedEdges);
+    if (!check.valid) {
+      const badEdgeIds = new Set(
+        check.violations
+          .filter(
+            (v) =>
+              v.kind === "edge_intersects_obstacle" ||
+              v.kind === "arrowhead_inside_node" ||
+              v.kind === "invalid_connector_path",
+          )
+          .map((v) => v.ids[0]!),
+      );
+      this.edges.forEach((e, idx) => {
+        const rk = edgeKey(e, idx);
+        if (!badEdgeIds.has(rk)) return;
+        const fromBox = elkOut.nodes.get(e.from);
+        const toBox = elkOut.nodes.get(e.to);
+        if (fromBox && toBox) {
+          elkOut.edgeRoutes.set(rk, computeBoundaryOrthogonalRoute(fromBox, toBox, rects));
+        }
+      });
+    }
 
     const nodeUpdates = new Map<string, { x: number; y: number; width: number; height: number }>();
     for (const [id, pos] of elkOut.nodes.entries()) {
@@ -195,7 +265,12 @@ export class IncrementalLayoutCoordinator {
       }
       nodeUpdates.set(id, { x: pos.x, y: pos.y, width: pos.width, height: pos.height });
     }
-    return { nodeUpdates, edgeRoutes: elkOut.edgeRoutes };
+    return {
+      nodeUpdates,
+      groupBoxes: elkOut.groups,
+      edgeRoutes: elkOut.edgeRoutes,
+      edgeLabels: elkOut.edgeLabels,
+    };
   }
 }
 
@@ -259,29 +334,69 @@ export function compileNodeElements(node: PositionedAINode): {
     boundElements: node.exLabelId ? [{ id: node.exLabelId, type: "text" as const }] : [],
   } as unknown as ExcalidrawElement;
 
-  const textHeight = 24;
+  const measured = node.measured ?? measureNodeGeometry(node);
+  const fullText =
+    measured.descriptionLines.length > 0
+      ? `${measured.titleLines.join("\n")}\n${measured.descriptionLines.join("\n")}`
+      : measured.titleLines.join("\n");
+  const textHeight = Math.max(
+    24,
+    measured.titleBlockHeight +
+      (measured.descriptionBlockHeight > 0 ? 6 + measured.descriptionBlockHeight : 0),
+  );
   const labelEl = {
     ...baseProps(
       node.exLabelId ?? `ai_lbl_${node.id}`,
       "text",
-      node.x + 12,
-      node.y + Math.max(8, (node.height - textHeight) / 2),
-      Math.max(40, node.width - 24),
+      node.x + measured.paddingX,
+      node.y + Math.max(6, (node.height - textHeight) / 2),
+      Math.max(40, node.width - measured.paddingX * 2),
       textHeight,
     ),
     strokeColor: node.strokeColor ?? "#2B2A28",
-    text: node.label,
-    originalText: node.label,
-    fontSize: 15,
-    fontFamily: 2,
+    text: fullText,
+    originalText: fullText,
+    fontSize: measured.titleFontSize,
+    fontFamily: measured.fontFamily,
     textAlign: "center",
     verticalAlign: "middle",
     containerId: node.exShapeId,
-    lineHeight: 1.25,
-    autoResize: true,
+    lineHeight: measured.lineHeight,
+    autoResize: false,
   } as unknown as ExcalidrawElement;
 
   return { shapeEl, labelEl };
+}
+
+export function compileGroupContainerElements(group: ElkGroupBox): ExcalidrawElement[] {
+  const boxId = `ai_grp_${group.id}`;
+  const lblId = `ai_grplbl_${group.id}`;
+  const box = {
+    ...baseProps(boxId, "rectangle", group.x, group.y, group.width, group.height),
+    strokeColor: "#8b857c",
+    backgroundColor: "#f8f6f2",
+    fillStyle: "solid",
+    strokeStyle: "dashed",
+    strokeWidth: 1,
+    opacity: 65,
+  } as unknown as ExcalidrawElement;
+
+  const title = {
+    ...baseProps(lblId, "text", group.x + 14, group.y + 10, Math.max(80, group.width - 28), 22),
+    roundness: null,
+    strokeColor: "#5c574f",
+    text: group.label,
+    originalText: group.label,
+    fontSize: 13,
+    fontFamily: 2,
+    textAlign: "left",
+    verticalAlign: "top",
+    containerId: null,
+    lineHeight: 1.2,
+    autoResize: true,
+  } as unknown as ExcalidrawElement;
+
+  return [box, title];
 }
 
 export function compileEdgeElements(
@@ -336,25 +451,26 @@ export function compileEdgeElements(
     customData: { routeKey },
   } as unknown as ExcalidrawElement;
 
-  const midIdx = Math.floor(absPts.length / 2);
-  const mp1 = absPts[Math.max(0, midIdx - 1)];
-  const mp2 = absPts[Math.min(absPts.length - 1, midIdx)];
-  const midX = (mp1.x + mp2.x) / 2;
-  const midY = (mp1.y + mp2.y) / 2;
+  const lblSize = edge.label ? measureEdgeLabelSize(edge.label) : null;
+  const labelPos =
+    edge.label && lblSize
+      ? placeEdgeLabelSafely(absPts, lblSize.width, lblSize.height, obstacles, [])
+      : null;
 
   const labelEl =
-    edge.label && lblId
+    edge.label && lblId && lblSize && labelPos
       ? ({
-          ...baseProps(lblId, "text", midX - 36, midY - 12, 72, 22),
-          text: edge.label,
-          originalText: edge.label,
+          ...baseProps(lblId, "text", labelPos.x, labelPos.y, lblSize.width, lblSize.height),
+          text: lblSize.lines.join("\n"),
+          originalText: lblSize.lines.join("\n"),
           fontSize: 13,
           fontFamily: 2,
           textAlign: "center",
           verticalAlign: "middle",
           containerId: arrowId,
-          lineHeight: 1.2,
-          autoResize: true,
+          lineHeight: 1.22,
+          autoResize: false,
+          customData: { routeKey },
         } as unknown as ExcalidrawElement)
       : null;
 

@@ -3,10 +3,12 @@ import type { AICursorState, ConstructionStatus } from "./construction-controlle
 import type { AIConstructionPreferences } from "./construction-prefs";
 import {
   compileEdgeElements,
+  compileGroupContainerElements,
   compileNodeElements,
   IncrementalLayoutCoordinator,
   type PositionedAINode,
 } from "./incremental-layout";
+import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";
 import type { GenerationQualityMode } from "./key-store";
 import type { GenerationMetricsTracker } from "./perf-metrics";
 import type { AIEdge, AIGenerationMode } from "./schema";
@@ -76,6 +78,11 @@ export class StreamingConstructionSession {
       if (this.status === "running") {
         this.callbacks.onStatusChange("running", "Planning diagram…");
       }
+      return;
+    }
+
+    if (event.type === "group_created") {
+      this.layout.addGroup({ id: event.id, label: event.label });
       return;
     }
 
@@ -290,11 +297,26 @@ export class StreamingConstructionSession {
       this.callbacks.onStatusChange("running", "Organizing layout…");
       void this.layout
         .reconcileFinalLayoutWithElk(this.mode)
-        .then(({ nodeUpdates, edgeRoutes }) => {
+        .then(({ nodeUpdates, groupBoxes, edgeRoutes, edgeLabels }) => {
           if (this.status === "cancelled") return;
+
+          // Prepend group containers so they render behind nodes
+          const groupElements: ExcalidrawElement[] = [];
+          for (const gbox of groupBoxes.values()) {
+            groupElements.push(...compileGroupContainerElements(gbox));
+          }
+          if (groupElements.length > 0) {
+            const existing = Array.from(this.elementMap.entries());
+            this.elementMap.clear();
+            for (const ge of groupElements) this.elementMap.set(ge.id, ge);
+            for (const [k, v] of existing) this.elementMap.set(k, v);
+          }
+
+          const nodeBoxes: RectBox[] = [];
           for (const node of this.layout.getAllNodes()) {
             const next = nodeUpdates.get(node.id);
             if (!next) continue;
+            nodeBoxes.push({ id: node.id, ...next });
             const shapeEl = this.elementMap.get(node.exShapeId);
             if (shapeEl) {
               this.elementMap.set(node.exShapeId, {
@@ -308,43 +330,61 @@ export class StreamingConstructionSession {
             if (node.exLabelId) {
               const lblEl = this.elementMap.get(node.exLabelId);
               if (lblEl) {
+                const padX = node.measured?.paddingX ?? 22;
                 this.elementMap.set(node.exLabelId, {
                   ...lblEl,
-                  x: next.x + 12,
-                  y: next.y + Math.max(8, (next.height - 24) / 2),
-                  width: Math.max(40, next.width - 24),
+                  x: next.x + padX,
+                  y: next.y + Math.max(6, (next.height - lblEl.height) / 2),
+                  width: Math.max(40, next.width - padX * 2),
                 } as ExcalidrawElement);
               }
             }
           }
 
-          // Apply ELK boundary-attached orthogonal routes to all connectors
+          // Apply ELK boundary-attached orthogonal routes and reposition edge labels
+          const placedLabels: RectBox[] = [];
           for (const el of this.elementMap.values()) {
+            const rk = (el.customData as { routeKey?: string } | undefined)?.routeKey;
+            if (!rk) continue;
+            const absPts = edgeRoutes.get(rk);
+            if (!absPts || absPts.length < 2) continue;
+
             if (el.type === "arrow") {
-              const rk = (el.customData as { routeKey?: string } | undefined)?.routeKey;
-              const absPts = rk ? edgeRoutes.get(rk) : undefined;
-              if (absPts && absPts.length >= 2) {
-                const originPt = absPts[0];
-                const relPts = absPts.map((p) => [
-                  Math.round(p.x - originPt.x),
-                  Math.round(p.y - originPt.y),
-                ]);
-                let maxRx = 1;
-                let maxRy = 1;
-                for (const [rx, ry] of relPts) {
-                  maxRx = Math.max(maxRx, Math.abs(rx));
-                  maxRy = Math.max(maxRy, Math.abs(ry));
-                }
-                this.elementMap.set(el.id, {
-                  ...el,
-                  x: originPt.x,
-                  y: originPt.y,
-                  width: maxRx,
-                  height: maxRy,
-                  points: relPts,
-                  elbowed: relPts.length > 2,
-                } as unknown as ExcalidrawElement);
+              const originPt = absPts[0]!;
+              const relPts = absPts.map((p) => [
+                Math.round(p.x - originPt.x),
+                Math.round(p.y - originPt.y),
+              ]);
+              let minRx = 0;
+              let minRy = 0;
+              let maxRx = 0;
+              let maxRy = 0;
+              for (const [rx, ry] of relPts) {
+                minRx = Math.min(minRx, rx);
+                minRy = Math.min(minRy, ry);
+                maxRx = Math.max(maxRx, rx);
+                maxRy = Math.max(maxRy, ry);
               }
+              this.elementMap.set(el.id, {
+                ...el,
+                x: originPt.x,
+                y: originPt.y,
+                width: Math.max(1, maxRx - minRx),
+                height: Math.max(1, maxRy - minRy),
+                points: relPts,
+                elbowed: relPts.length > 2,
+              } as unknown as ExcalidrawElement);
+            } else if (el.type === "text") {
+              const elkLbl = edgeLabels.get(rk);
+              const pos = elkLbl
+                ? { x: elkLbl.x, y: elkLbl.y }
+                : placeEdgeLabelSafely(absPts, el.width, el.height, nodeBoxes, placedLabels);
+              placedLabels.push({ id: el.id, x: pos.x, y: pos.y, width: el.width, height: el.height });
+              this.elementMap.set(el.id, {
+                ...el,
+                x: pos.x,
+                y: pos.y,
+              } as ExcalidrawElement);
             }
           }
 
