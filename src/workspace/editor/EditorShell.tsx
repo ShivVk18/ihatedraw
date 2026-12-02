@@ -21,19 +21,15 @@ import {
   Download,
   FileJson,
   FolderInput,
-  Globe,
   Image as ImageIcon,
   Loader2,
-  Lock,
   Maximize2,
-  MessageSquare,
   Minimize2,
   Moon,
   MoreHorizontal,
   Pencil,
   RefreshCw,
   RotateCcw,
-  Share2,
   Star,
   Sun,
   Trash2,
@@ -61,17 +57,17 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ApiError, api } from "@/lib/api-client";
+import { notify, notifyError } from "@/lib/notifications";
 import { NAME_MAX, type DrawingDTO } from "@/lib/contracts";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import { DrawingEditor, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
 import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
-import { ShareDialog } from "@/collab/ShareDialog";
 import type { AwarenessPeer } from "@/collab/yjs-room";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
-import { folderHref, reportError, useWorkspaceActions } from "../actions";
+import { folderHref, useWorkspaceActions } from "../actions";
 import { Breadcrumbs, EmptyArt, EmptyState, Kbd, LogoMark, relativeTime } from "../components/primitives";
 
 type LoadResult =
@@ -161,12 +157,11 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [empty, setEmpty] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const canvasMode: CanvasMode = "canvas";
-  const [peers, setPeers] = useState<AwarenessPeer[]>([]);
+  const [, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -205,6 +200,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       } catch (err) {
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
         if (local) {
+          notify.warning("Working offline", {
+            id: "offline-mode",
+            description: "Loaded your local copy. Changes will sync when reconnected.",
+          });
           value = {
             state: "ready",
             drawing: {
@@ -273,7 +272,20 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, []);
 
-  const onStatusChange = useCallback((s: SaveStatus) => setStatus(s), []);
+  const onStatusChange = useCallback((s: SaveStatus) => {
+    setStatus(s);
+    if (s === "error") {
+      notify.error("Couldn’t save changes", {
+        id: "autosave-error",
+        description: "Changes are kept locally. Click Retry or check your connection.",
+      });
+    } else if (s === "conflict") {
+      notify.warning("Drawing changed elsewhere", {
+        id: "autosave-conflict",
+        description: "Choose whether to keep your changes or load the latest version.",
+      });
+    }
+  }, []);
 
   const title = meta?.title ?? (load.state === "ready" ? load.drawing.title : "");
   const folderId = meta?.folderId ?? (load.state === "ready" ? load.drawing.folderId : null);
@@ -287,15 +299,20 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const doExport = async (format: "png" | "svg" | "json") => {
     try {
       await editorRef.current?.exportAs(format);
+      notify.success(`Exported ${format.toUpperCase()}`, { id: `export-${format}` });
     } catch (err) {
-      reportError(err, "Export failed");
+      notifyError(err, "Export failed");
     }
   };
 
   const restore = async () => {
-    await actions.restore("drawing", drawingId);
-    const fresh = await api.getDrawing(drawingId).catch(() => null);
-    setInTrash(fresh?.inTrash ?? false);
+    try {
+      await actions.restore("drawing", drawingId);
+      const fresh = await api.getDrawing(drawingId).catch(() => null);
+      setInTrash(fresh?.inTrash ?? false);
+    } catch (err) {
+      notifyError(err, "Couldn’t restore drawing");
+    }
   };
 
   const ready = load.state === "ready";
@@ -374,54 +391,6 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               <SaveIndicator compact status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    data-testid="visibility-badge"
-                    onClick={() => setShareOpen(true)}
-                    className={cn(
-                      "hidden items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors sm:inline-flex",
-                      visibility === "SHARED"
-                        ? "border-brand/30 bg-brand-soft text-brand-ink"
-                        : "border-hairline bg-sunken/60 text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {visibility === "SHARED" ? <Globe className="size-3" /> : <Lock className="size-3" />}
-                    {visibility === "SHARED" ? "Shared" : "Private"}
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {visibility === "SHARED" ? "Shared collaborative room" : "Private to your local workspace"}
-                </TooltipContent>
-              </Tooltip>
-              {peers.length > 0 && (
-                <div className="hidden items-center -space-x-1.5 md:flex" aria-label="Collaborators">
-                  {peers.slice(0, 4).map((p) => (
-                    <span
-                      key={p.clientId}
-                      title={p.name}
-                      style={{ backgroundColor: p.color }}
-                      className="grid size-6 place-items-center rounded-full border-2 border-surface text-[10px] font-semibold text-white"
-                    >
-                      {p.name.slice(0, 1).toUpperCase()}
-                    </span>
-                  ))}
-                </div>
-              )}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={commentsOpen ? "secondary" : "ghost"}
-                    size="icon-sm"
-                    aria-label="Comments"
-                    onClick={() => setCommentsOpen((v) => !v)}
-                  >
-                    <MessageSquare className="size-3.5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Comments</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
                   <Button
                     variant={historyOpen ? "secondary" : "ghost"}
                     size="icon-sm"
@@ -433,9 +402,6 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                 </TooltipTrigger>
                 <TooltipContent>Visual history</TooltipContent>
               </Tooltip>
-              <Button variant="outline" size="xs" aria-label="Share" onClick={() => setShareOpen(true)} className="max-sm:hidden">
-                <Share2 className="size-3.5" /> Share
-              </Button>
               <DropdownMenu open={exportOpen} onOpenChange={setExportOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="brand" size="sm" aria-label="Export">
@@ -591,13 +557,6 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           </div>
         )}
       </div>
-
-      <ShareDialog
-        open={shareOpen}
-        drawingId={drawingId}
-        onOpenChange={setShareOpen}
-        onVisibilityChange={(v) => patchDrawing({ id: drawingId, visibility: v })}
-      />
 
       <AlertDialog open={status === "conflict"}>
         <AlertDialogContent>

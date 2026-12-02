@@ -339,7 +339,11 @@
 /* SketchAI layout refinements: hide Excalidraw's default horizontal top toolbar,
    built-in left properties panel (replaced by RightInspector), and bottom-left zoom island. */
 .ihd-canvas .excalidraw .App-toolbar-container,
-.ihd-canvas .excalidraw .App-menu__left {
+.ihd-canvas .excalidraw .App-menu__left,
+.ihd-canvas .excalidraw .layer-ui__wrapper__top-right,
+.ihd-canvas .excalidraw .default-sidebar-trigger,
+.ihd-canvas .excalidraw .sidebar-trigger,
+.ihd-canvas .excalidraw .default-sidebar {
   display: none !important;
 }
 

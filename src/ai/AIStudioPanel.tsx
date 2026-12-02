@@ -24,12 +24,14 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   AI_PROVIDERS,
+  ENABLED_AI_PROVIDERS,
   isHigherLatencyModel,
   useBYOKStore,
   type AIProviderId,
   type GenerationQualityMode,
 } from "./key-store";
 import { AIProviderError, streamStructuredDiagram } from "./providers";
+import { notify, notifyError } from "@/lib/notifications";
 import { summarizeElementsForAI, type AIStage } from "./compiler";
 import { createDiagramId, findAvailableDiagramOrigin } from "./diagram-placement";
 import { type AICursorState, type ConstructionStatus } from "./construction-controller";
@@ -55,13 +57,6 @@ const STAGE_LABELS: Record<Exclude<AIStage, "idle" | "done" | "error" | "cancell
   labels: "Rendering labels…",
   finalizing: "Finalizing…",
 };
-
-const CREATE_MODES: Array<{ id: AIGenerationMode; label: string }> = [
-  { id: "diagram", label: "Diagram" },
-  { id: "flowchart", label: "Flowchart" },
-  { id: "mindmap", label: "Mindmap" },
-  { id: "illustration", label: "Illustration" },
-];
 
 export interface AIStudioPanelProps {
   open: boolean;
@@ -108,7 +103,7 @@ export function AIStudioPanel({
     clearAllKeys,
   } = useBYOKStore();
 
-  const [mode, setMode] = useState<AIGenerationMode>(initialMode ?? "diagram");
+  const mode: AIGenerationMode = initialMode ?? "diagram";
   const [qualityMode, setQualityMode] = useState<GenerationQualityMode>("fast");
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -153,12 +148,23 @@ export function AIStudioPanel({
     (stage !== "idle" && stage !== "done" && stage !== "error" && stage !== "cancelled") || isConstructing;
 
   const handleGenerate = async () => {
-    if (!prompt.trim()) return;
+    if (!prompt.trim()) {
+      notify.warning("Enter a prompt", {
+        id: "ai-empty-prompt",
+        description: "Describe the diagram you want SketchAI to create.",
+      });
+      return;
+    }
 
     if (activeProvider !== "custom" && !currentKey.trim()) {
       setSettingsOpen(true);
-      setErrorMsg(`Add your ${providerPreset.label} API key to continue.`);
+      const msg = `Add your ${providerPreset.label} API key to continue.`;
+      setErrorMsg(msg);
       setStage("error");
+      notify.error("API key required", {
+        id: "ai-missing-key",
+        description: msg,
+      });
       return;
     }
 
@@ -255,8 +261,10 @@ export function AIStudioPanel({
         return;
       }
       session.cancel();
-      setErrorMsg(err instanceof Error ? err.message : "AI generation failed.");
+      const message = err instanceof Error ? err.message : "AI generation failed.";
+      setErrorMsg(message);
       setStage("error");
+      notifyError(err, "AI diagram generation failed");
     }
   };
 
@@ -264,6 +272,7 @@ export function AIStudioPanel({
     abortRef.current?.abort();
     sessionRef.current?.cancel();
     setStage("cancelled");
+    notify.info("Generation cancelled", { id: "ai-generation-cancelled" });
   };
 
   const handleUndoGenerated = () => {
@@ -430,14 +439,14 @@ export function AIStudioPanel({
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1">
-            {(Object.keys(AI_PROVIDERS) as AIProviderId[]).map((pid) => (
+          <div className="flex flex-wrap gap-1">
+            {ENABLED_AI_PROVIDERS.map((pid: AIProviderId) => (
               <button
                 key={pid}
                 type="button"
                 onClick={() => setActiveProvider(pid)}
                 className={cn(
-                  "rounded-lg border px-2 py-1 text-left text-[11.5px] font-medium transition-colors",
+                  "rounded-lg border px-2.5 py-1 text-left text-[11.5px] font-medium transition-colors",
                   activeProvider === pid
                     ? "border-brand bg-brand-soft text-brand-ink"
                     : "border-hairline bg-surface text-muted-foreground hover:text-foreground",
@@ -515,26 +524,8 @@ export function AIStudioPanel({
         </div>
       )}
 
-      {/* Mode Pills + Fast/Detailed toggle */}
-      <div className="shrink-0 space-y-2 px-3.5 pt-3">
-        <div className="flex flex-wrap gap-1">
-          {CREATE_MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setMode(m.id)}
-              className={cn(
-                "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
-                mode === m.id
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-sunken text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
-
+      {/* Fast/Detailed toggle */}
+      <div className="shrink-0 px-3.5 pt-3">
         <div className="flex items-center justify-between gap-2 text-[11px]">
           <div className="inline-flex rounded-md border border-hairline bg-sunken/50 p-0.5">
             {(["fast", "detailed"] as const).map((q) => (

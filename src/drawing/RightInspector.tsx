@@ -11,46 +11,35 @@ import {
   ArrowUp,
   ChevronDown,
   ChevronRight,
-  Layers,
   Minus,
   Plus,
   SlidersHorizontal,
   Square,
-  X,
 } from "lucide-react";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
+import { PenPropertiesSection } from "./PenPropertiesSection";
+import { toFreeDrawElementPatch, type PenStylePatch } from "./pen-properties";
 import { ReferenceAttachments } from "./ReferenceAttachments";
-
-export type InspectorTab = "properties" | "layers";
-
-const STROKE_PRESETS = ["#2B2A28", "#77756F", "#C94832", "#B5771C", "#3B7A4B", "#2F8A86", "#5D7189"];
-const FILL_PRESETS = ["transparent", "#FFFFFF", "#F8F6F2", "#FCE8E1", "#FEF3C7", "#E3F1E8", "#E6EEF5"];
 
 export interface RightInspectorProps {
   selectedElements: readonly ExcalidrawElement[];
-  allElements: readonly ExcalidrawElement[];
-  layersOpen: boolean;
-  activeTab: InspectorTab;
-  onTabChange: (tab: InspectorTab) => void;
-  onCloseLayers: () => void;
+  allElements?: readonly ExcalidrawElement[];
   onUpdateSelected: (patch: Record<string, unknown>) => void;
   onReorderSelected: (direction: "forward" | "backward") => void;
   onAlignSelected: (axis: "left" | "center-h" | "right" | "top" | "center-v" | "bottom") => void;
   onDistributeSelected: (axis: "horizontal" | "vertical") => void;
-  onSelectElement: (id: string) => void;
-  onApplyAiElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
-  onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
+  activeTool?: string;
+  toolStrokeWidth?: number;
+  toolStrokeColor?: string;
+  toolOpacity?: number;
+  onUpdateToolStyle?: (patch: PenStylePatch) => void;
   readOnly?: boolean;
 }
 
-function elementLabel(el: ExcalidrawElement): string {
-  if (el.type === "text" && "text" in el && typeof el.text === "string" && el.text.trim()) {
-    return el.text.trim().slice(0, 26);
-  }
-  return el.type.charAt(0).toUpperCase() + el.type.slice(1);
-}
+const STROKE_PRESETS = ["#2B2A28", "#77756F", "#C94832", "#B5771C", "#3B7A4B", "#2F8A86", "#5D7189"];
+const FILL_PRESETS = ["transparent", "#FFFFFF", "#F8F6F2", "#FCE8E1", "#FEF3C7", "#E3F1E8", "#E6EEF5"];
 
 function InspectorSection({
   title,
@@ -109,22 +98,19 @@ function NumericBox({
 
 export function RightInspector({
   selectedElements,
-  allElements,
-  layersOpen,
-  activeTab,
-  onTabChange,
-  onCloseLayers,
   onUpdateSelected,
   onReorderSelected,
   onAlignSelected,
-  onSelectElement,
+  activeTool,
+  toolStrokeWidth = 2,
+  toolStrokeColor = "#2B2A28",
+  toolOpacity = 100,
+  onUpdateToolStyle,
   readOnly = false,
 }: RightInspectorProps) {
   const hasSelection = selectedElements.length > 0 && !readOnly;
-  const visible = hasSelection || layersOpen;
-  if (!visible) return null;
-
-  const effectiveTab: InspectorTab = !hasSelection ? "layers" : activeTab;
+  const isPenToolActive = !hasSelection && !readOnly && (activeTool === "freedraw" || activeTool === "marker");
+  if (!hasSelection && !isPenToolActive) return null;
 
   const first = selectedElements[0];
   const types = new Set(selectedElements.map((e) => e.type));
@@ -135,62 +121,39 @@ export function RightInspector({
   const hasText = types.has("text");
   const hasImage = types.has("image");
   const hasConnector = types.has("arrow") || types.has("line");
-
-  const visibleObjects = allElements.filter((el) => !el.isDeleted).slice().reverse();
+  const isOnlyFreeDrawSelected = hasSelection && types.size === 1 && types.has("freedraw");
 
   return (
     <aside
       aria-label="Inspector"
       data-testid="right-inspector"
-      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-10rem)] w-[272px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card select-none"
+      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-10rem)] w-[256px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card select-none"
     >
-      {/* Tabs */}
-      <div className="flex items-center justify-between border-b border-hairline px-2 pt-1.5">
-        <div className="flex flex-1 items-center gap-1">
-          {hasSelection && (
-            <button
-              type="button"
-              onClick={() => onTabChange("properties")}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
-                effectiveTab === "properties"
-                  ? "border-brand text-brand-ink"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <SlidersHorizontal className="size-3.5" />
-              Properties
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => onTabChange("layers")}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
-              effectiveTab === "layers"
-                ? "border-brand text-brand-ink"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Layers className="size-3.5" />
-            Layers
-          </button>
-        </div>
-
-        {!hasSelection && layersOpen && (
-          <button
-            type="button"
-            aria-label="Close inspector"
-            onClick={onCloseLayers}
-            className="mb-1.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
-          >
-            <X className="size-3.5" />
-          </button>
-        )}
+      {/* Header */}
+      <div className="flex items-center gap-1.5 border-b border-hairline px-3.5 py-2.5 text-[12px] font-medium text-foreground">
+        <SlidersHorizontal className="size-3.5 text-brand-ink" />
+        <span>Properties</span>
       </div>
 
+      {/* Pen / Marker Tool Options (when drawing freehand without selection) */}
+      {isPenToolActive && (
+        <ScrollArea className="flex-1">
+          <div className="px-3.5 py-2 text-[12px]">
+            <InspectorSection title={activeTool === "marker" ? "Marker" : "Pen"} defaultOpen>
+              <PenPropertiesSection
+                strokeWidth={toolStrokeWidth}
+                strokeColor={toolStrokeColor}
+                opacity={toolOpacity}
+                colorPresets={STROKE_PRESETS}
+                onChange={(patch) => onUpdateToolStyle?.(patch)}
+              />
+            </InspectorSection>
+          </div>
+        </ScrollArea>
+      )}
+
       {/* Properties Tab */}
-      {effectiveTab === "properties" && hasSelection && first && (
+      {hasSelection && first && (
         <ScrollArea className="flex-1">
           <div className="px-3.5 py-2 text-[12px]">
             {/* Selected Object Header */}
@@ -206,6 +169,16 @@ export function RightInspector({
 
             {/* Appearance */}
             <InspectorSection title="Appearance">
+              {isOnlyFreeDrawSelected ? (
+                <PenPropertiesSection
+                  strokeWidth={first.strokeWidth}
+                  strokeColor={first.strokeColor}
+                  opacity={first.opacity}
+                  colorPresets={STROKE_PRESETS}
+                  onChange={(patch) => onUpdateSelected(toFreeDrawElementPatch(patch))}
+                />
+              ) : (
+                <>
               {hasClosedShape && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="w-12 text-muted-foreground">Fill</span>
@@ -229,7 +202,7 @@ export function RightInspector({
               )}
 
               {hasClosedShape && (
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-end gap-1.5">
                   {FILL_PRESETS.map((c) => (
                     <button
                       key={c}
@@ -238,8 +211,10 @@ export function RightInspector({
                       onClick={() => onUpdateSelected({ backgroundColor: c, fillStyle: "solid" })}
                       style={{ backgroundColor: c === "transparent" ? "transparent" : c }}
                       className={cn(
-                        "size-4 rounded border border-hairline",
-                        first.backgroundColor === c && "ring-1 ring-brand ring-offset-1",
+                        "size-[18px] rounded-full transition-transform hover:scale-105",
+                        first.backgroundColor === c
+                          ? "ring-2 ring-[#C94F36] ring-offset-1 ring-offset-surface"
+                          : "ring-1 ring-hairline",
                       )}
                     />
                   ))}
@@ -283,7 +258,7 @@ export function RightInspector({
               )}
 
               {!hasImage && (
-                <div className="flex items-center justify-end gap-1">
+                <div className="flex items-center justify-end gap-1.5">
                   {STROKE_PRESETS.map((c) => (
                     <button
                       key={c}
@@ -292,8 +267,10 @@ export function RightInspector({
                       onClick={() => onUpdateSelected({ strokeColor: c })}
                       style={{ backgroundColor: c }}
                       className={cn(
-                        "size-4 rounded border border-hairline",
-                        first.strokeColor.toLowerCase() === c.toLowerCase() && "ring-1 ring-brand ring-offset-1",
+                        "size-[18px] rounded-full transition-transform hover:scale-105",
+                        first.strokeColor.toLowerCase() === c.toLowerCase()
+                          ? "ring-2 ring-[#C94F36] ring-offset-1 ring-offset-surface"
+                          : "ring-1 ring-black/10 dark:ring-white/15",
                       )}
                     />
                   ))}
@@ -335,6 +312,8 @@ export function RightInspector({
                 />
                 <span className="type-meta w-10 text-right text-muted-foreground">{first.opacity}%</span>
               </div>
+                </>
+              )}
             </InspectorSection>
 
             {/* Text */}
@@ -613,35 +592,6 @@ export function RightInspector({
               onUpdateCustomData={(customData) => onUpdateSelected({ customData })}
             />
           </div>
-        </ScrollArea>
-      )}
-
-      {/* Layers Tab */}
-      {effectiveTab === "layers" && (
-        <ScrollArea className="flex-1">
-          {visibleObjects.length === 0 ? (
-            <div className="px-3 py-8 text-center text-[12px] text-muted-foreground">No objects on canvas</div>
-          ) : (
-            <div className="divide-y divide-hairline/60">
-              {visibleObjects.map((el) => {
-                const isSel = selectedElements.some((s) => s.id === el.id);
-                return (
-                  <button
-                    key={el.id}
-                    type="button"
-                    onClick={() => onSelectElement(el.id)}
-                    className={cn(
-                      "flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-sunken/60",
-                      isSel && "bg-brand-soft font-medium text-brand-ink hover:bg-brand-soft",
-                    )}
-                  >
-                    <span className="truncate">{elementLabel(el)}</span>
-                    <span className="type-meta ml-2 shrink-0 text-muted-foreground">{el.type}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </ScrollArea>
       )}
     </aside>

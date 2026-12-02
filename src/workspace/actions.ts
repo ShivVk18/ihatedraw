@@ -8,7 +8,8 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ApiError, api, type FolderPatch } from "@/lib/api-client";
+import { api, type FolderPatch } from "@/lib/api-client";
+import { notifyError, sanitizeErrorMessage } from "@/lib/notifications";
 import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES } from "@/lib/contracts";
 import { parseExcalidrawFile } from "@/drawing/io";
 import { uploadNewFiles } from "@/drawing/files";
@@ -20,8 +21,7 @@ export const drawingHref = (id: string) => `/d/${id}`;
 export const folderHref = (id: string | null) => (id ? `/folders/${id}` : "/");
 
 function errorMessage(err: unknown): string {
-  if (err instanceof ApiError || err instanceof Error) return err.message;
-  return "Something went wrong";
+  return sanitizeErrorMessage(err, "Something went wrong");
 }
 
 /** The explorer tree is hidden below the md breakpoint or when the sidebar is collapsed. */
@@ -32,7 +32,7 @@ const primarySurface = (): Surface => {
 };
 
 export function reportError(err: unknown, context?: string) {
-  toast.error(context ?? "Something went wrong", { description: errorMessage(err) });
+  notifyError(err, context ?? "Something went wrong");
 }
 
 export function pickFiles(accept: string, multiple = true): Promise<File[]> {

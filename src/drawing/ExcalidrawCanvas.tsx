@@ -60,6 +60,7 @@ export function ExcalidrawCanvas({ theme, gridStyle = "crosshair", ...props }: E
       <Excalidraw
         {...props}
         theme={theme}
+        renderTopRightUI={() => null}
         UIOptions={{
           canvasActions: {
             // Saving is automatic and export lives in the editor shell.

@@ -7,6 +7,7 @@ import { createLocalSnapshot, listLocalSnapshots } from "@/local/persistence";
 import type { LocalSnapshotRecord } from "@/local/db";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { notify, notifyError } from "@/lib/notifications";
 
 export interface VisualHistoryDrawerProps {
   open: boolean;
@@ -70,9 +71,13 @@ export function VisualHistoryDrawer({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    void listLocalSnapshots(drawingId).then((list) => {
-      if (!cancelled) setSnapshots(list);
-    });
+    void listLocalSnapshots(drawingId)
+      .then((list) => {
+        if (!cancelled) setSnapshots(list);
+      })
+      .catch((err) => {
+        if (!cancelled) notifyError(err, "Couldn’t load visual history");
+      });
     return () => {
       cancelled = true;
     };
@@ -83,9 +88,14 @@ export function VisualHistoryDrawer({
   const saveCheckpoint = async () => {
     const scene = getCurrentScene();
     if (!scene) return;
-    await createLocalSnapshot(drawingId, scene, "Manual checkpoint");
-    const fresh = await listLocalSnapshots(drawingId);
-    setSnapshots(fresh);
+    try {
+      await createLocalSnapshot(drawingId, scene, "Manual checkpoint");
+      const fresh = await listLocalSnapshots(drawingId);
+      setSnapshots(fresh);
+      notify.success("Checkpoint saved");
+    } catch (err) {
+      notifyError(err, "Couldn’t save checkpoint");
+    }
   };
 
   return (

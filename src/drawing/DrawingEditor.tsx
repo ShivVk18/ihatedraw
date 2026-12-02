@@ -30,13 +30,12 @@ import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
 import { ExcalidrawCanvas, type GridStyle } from "./ExcalidrawCanvas";
+import { toExcalidrawAppStatePatch } from "./pen-properties";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
-import { RightInspector, type InspectorTab } from "./RightInspector";
-import { AssetsPopover } from "./AssetsPopover";
+import { RightInspector } from "./RightInspector";
 import { VisualHistoryDrawer } from "./VisualHistoryDrawer";
-import { CommentsOverlay } from "@/collab/CommentsOverlay";
 import { createLocalSnapshot, markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
@@ -107,8 +106,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       readOnly = false,
       historyOpen = false,
       onCloseHistory,
-      commentsOpen = false,
-      onCloseComments,
       visibility = "PRIVATE",
       shareToken = null,
       aiOpen = false,
@@ -136,6 +133,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const wasEmpty = useRef<boolean | null>(null);
 
     const [activeTool, setActiveTool] = useState<string>("selection");
+    const [penStrokeWidth, setPenStrokeWidth] = useState<number>(2);
+    const [penStrokeColor, setPenStrokeColor] = useState<string>("#2B2A28");
+    const [penOpacity, setPenOpacity] = useState<number>(100);
     const [zoom, setZoom] = useState<number>(1);
     const [viewport, setViewport] = useState<{ scrollX: number; scrollY: number; zoom: number }>({
       scrollX: 0,
@@ -144,10 +144,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     });
     const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
-    const [layersOpen, setLayersOpen] = useState(false);
-    const [assetsOpen, setAssetsOpen] = useState(false);
     const [gridStyle, setGridStyle] = useState<GridStyle>("dots");
-    const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
@@ -174,7 +171,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         save: async (snap, baseVersion, force) => {
           // Upload images first so the saved scene never references a missing file.
           const used = referencedFileIds(snap.sceneData.elements as unknown as ExcalidrawElement[]);
-          await uploadNewFiles(drawingId, snap.files, uploadedFiles.current, used);
+          try {
+            await uploadNewFiles(drawingId, snap.files, uploadedFiles.current, used);
+          } catch (uploadErr) {
+            throw new Error(
+              uploadErr instanceof Error ? `Image upload failed: ${uploadErr.message}` : "Couldn’t upload image attachment.",
+            );
+          }
           try {
             const res = await api.saveScene(drawingId, { baseVersion, sceneData: snap.sceneData, force });
             versionRef.current = res.version;
@@ -444,7 +447,17 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const ex = apiRef.current;
       if (!ex) return;
       if (tool === "marker") {
-        ex.updateScene({ appState: { currentItemStrokeWidth: 4, currentItemOpacity: 60 } });
+        const markerWidth = penStrokeWidth === 2 ? 4 : penStrokeWidth;
+        const markerOpacity = 60;
+        setPenStrokeWidth(markerWidth);
+        setPenOpacity(markerOpacity);
+        ex.updateScene({
+          appState: {
+            currentItemStrokeWidth: markerWidth,
+            currentItemStrokeColor: penStrokeColor,
+            currentItemOpacity: markerOpacity,
+          },
+        });
         ex.setActiveTool({ type: "freedraw" });
         setActiveTool("marker");
         return;
@@ -456,10 +469,17 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         return;
       }
       if (tool === "freedraw") {
-        ex.updateScene({ appState: { currentItemStrokeWidth: 2, currentItemOpacity: 100 } });
+        setPenOpacity(100);
+        ex.updateScene({
+          appState: {
+            currentItemStrokeWidth: penStrokeWidth,
+            currentItemStrokeColor: penStrokeColor,
+            currentItemOpacity: 100,
+          },
+        });
       }
       ex.setActiveTool({ type: tool as never });
-    }, []);
+    }, [penStrokeColor, penStrokeWidth]);
 
     const handleZoomDelta = useCallback((delta: number) => {
       const ex = apiRef.current;
@@ -488,14 +508,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const sel = ex.getAppState().selectedElementIds ?? {};
       const updated = ex.getSceneElements().map((el) => (sel[el.id] ? { ...el, isDeleted: true } : el));
       ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
-    }, []);
-
-    const handleSelectLayerElement = useCallback((id: string) => {
-      const ex = apiRef.current;
-      if (!ex) return;
-      const target = ex.getSceneElements().find((el) => el.id === id && !el.isDeleted);
-      ex.updateScene({ appState: { selectedElementIds: { [id]: true } } });
-      if (target) ex.scrollToContent([target], { fitToContent: false, animate: true });
     }, []);
 
     const handleUpdateSelected = useCallback((patch: Record<string, unknown>) => {
@@ -673,7 +685,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       if (!ex || ids.length === 0) return;
       const nextSelected = Object.fromEntries(ids.map((id) => [id, true as const]));
       ex.updateScene({ appState: { selectedElementIds: nextSelected } });
-      setInspectorTab("properties");
     }, []);
 
     const handleApplyAiElements = useCallback(
@@ -904,29 +915,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onSelectTool={handleSelectTool}
             aiOpen={aiOpen}
             onToggleAi={() => onToggleAi?.()}
-            layersOpen={layersOpen}
-            onToggleLayers={() => {
-              setLayersOpen((v) => !v);
-              setInspectorTab("layers");
-            }}
-            assetsOpen={assetsOpen}
-            onToggleAssets={() => setAssetsOpen((v) => !v)}
             readOnly={readOnly}
-          />
-
-          <AssetsPopover
-            open={assetsOpen && !readOnly}
-            onInsertElements={(els) => {
-              handleApplyAiElements(els, "append");
-              setAssetsOpen(false);
-            }}
-            onClose={() => setAssetsOpen(false)}
           />
 
           <SelectionBar
             selectedElements={selectedElements}
             readOnly={readOnly}
-            onEditProperties={() => setInspectorTab("properties")}
+            onEditProperties={() => {}}
             onDuplicateSelected={handleDuplicateSelected}
             onReorderSelected={handleReorderSelected}
             onToggleLockSelected={handleToggleLockSelected}
@@ -1002,18 +997,30 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
         <RightInspector
           selectedElements={selectedElements}
-          allElements={canvasElements}
-          layersOpen={layersOpen}
-          activeTab={inspectorTab}
-          onTabChange={setInspectorTab}
-          onCloseLayers={() => setLayersOpen(false)}
           onUpdateSelected={handleUpdateSelected}
           onReorderSelected={handleReorderSelected}
           onAlignSelected={handleAlignSelected}
           onDistributeSelected={handleDistributeSelected}
-          onSelectElement={handleSelectLayerElement}
-          onApplyAiElements={handleApplyAiElements}
-          onExecuteCommandPrompt={handleExecutePrompt}
+          activeTool={activeTool}
+          toolStrokeWidth={penStrokeWidth}
+          toolStrokeColor={penStrokeColor}
+          toolOpacity={penOpacity}
+          onUpdateToolStyle={(patch) => {
+            const ex = apiRef.current;
+            const appStatePatch = toExcalidrawAppStatePatch(patch);
+            if (appStatePatch.currentItemStrokeWidth !== undefined) {
+              setPenStrokeWidth(appStatePatch.currentItemStrokeWidth);
+            }
+            if (appStatePatch.currentItemStrokeColor !== undefined) {
+              setPenStrokeColor(appStatePatch.currentItemStrokeColor);
+            }
+            if (appStatePatch.currentItemOpacity !== undefined) {
+              setPenOpacity(appStatePatch.currentItemOpacity);
+            }
+            if (Object.keys(appStatePatch).length > 0) {
+              ex?.updateScene({ appState: appStatePatch as never });
+            }
+          }}
           readOnly={readOnly}
         />
 
@@ -1030,13 +1037,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             });
           }}
           onClose={() => onCloseHistory?.()}
-        />
-
-        <CommentsOverlay
-          open={commentsOpen}
-          drawingId={drawingId}
-          anchorPos={selectedElements[0] ? { x: selectedElements[0].x, y: selectedElements[0].y } : null}
-          onClose={() => onCloseComments?.()}
         />
       </div>
     );

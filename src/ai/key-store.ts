@@ -36,7 +36,7 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
     id: "gemini",
     label: "Google Gemini",
     defaultModel: "gemini-3-flash-preview",
-    models: ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
+    models: ["gemini-3-flash-preview", "gemini-3.1-flash-lite"],
     placeholder: "AIza...",
   },
   anthropic: {
@@ -71,8 +71,10 @@ interface BYOKState {
   clearAllKeys: () => void;
 }
 
+export const ENABLED_AI_PROVIDERS: AIProviderId[] = ["gemini"];
+
 export const useBYOKStore = create<BYOKState>((set) => ({
-  activeProvider: "openai",
+  activeProvider: "gemini",
   keys: { openai: "", gemini: "", anthropic: "", custom: "" },
   models: {
     openai: AI_PROVIDERS.openai.defaultModel,

@@ -7,11 +7,8 @@ import {
   Circle,
   Diamond,
   Eraser,
-  FolderKanban,
   Hand,
   Highlighter,
-  Image as ImageIcon,
-  Layers,
   Minus,
   MousePointer2,
   Pencil,
@@ -65,10 +62,6 @@ export interface LeftToolbarProps {
   onSelectTool: (tool: CanvasToolType) => void;
   aiOpen: boolean;
   onToggleAi: () => void;
-  layersOpen: boolean;
-  onToggleLayers: () => void;
-  assetsOpen: boolean;
-  onToggleAssets: () => void;
   readOnly?: boolean;
 }
 
@@ -119,10 +112,6 @@ export function LeftToolbar({
   onSelectTool,
   aiOpen,
   onToggleAi,
-  layersOpen,
-  onToggleLayers,
-  assetsOpen,
-  onToggleAssets,
   readOnly = false,
 }: LeftToolbarProps) {
   const [lastGeom, setLastGeom] = useState<GeometrySubTool>("rectangle");
@@ -238,13 +227,6 @@ export function LeftToolbar({
             onClick={() => onSelectTool("text")}
           />
           <RailIconButton
-            label="Image"
-            shortcut="9"
-            icon={ImageIcon}
-            active={activeTool === "image"}
-            onClick={() => onSelectTool("image")}
-          />
-          <RailIconButton
             label="Connector"
             shortcut="C"
             icon={Spline}
@@ -264,24 +246,6 @@ export function LeftToolbar({
             onClick={onToggleAi}
           />
         </>
-      )}
-
-      <div aria-hidden className="my-1 h-px w-6 bg-hairline" />
-
-      {/* Workspace */}
-      <RailIconButton
-        label="Layers"
-        icon={Layers}
-        active={layersOpen}
-        onClick={onToggleLayers}
-      />
-      {!readOnly && (
-        <RailIconButton
-          label="Assets"
-          icon={FolderKanban}
-          active={assetsOpen}
-          onClick={onToggleAssets}
-        />
       )}
     </nav>
   );
