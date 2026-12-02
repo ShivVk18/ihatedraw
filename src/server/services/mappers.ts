@@ -31,7 +31,7 @@ export function toFolderDTO(f: Folder): FolderDTO {
   };
 }
 
-type DrawingMetaRow = Omit<Drawing, "sceneData">;
+type DrawingMetaRow = Omit<Drawing, "sceneData" | "shareToken">;
 
 export function toDrawingMetaDTO(d: DrawingMetaRow): DrawingMetaDTO {
   return {
@@ -40,6 +40,7 @@ export function toDrawingMetaDTO(d: DrawingMetaRow): DrawingMetaDTO {
     folderId: d.folderId,
     version: d.version,
     isFavorite: d.isFavorite,
+    visibility: d.visibility,
     thumbnailUrl: d.thumbnailKey
       ? `/api/drawings/${d.id}/thumbnail?v=${versionOf(d.thumbnailKey)}`
       : null,
@@ -77,6 +78,7 @@ export const drawingMetaSelect = {
   version: true,
   thumbnailKey: true,
   isFavorite: true,
+  visibility: true,
   lastOpenedAt: true,
   deletedAt: true,
   createdAt: true,

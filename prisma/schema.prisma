@@ -45,29 +45,70 @@ model Folder {
   @@index([ownerId, parentId])
 }
 
+enum DocumentVisibility {
+  PRIVATE
+  SHARED
+}
+
+enum CollaboratorRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
 model Drawing {
-  id           String        @id @default(cuid())
+  id           String             @id @default(cuid())
   title        String
   folderId     String?
-  folder       Folder?       @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  folder       Folder?            @relation(fields: [folderId], references: [id], onDelete: Cascade)
   ownerId      String
-  owner        User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// Excalidraw elements + persisted appState. Binary files live in DrawingFile/blob storage.
   sceneData    Json
   /// Monotonic revision used for optimistic concurrency on save.
-  version      Int           @default(1)
+  version      Int                @default(1)
   /// Blob-storage key of the PNG thumbnail (null until first render).
   thumbnailKey String?
-  isFavorite   Boolean       @default(false)
+  isFavorite   Boolean            @default(false)
+  visibility   DocumentVisibility @default(PRIVATE)
+  shareToken   String?            @unique
   lastOpenedAt DateTime?
   /// Set when the drawing is in the trash.
   deletedAt    DateTime?
   files        DrawingFile[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  members      DrawingMember[]
+  comments     DrawingComment[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
 
   @@index([ownerId, folderId])
   @@index([ownerId, lastOpenedAt])
+}
+
+model DrawingMember {
+  id        String           @id @default(cuid())
+  drawingId String
+  drawing   Drawing          @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  email     String
+  role      CollaboratorRole @default(VIEWER)
+  createdAt DateTime         @default(now())
+
+  @@unique([drawingId, email])
+}
+
+model DrawingComment {
+  id         String   @id @default(cuid())
+  drawingId  String
+  drawing    Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  authorName String
+  body       String
+  x          Float    @default(0)
+  y          Float    @default(0)
+  reaction   String?
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([drawingId, createdAt])
 }
 
 /// An Excalidraw BinaryFile (e.g. pasted image). Bytes are stored on disk under `storageKey`.

@@ -226,11 +226,12 @@ flowchart TB
 - [x] **Local-First Persistence (Dexie / IndexedDB)**: `SketchAILocalDB` (`src/local/db.ts`, `src/local/persistence.ts`) storing private drawings, capped local snapshots (20/drawing), offline sync queue, and non-secret preferences, wired into `DrawingEditor` and `EditorShell`.
 - [x] **AI Studio (BYOK)**: Volatile in-memory BYOK key store (`src/ai/key-store.ts`) for OpenAI, Gemini, Anthropic, and Custom endpoints; Zod structured diagram schema (`src/ai/schema.ts`), layout & Excalidraw element compiler (`src/ai/compiler.ts`), staged generation animations, cancel/undo/regenerate, and contextual Edit/Expand/Restyle/Explain (`src/ai/AIStudioPanel.tsx`).
 
-### In Progress
-- [ ] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode, invite links, server-enforced Viewer/Editor/Owner permissions, live cursors, presence avatars, comments, offline sync.
+- [x] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode (`DocumentVisibility`, `CollaboratorRole`, `DrawingMember`, `DrawingComment` in Prisma), server-enforced access control (`src/server/services/collaboration.ts`), `/api/drawings/[drawingId]/share` & `/comments` APIs, `YjsCollabRoom` + `y-indexeddb` + `HocuspocusProvider` (`src/collab/yjs-room.ts`), `LiveCursors`, `ShareDialog`, and standalone Hocuspocus server (`server/collab-server.ts`).
 
 ### Pending
-- [ ] Multi-user authentication & external object storage (S3/GCS) adapter.
+- [ ] Multi-user authentication & session provider (replacing `local-user` in `src/server/services/user.ts`).
+- [ ] External object storage (S3/GCS) adapter for `BlobStore`.
+- [ ] UI panel for canvas comment pins & reactions (backend API and schema are ready).
 
 ### Known Limitations & Technical Debt
 - Single local user (`local-user` in `src/server/services/user.ts`) until multi-user/session auth is wired.

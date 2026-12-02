@@ -1,0 +1,42 @@
+"use client";
+
+import type { AwarenessPeer } from "./yjs-room";
+
+export interface LiveCursorsProps {
+  peers: AwarenessPeer[];
+}
+
+export function LiveCursors({ peers }: LiveCursorsProps) {
+  const withCursor = peers.filter((p) => p.cursor !== null);
+  if (withCursor.length === 0) return null;
+
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+      {withCursor.map((peer) => (
+        <div
+          key={peer.clientId}
+          style={{
+            transform: `translate3d(${peer.cursor!.x}px, ${peer.cursor!.y}px, 0)`,
+          }}
+          className="absolute top-0 left-0 transition-transform duration-75 ease-out"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="-translate-x-0.5 -translate-y-0.5 drop-shadow-xs">
+            <path
+              d="M2 2L13 6.5L8 8.5L6 13.5L2 2Z"
+              fill={peer.color}
+              stroke="#ffffff"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span
+            style={{ backgroundColor: peer.color }}
+            className="mt-0.5 ml-2 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow-xs"
+          >
+            {peer.name}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

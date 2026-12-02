@@ -21,6 +21,7 @@ import {
   ExternalLink,
   FileJson,
   FolderInput,
+  Globe,
   Image as ImageIcon,
   Link2,
   Loader2,
@@ -68,6 +69,8 @@ import { DrawingEditor, type DrawingEditorHandle } from "@/drawing/DrawingEditor
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
 import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
+import { ShareDialog } from "@/collab/ShareDialog";
+import type { AwarenessPeer } from "@/collab/yjs-room";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, reportError, useWorkspaceActions } from "../actions";
@@ -160,7 +163,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [empty, setEmpty] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -272,6 +277,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const title = meta?.title ?? (load.state === "ready" ? load.drawing.title : "");
   const folderId = meta?.folderId ?? (load.state === "ready" ? load.drawing.folderId : null);
   const isFavorite = meta?.isFavorite ?? false;
+  const visibility = meta?.visibility ?? (load.state === "ready" ? load.drawing.visibility ?? "PRIVATE" : "PRIVATE");
 
   useEffect(() => {
     if (title) document.title = `${title} · SketchAI`;
@@ -368,27 +374,51 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             <div className="flex shrink-0 items-center gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <span
+                  <button
+                    type="button"
                     data-testid="visibility-badge"
-                    className="hidden items-center gap-1 rounded-full border border-hairline bg-sunken/70 px-2 py-0.5 text-[11.5px] font-medium text-muted-foreground sm:inline-flex"
+                    onClick={() => setShareOpen(true)}
+                    className={cn(
+                      "hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium transition-colors sm:inline-flex",
+                      visibility === "SHARED"
+                        ? "border-brand/30 bg-brand-soft text-brand-ink"
+                        : "border-hairline bg-sunken/70 text-muted-foreground hover:text-foreground",
+                    )}
                   >
-                    <Lock className="size-3" />
-                    Private
-                  </span>
+                    {visibility === "SHARED" ? <Globe className="size-3" /> : <Lock className="size-3" />}
+                    {visibility === "SHARED" ? "Shared" : "Private"}
+                  </button>
                 </TooltipTrigger>
-                <TooltipContent>Private to your local workspace</TooltipContent>
+                <TooltipContent>
+                  {visibility === "SHARED" ? "Shared collaborative room" : "Private to your local workspace"}
+                </TooltipContent>
               </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span
-                    aria-label="Collaborators"
-                    className="hidden size-6 items-center justify-center rounded-full border border-hairline bg-sunken text-[10.5px] font-semibold text-foreground/80 md:inline-flex"
-                  >
-                    <Users className="size-3 text-muted-foreground" />
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>Only you</TooltipContent>
-              </Tooltip>
+              {peers.length > 0 ? (
+                <div className="hidden items-center -space-x-1.5 md:flex" aria-label="Collaborators">
+                  {peers.slice(0, 4).map((p) => (
+                    <span
+                      key={p.clientId}
+                      title={p.name}
+                      style={{ backgroundColor: p.color }}
+                      className="grid size-6 place-items-center rounded-full border-2 border-surface text-[10px] font-semibold text-white"
+                    >
+                      {p.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span
+                      aria-label="Collaborators"
+                      className="hidden size-6 items-center justify-center rounded-full border border-hairline bg-sunken text-[10.5px] font-semibold text-foreground/80 md:inline-flex"
+                    >
+                      <Users className="size-3 text-muted-foreground" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>Only you</TooltipContent>
+                </Tooltip>
+              )}
               <SaveIndicator status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
               <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
               <Tooltip>
@@ -407,6 +437,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
                   <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">Share this drawing</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                    <Users /> Manage room &amp; permissions…
+                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void copyLink()}>
                     <Link2 /> Copy link
                   </DropdownMenuItem>
@@ -525,9 +558,11 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             drawing={{ ...load.drawing, title }}
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
+            visibility={visibility}
             aiOpen={aiOpen}
             onToggleAi={() => setAiOpen((v) => !v)}
             onAiContextAction={() => setAiOpen(true)}
+            onPeersChange={setPeers}
             onStatusChange={onStatusChange}
             onMetaChange={patchDrawing}
             onEmptyChange={setEmpty}
@@ -567,6 +602,13 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           </div>
         )}
       </div>
+
+      <ShareDialog
+        open={shareOpen}
+        drawingId={drawingId}
+        onOpenChange={setShareOpen}
+        onVisibilityChange={(v) => patchDrawing({ id: drawingId, visibility: v })}
+      />
 
       <AlertDialog open={status === "conflict"}>
         <AlertDialogContent>

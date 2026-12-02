@@ -165,6 +165,7 @@ export interface DrawingMetaDTO {
   folderId: string | null;
   version: number;
   isFavorite: boolean;
+  visibility?: "PRIVATE" | "SHARED";
   /** Relative URL of the thumbnail, cache-busted; null if none yet. */
   thumbnailUrl: string | null;
   lastOpenedAt: string | null;
@@ -244,8 +245,53 @@ export interface ApiErrorBody {
   error: { code: ApiErrorCode; message: string; details?: unknown };
 }
 
+export const updateShareSchema = z.object({
+  visibility: z.enum(["PRIVATE", "SHARED"]),
+  rotateToken: z.boolean().optional(),
+});
+
+export const upsertMemberSchema = z.object({
+  email: z.string().trim().email().max(160),
+  role: z.enum(["OWNER", "EDITOR", "VIEWER"]),
+});
+
+export const createCommentSchema = z.object({
+  authorName: z.string().trim().min(1).max(60),
+  body: z.string().trim().min(1).max(1000),
+  x: z.number().finite().default(0),
+  y: z.number().finite().default(0),
+  reaction: z.string().max(16).optional(),
+});
+
+export interface DrawingMemberDTO {
+  id: string;
+  email: string;
+  role: "OWNER" | "EDITOR" | "VIEWER";
+  createdAt: string;
+}
+
+export interface ShareSettingsDTO {
+  drawingId: string;
+  visibility: "PRIVATE" | "SHARED";
+  shareToken: string | null;
+  members: DrawingMemberDTO[];
+}
+
+export interface DrawingCommentDTO {
+  id: string;
+  drawingId: string;
+  authorName: string;
+  body: string;
+  x: number;
+  y: number;
+  reaction: string | null;
+  resolved: boolean;
+  createdAt: string;
+}
+
 export type ApiErrorCode =
   | "BAD_REQUEST"
+  | "FORBIDDEN"
   | "NOT_FOUND"
   | "CONFLICT"
   | "VERSION_CONFLICT"

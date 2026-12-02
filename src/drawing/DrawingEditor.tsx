@@ -37,6 +37,8 @@ import { LayersPanel } from "./LayersPanel";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import type { AIGenerationMode } from "@/ai/schema";
+import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
+import { LiveCursors } from "@/collab/LiveCursors";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -63,9 +65,12 @@ export interface DrawingEditorProps {
   initialFiles: BinaryFiles | BinaryFileData[];
   theme: "light" | "dark";
   readOnly?: boolean;
+  visibility?: "PRIVATE" | "SHARED";
+  shareToken?: string | null;
   aiOpen?: boolean;
   onToggleAi?: () => void;
   onAiContextAction?: (action: AiContextAction, selected: readonly ExcalidrawElement[]) => void;
+  onPeersChange?: (peers: AwarenessPeer[]) => void;
   onStatusChange: (status: SaveStatus, error?: unknown) => void;
   /** Called after a successful save or thumbnail update with fresh metadata. */
   onMetaChange: (patch: Partial<DrawingMetaDTO> & { id: string }) => void;
@@ -80,9 +85,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       initialFiles,
       theme,
       readOnly = false,
+      visibility = "PRIVATE",
+      shareToken = null,
       aiOpen = false,
       onToggleAi,
       onAiContextAction,
+      onPeersChange,
       onStatusChange,
       onMetaChange,
       onEmptyChange,
@@ -108,6 +116,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
+    const [peers, setPeers] = useState<AwarenessPeer[]>([]);
+    const collabRef = useRef<YjsCollabRoom | null>(null);
     const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
       () => drawing.sceneData.elements as unknown as ExcalidrawElement[],
     );
@@ -193,6 +203,40 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const scene = currentScene();
       if (scene) void updateThumbnail(scene);
     }
+
+    // Attach Yjs CRDT room only when the document is in SHARED mode.
+    useEffect(() => {
+      if (visibility !== "SHARED") {
+        collabRef.current?.destroy();
+        collabRef.current = null;
+        setPeers([]);
+        onPeersChange?.([]);
+        return;
+      }
+
+      const wsUrl = process.env.NEXT_PUBLIC_COLLAB_WS_URL ?? "ws://localhost:1234";
+      const room = new YjsCollabRoom({
+        drawingId,
+        wsUrl,
+        token: shareToken,
+        userName: "Collaborator",
+        onRemoteElements: (remoteElements) => {
+          if (remoteElements.length > 0) {
+            apiRef.current?.updateScene({ elements: remoteElements });
+          }
+        },
+        onPeersChange: (nextPeers) => {
+          setPeers(nextPeers);
+          onPeersChange?.(nextPeers);
+        },
+      });
+      collabRef.current = room;
+
+      return () => {
+        room.destroy();
+        if (collabRef.current === room) collabRef.current = null;
+      };
+    }, [drawingId, visibility, shareToken, onPeersChange]);
 
     // Own the queue's lifecycle: flush on tab hide / unmount, warn before
     // closing with unsaved changes. Each mount gets a fresh, live queue.
@@ -325,12 +369,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         if (fp === lastFingerprint.current) return;
         lastFingerprint.current = fp;
         setCanvasElements(elements);
+        collabRef.current?.syncLocalElements(elements);
         const sceneData = toSceneData(elements, appState);
         void saveLocalDrawing({
           id: drawingId,
           title: drawing.title,
           folderId: drawing.folderId,
-          visibility: "PRIVATE",
+          visibility,
           sceneData,
           version: versionRef.current,
           dirty: true,
@@ -420,7 +465,20 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const selectedCount = selectedElements.length;
 
     return (
-      <div className="relative h-full w-full">
+      <div
+        className="relative h-full w-full"
+        onPointerMove={(e) => {
+          if (!collabRef.current) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          collabRef.current.updateCursor({
+            x: Math.round(e.clientX - rect.left),
+            y: Math.round(e.clientY - rect.top),
+          });
+        }}
+        onPointerLeave={() => {
+          collabRef.current?.updateCursor(null);
+        }}
+      >
         <ExcalidrawCanvas
           excalidrawAPI={(a) => {
             apiRef.current = a;
@@ -470,6 +528,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           onApplyElements={handleApplyAiElements}
           onRemoveElementsById={handleRemoveElementsById}
         />
+
+        <LiveCursors peers={peers} />
 
         <CanvasControls
           zoom={zoom}
