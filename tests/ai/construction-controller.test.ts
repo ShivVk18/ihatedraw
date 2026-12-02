@@ -106,16 +106,22 @@ describe("AIConstructionController & timeline", () => {
     const compiled = makeSampleCompiled();
     const steps = buildConstructionTimeline(compiled, DEFAULT_CONSTRUCTION_PREFS);
 
-    const moves = steps.filter((s) => s.kind === "move-cursor");
+    const firstConnIdx = steps.findIndex((s) => s.actionLabel === "Routing");
+    const nodeMoves = steps.slice(0, firstConnIdx).filter((s) => s.kind === "move-cursor");
+    const connMoves = steps.slice(firstConnIdx).filter((s) => s.kind === "move-cursor");
     const draws = steps.filter((s) => s.kind === "draw-node");
     const labels = steps.filter((s) => s.kind === "reveal-label");
     const conns = steps.filter((s) => s.kind === "draw-connector");
-    const nodePauses = steps.filter((s) => s.kind === "node-pause");
+    const nodePauses = steps.filter((s) => s.kind === "node-pause" && s.actionLabel === "Reviewing");
     const secPauses = steps.filter((s) => s.kind === "section-pause");
 
-    for (const m of moves) {
+    for (const m of nodeMoves) {
       expect(m.durationMs).toBeGreaterThanOrEqual(700);
       expect(m.durationMs).toBeLessThanOrEqual(1100);
+    }
+    for (const m of connMoves) {
+      expect(m.durationMs).toBeGreaterThanOrEqual(400);
+      expect(m.durationMs).toBeLessThanOrEqual(600);
     }
     for (const d of draws) {
       expect(d.durationMs).toBeGreaterThanOrEqual(700);
@@ -126,8 +132,8 @@ describe("AIConstructionController & timeline", () => {
       expect(l.durationMs).toBeLessThanOrEqual(500);
     }
     for (const c of conns) {
-      expect(c.durationMs).toBeGreaterThanOrEqual(600);
-      expect(c.durationMs).toBeLessThanOrEqual(900);
+      expect(c.durationMs).toBeGreaterThanOrEqual(900);
+      expect(c.durationMs).toBeLessThanOrEqual(1400);
       expect(c.pathPoints?.length).toBeGreaterThanOrEqual(2);
     }
     for (const p of nodePauses) {

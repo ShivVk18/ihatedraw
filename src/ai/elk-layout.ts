@@ -484,7 +484,189 @@ export async function layoutAndRouteWithElk(
     }
   }
 
+  allocateConnectorLanesAndPorts(nodeMap, validEdges, edgeRoutes);
+
   return { nodes: nodeMap, groups: groupBoxes, edgeRoutes, edgeLabels };
+}
+
+type BoundarySide = "top" | "bottom" | "left" | "right";
+
+function detectSide(pt: { x: number; y: number }, box: RectBox): BoundarySide {
+  const dTop = Math.abs(pt.y - box.y);
+  const dBot = Math.abs(pt.y - (box.y + box.height));
+  const dLeft = Math.abs(pt.x - box.x);
+  const dRight = Math.abs(pt.x - (box.x + box.width));
+  const min = Math.min(dTop, dBot, dLeft, dRight);
+  if (min === dTop) return "top";
+  if (min === dBot) return "bottom";
+  if (min === dLeft) return "left";
+  return "right";
+}
+
+/**
+ * Post-ELK deterministic port separation & lane allocation:
+ * 1. Separates shared-endpoint attachment points so arrowheads never stack.
+ * 2. Allocates distinct horizontal/vertical lanes for parallel or collinear segments.
+ */
+export function allocateConnectorLanesAndPorts(
+  nodes: Map<string, ElkNodeResult>,
+  edges: AIEdge[],
+  edgeRoutes: Map<string, Array<{ x: number; y: number }>>,
+): void {
+  const portBuckets = new Map<string, Array<{ rk: string; isStart: boolean; side: BoundarySide }>>();
+
+  edges.forEach((e, idx) => {
+    const rk = edgeKey(e, idx);
+    const pts = edgeRoutes.get(rk);
+    if (!pts || pts.length < 2) return;
+    const src = nodes.get(e.from);
+    const dst = nodes.get(e.to);
+    if (src) {
+      const side = detectSide(pts[0]!, src);
+      const key = `${e.from}:${side}:start`;
+      const arr = portBuckets.get(key) ?? [];
+      arr.push({ rk, isStart: true, side });
+      portBuckets.set(key, arr);
+    }
+    if (dst) {
+      const side = detectSide(pts[pts.length - 1]!, dst);
+      const key = `${e.to}:${side}:end`;
+      const arr = portBuckets.get(key) ?? [];
+      arr.push({ rk, isStart: false, side });
+      portBuckets.set(key, arr);
+    }
+  });
+
+  // Separate shared-endpoint ports only when ports actually collide (< 10px apart),
+  // preserving ELK's obstacle-free interior segments via a local boundary jog.
+  for (const [key, items] of portBuckets.entries()) {
+    if (items.length <= 1) continue;
+    const nodeId = key.split(":")[0]!;
+    const box = nodes.get(nodeId);
+    if (!box) continue;
+    const side = items[0]!.side;
+
+    const coords = items.map((item) => {
+      const pts = edgeRoutes.get(item.rk)!;
+      const pt = pts[item.isStart ? 0 : pts.length - 1]!;
+      return side === "top" || side === "bottom" ? pt.x : pt.y;
+    });
+    const hasCollision = coords.some((c, i) =>
+      coords.some((other, j) => i !== j && Math.abs(c - other) < 10),
+    );
+    if (!hasCollision) continue;
+
+    items.forEach((item, i) => {
+      const pts = edgeRoutes.get(item.rk);
+      if (!pts || pts.length < 2) return;
+      const frac = (i + 1) / (items.length + 1);
+      const ptIdx = item.isStart ? 0 : pts.length - 1;
+      const adjIdx = item.isStart ? 1 : pts.length - 2;
+      const pt = pts[ptIdx]!;
+      const adj = pts[adjIdx]!;
+
+      if (side === "top" || side === "bottom") {
+        const usableW = Math.max(20, box.width - 28);
+        const newX = Math.round(box.x + 14 + usableW * frac);
+        const oldX = pt.x;
+        if (Math.abs(newX - oldX) >= 2 && Math.abs(oldX - adj.x) < 2) {
+          const jogY = side === "bottom" ? pt.y + 10 : pt.y - 10;
+          if (item.isStart) {
+            pts.splice(1, 0, { x: newX, y: jogY }, { x: oldX, y: jogY });
+          } else {
+            pts.splice(pts.length - 1, 0, { x: oldX, y: jogY }, { x: newX, y: jogY });
+          }
+        }
+        pt.x = newX;
+      } else {
+        const usableH = Math.max(16, box.height - 24);
+        const newY = Math.round(box.y + 12 + usableH * frac);
+        const oldY = pt.y;
+        if (Math.abs(newY - oldY) >= 2 && Math.abs(oldY - adj.y) < 2) {
+          const jogX = side === "right" ? pt.x + 10 : pt.x - 10;
+          if (item.isStart) {
+            pts.splice(1, 0, { x: jogX, y: newY }, { x: jogX, y: oldY });
+          } else {
+            pts.splice(pts.length - 1, 0, { x: jogX, y: oldY }, { x: jogX, y: newY });
+          }
+        }
+        pt.y = newY;
+      }
+    });
+  }
+
+  // Allocate distinct horizontal/vertical lanes for collinear overlapping interior segments
+  const hLanes: Array<{ y: number; minX: number; maxX: number }> = [];
+  const vLanes: Array<{ x: number; minY: number; maxY: number }> = [];
+  const allBoxes = Array.from(nodes.values());
+
+  edges.forEach((e, idx) => {
+    const rk = edgeKey(e, idx);
+    const pts = edgeRoutes.get(rk);
+    if (!pts || pts.length < 4) return;
+
+    for (let s = 1; s < pts.length - 2; s++) {
+      const p1 = pts[s]!;
+      const p2 = pts[s + 1]!;
+      if (Math.abs(p1.y - p2.y) < 2) {
+        const minX = Math.min(p1.x, p2.x);
+        const maxX = Math.max(p1.x, p2.x);
+        let targetY = p1.y;
+        let offsetStep = 0;
+        while (
+          offsetStep < 8 &&
+          (hLanes.some(
+            (l) => Math.abs(l.y - targetY) < 10 && Math.min(maxX, l.maxX) - Math.max(minX, l.minX) > 6,
+          ) ||
+            allBoxes.some(
+              (b) =>
+                b.id !== e.from &&
+                b.id !== e.to &&
+                maxX > b.x - 4 &&
+                minX < b.x + b.width + 4 &&
+                targetY >= b.y - 4 &&
+                targetY <= b.y + b.height + 4,
+            ))
+        ) {
+          offsetStep++;
+          const dir = offsetStep % 2 === 1 ? 1 : -1;
+          const mag = Math.ceil(offsetStep / 2) * 14;
+          targetY = p1.y + dir * mag;
+        }
+        p1.y = targetY;
+        p2.y = targetY;
+        hLanes.push({ y: targetY, minX, maxX });
+      } else if (Math.abs(p1.x - p2.x) < 2) {
+        const minY = Math.min(p1.y, p2.y);
+        const maxY = Math.max(p1.y, p2.y);
+        let targetX = p1.x;
+        let offsetStep = 0;
+        while (
+          offsetStep < 8 &&
+          (vLanes.some(
+            (l) => Math.abs(l.x - targetX) < 10 && Math.min(maxY, l.maxY) - Math.max(minY, l.minY) > 6,
+          ) ||
+            allBoxes.some(
+              (b) =>
+                b.id !== e.from &&
+                b.id !== e.to &&
+                maxY > b.y - 4 &&
+                minY < b.y + b.height + 4 &&
+                targetX >= b.x - 4 &&
+                targetX <= b.x + b.width + 4,
+            ))
+        ) {
+          offsetStep++;
+          const dir = offsetStep % 2 === 1 ? 1 : -1;
+          const mag = Math.ceil(offsetStep / 2) * 14;
+          targetX = p1.x + dir * mag;
+        }
+        p1.x = targetX;
+        p2.x = targetX;
+        vLanes.push({ x: targetX, minY, maxY });
+      }
+    }
+  });
 }
 
 export function toGeometryCheckInputs(

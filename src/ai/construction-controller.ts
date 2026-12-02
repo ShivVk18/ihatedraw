@@ -1,6 +1,11 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import type { CompiledDiagramBatches } from "./compiler";
 import {
+  buildConnectorConstructionPath,
+  sampleConnectorAtProgress,
+  type ConnectorConstructionPath,
+} from "./connector-path";
+import {
   DEFAULT_CONSTRUCTION_PREFS,
   type AIConstructionPreferences,
   type ConstructionSpeed,
@@ -36,16 +41,21 @@ export interface TimelineStep {
   targetX: number;
   targetY: number;
   pathPoints?: Array<{ x: number; y: number }>;
+  connectorPath?: ConnectorConstructionPath;
   elementId?: string;
   actionLabel: string;
 }
 
 export const DEFAULT_TIMING_RANGES = {
   cursorMove: [700, 1100] as const,
+  connectorApproach: [400, 600] as const,
+  sourcePause: [200, 200] as const,
   nodeOutline: [700, 1000] as const,
   textReveal: [350, 500] as const,
-  connectorDraw: [600, 900] as const,
+  connectorDraw: [900, 1400] as const,
+  arrowheadDraw: [150, 250] as const,
   nodePause: [300, 500] as const,
+  completionPause: [250, 350] as const,
   sectionPause: [800, 1200] as const,
   finalLayout: [900, 1300] as const,
 };
@@ -103,16 +113,6 @@ export function samplePolyline(
     remaining -= segLen;
   }
   return pts[pts.length - 1]!;
-}
-
-function polylineLength(pts: number[][]): number {
-  let len = 0;
-  for (let i = 1; i < pts.length; i++) {
-    const dx = (pts[i]?.[0] ?? 0) - (pts[i - 1]?.[0] ?? 0);
-    const dy = (pts[i]?.[1] ?? 0) - (pts[i - 1]?.[1] ?? 0);
-    len += Math.hypot(dx, dy);
-  }
-  return len;
 }
 
 /**
@@ -240,17 +240,29 @@ export function buildConstructionTimeline(
       x: startX + (rx ?? 0),
       y: startY + (ry ?? 0),
     }));
-    const endPt = absPath[absPath.length - 1] ?? { x: startX, y: startY };
+    const endArrowhead =
+      "endArrowhead" in conn && (conn as { endArrowhead?: string | null }).endArrowhead === null
+        ? null
+        : "arrow";
+    const connectorPath = buildConnectorConstructionPath(absPath, endArrowhead);
+    const endPt = connectorPath.targetPoint;
     const moveFactor = Math.min(1, Math.hypot(startX - prevCursorX, startY - prevCursorY) / 700);
-    const pathLenFactor = Math.min(1, Math.max(0, (polylineLength(pts) - 60) / 540));
+    const pathLenFactor = Math.min(1, Math.max(0, (connectorPath.totalLength - 60) / 540));
 
     if (prefs.style === "cursor" && prefs.cursorVisible) {
       steps.push({
         kind: "move-cursor",
-        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, moveFactor, idx, speed),
-        targetX: startX + 8,
-        targetY: startY + 8,
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.connectorApproach, moveFactor, idx, speed),
+        targetX: connectorPath.sourcePoint.x,
+        targetY: connectorPath.sourcePoint.y,
         actionLabel: "Routing",
+      });
+      steps.push({
+        kind: "node-pause",
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.sourcePause, 0, idx, speed),
+        targetX: connectorPath.sourcePoint.x,
+        targetY: connectorPath.sourcePoint.y,
+        actionLabel: "Starting edge",
       });
     }
 
@@ -259,9 +271,10 @@ export function buildConstructionTimeline(
       durationMs: prefs.connectorAnimation
         ? adaptiveMs(DEFAULT_TIMING_RANGES.connectorDraw, pathLenFactor, idx, speed)
         : 0,
-      targetX: endPt.x + 10,
-      targetY: endPt.y + 10,
+      targetX: endPt.x,
+      targetY: endPt.y,
       pathPoints: absPath,
+      connectorPath,
       elementId: conn.id,
       actionLabel: "Connecting",
     });
@@ -269,18 +282,25 @@ export function buildConstructionTimeline(
     const edgeLbl = labelByContainer.get(conn.id);
     steps.push({
       kind: "reveal-arrowhead",
-      durationMs:
-        prefs.textReveal && edgeLbl
-          ? adaptiveMs(DEFAULT_TIMING_RANGES.textReveal, 0.35, idx, speed)
-          : 80,
-      targetX: endPt.x + 10,
-      targetY: endPt.y + 10,
+      durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.arrowheadDraw, edgeLbl ? 0.8 : 0.3, idx, speed),
+      targetX: endPt.x,
+      targetY: endPt.y,
       elementId: edgeLbl?.id ?? conn.id,
-      actionLabel: "Finishing edge",
+      actionLabel: "Drawing arrowhead",
     });
 
-    prevCursorX = endPt.x + 10;
-    prevCursorY = endPt.y + 10;
+    if (idx < compiled.connectorElements.length - 1) {
+      steps.push({
+        kind: "node-pause",
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.completionPause, 0.5, idx, speed),
+        targetX: endPt.x,
+        targetY: endPt.y,
+        actionLabel: "Connected",
+      });
+    }
+
+    prevCursorX = endPt.x;
+    prevCursorY = endPt.y;
   });
 
   return steps;
@@ -456,7 +476,15 @@ export class AIConstructionController {
         ? 4 * progress * progress * progress
         : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 
-    if (step.kind === "draw-connector" && step.pathPoints && step.pathPoints.length >= 2) {
+    const sampledFrame =
+      step.kind === "draw-connector" && step.connectorPath
+        ? sampleConnectorAtProgress(step.connectorPath, eased)
+        : null;
+
+    if (sampledFrame) {
+      this.cursorX = sampledFrame.tip.x;
+      this.cursorY = sampledFrame.tip.y;
+    } else if (step.kind === "draw-connector" && step.pathPoints && step.pathPoints.length >= 2) {
       const pt = samplePolyline(step.pathPoints, eased);
       this.cursorX = pt.x;
       this.cursorY = pt.y;
@@ -496,7 +524,18 @@ export class AIConstructionController {
         const el = this.elementMap.get(id);
         if (!el) continue;
         if (id === targetEl.id && progress < 1) {
-          if (step.kind === "draw-connector" && "points" in el && Array.isArray(el.points)) {
+          if (step.kind === "draw-connector" && sampledFrame) {
+            snapshot.push({
+              ...el,
+              x: step.connectorPath!.sourcePoint.x,
+              y: step.connectorPath!.sourcePoint.y,
+              width: sampledFrame.width,
+              height: sampledFrame.height,
+              points: sampledFrame.relativePoints,
+              elbowed: sampledFrame.relativePoints.length > 2,
+              endArrowhead: null,
+            } as unknown as ExcalidrawElement);
+          } else if (step.kind === "draw-connector" && "points" in el && Array.isArray(el.points)) {
             const pts = el.points as number[][];
             const end = pts[pts.length - 1] ?? [0, 0];
             snapshot.push({

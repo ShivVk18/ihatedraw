@@ -26,6 +26,9 @@ export interface GeometryViolation {
     | "edge_label_intersection"
     | "text_overflow"
     | "invalid_connector_path"
+    | "collinear_edge_overlap"
+    | "duplicate_edge_path"
+    | "arrowhead_collision"
     | "invalid_coords";
   message: string;
   ids: string[];
@@ -243,7 +246,86 @@ export function validateDiagramGeometry(
     }
   }
 
+  // 4. Global edge-to-edge checks: duplicate paths, collinear overlapping segments, stacked arrowheads
+  const seenPaths = new Map<string, string>();
+  for (let i = 0; i < edges.length; i++) {
+    const e1 = edges[i]!;
+    if (e1.points.length < 2) continue;
+    const pathSig = e1.points.map((p) => `${Math.round(p.x / 2) * 2},${Math.round(p.y / 2) * 2}`).join(";");
+    const dupOf = seenPaths.get(pathSig);
+    if (dupOf) {
+      violations.push({
+        kind: "duplicate_edge_path",
+        message: `Edge ${e1.id} duplicates exact path of ${dupOf}`,
+        ids: [e1.id, dupOf],
+      });
+    } else {
+      seenPaths.set(pathSig, e1.id);
+    }
+
+    const end1 = e1.points[e1.points.length - 1]!;
+    for (let j = i + 1; j < edges.length; j++) {
+      const e2 = edges[j]!;
+      if (e2.points.length < 2) continue;
+      const end2 = e2.points[e2.points.length - 1]!;
+
+      if (e1.to === e2.to && Math.hypot(end1.x - end2.x, end1.y - end2.y) < 10) {
+        violations.push({
+          kind: "arrowhead_collision",
+          message: `Edges ${e1.id} and ${e2.id} stack arrowheads on target ${e1.to}`,
+          ids: [e1.id, e2.id],
+        });
+      }
+
+      // Collinear segment overlap check (> 6px overlap)
+      let foundOverlap = false;
+      for (let s1 = 0; s1 < e1.points.length - 1 && !foundOverlap; s1++) {
+        const a1 = e1.points[s1]!;
+        const a2 = e1.points[s1 + 1]!;
+        for (let s2 = 0; s2 < e2.points.length - 1 && !foundOverlap; s2++) {
+          const b1 = e2.points[s2]!;
+          const b2 = e2.points[s2 + 1]!;
+          if (segmentsCollinearOverlap(a1, a2, b1, b2)) {
+            violations.push({
+              kind: "collinear_edge_overlap",
+              message: `Edges ${e1.id} and ${e2.id} have overlapping collinear segments`,
+              ids: [e1.id, e2.id],
+            });
+            foundOverlap = true;
+          }
+        }
+      }
+    }
+  }
+
   return { valid: violations.length === 0, violations };
+}
+
+export function segmentsCollinearOverlap(
+  a1: { x: number; y: number },
+  a2: { x: number; y: number },
+  b1: { x: number; y: number },
+  b2: { x: number; y: number },
+  minOverlap = 6,
+): boolean {
+  const aHoriz = Math.abs(a1.y - a2.y) < 2;
+  const bHoriz = Math.abs(b1.y - b2.y) < 2;
+  if (aHoriz && bHoriz && Math.abs(a1.y - b1.y) < 4) {
+    const overlap =
+      Math.min(Math.max(a1.x, a2.x), Math.max(b1.x, b2.x)) -
+      Math.max(Math.min(a1.x, a2.x), Math.min(b1.x, b2.x));
+    return overlap > minOverlap;
+  }
+
+  const aVert = Math.abs(a1.x - a2.x) < 2;
+  const bVert = Math.abs(b1.x - b2.x) < 2;
+  if (aVert && bVert && Math.abs(a1.x - b1.x) < 4) {
+    const overlap =
+      Math.min(Math.max(a1.y, a2.y), Math.max(b1.y, b2.y)) -
+      Math.max(Math.min(a1.y, a2.y), Math.min(b1.y, b2.y));
+    return overlap > minOverlap;
+  }
+  return false;
 }
 
 /**

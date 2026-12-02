@@ -1,5 +1,10 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import {
+  buildConnectorConstructionPath,
+  sampleConnectorAtProgress,
+  type ConnectorConstructionPath,
+} from "./connector-path";
+import {
   adaptiveMs,
   DEFAULT_TIMING_RANGES,
   samplePolyline,
@@ -230,6 +235,8 @@ export class StreamingConstructionSession {
       targetX: number;
       targetY: number;
       pathPoints?: Array<{ x: number; y: number }>;
+      connectorPath?: ConnectorConstructionPath;
+      onProgress?: (eased: number, frameTip?: { x: number; y: number }) => void;
       onComplete?: () => void;
     };
 
@@ -305,23 +312,39 @@ export class StreamingConstructionSession {
         return;
       }
       const absPts = computeBoundaryOrthogonalRoute(from, to, this.layout.getAllNodes());
-      const startPt = absPts[0] ?? { x: from.x + from.width / 2, y: from.y + from.height };
-      const endPt = absPts[absPts.length - 1] ?? { x: to.x + to.width / 2, y: to.y };
+      const endArrowhead = item.edge.endArrowhead === "none" ? null : "arrow";
+      const connectorPath = buildConnectorConstructionPath(absPts, endArrowhead);
+      const startPt = connectorPath.sourcePoint;
+      const endPt = connectorPath.targetPoint;
       const moveFactor = Math.min(1, Math.hypot(startPt.x - this.cursorX, startPt.y - this.cursorY) / 700);
-      let pathLen = 0;
-      for (let i = 1; i < absPts.length; i++) {
-        pathLen += Math.hypot(absPts[i]!.x - absPts[i - 1]!.x, absPts[i]!.y - absPts[i - 1]!.y);
-      }
-      const pathFactor = Math.min(1, Math.max(0, (pathLen - 60) / 540));
+      const pathFactor = Math.min(1, Math.max(0, (connectorPath.totalLength - 60) / 540));
+
+      const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
+      const { arrowEl, labelEl } = compileEdgeElements(
+        item.edge,
+        from,
+        to,
+        this.layout.getAllNodes(),
+        absPts,
+        Math.max(0, edgeIdx),
+      );
 
       if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
         phases.push({
           action: "Routing",
           durationMs: Math.round(
-            adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, moveFactor, idx, speed) * queueScale,
+            adaptiveMs(DEFAULT_TIMING_RANGES.connectorApproach, moveFactor, idx, speed) * queueScale,
           ),
-          targetX: startPt.x + 8,
-          targetY: startPt.y + 8,
+          targetX: startPt.x,
+          targetY: startPt.y,
+        });
+        phases.push({
+          action: "Starting edge",
+          durationMs: Math.round(
+            adaptiveMs(DEFAULT_TIMING_RANGES.sourcePause, 0, idx, speed) * queueScale,
+          ),
+          targetX: startPt.x,
+          targetY: startPt.y,
         });
       }
 
@@ -332,24 +355,57 @@ export class StreamingConstructionSession {
               adaptiveMs(DEFAULT_TIMING_RANGES.connectorDraw, pathFactor, idx, speed) * queueScale,
             )
           : 0,
-        targetX: endPt.x + 10,
-        targetY: endPt.y + 10,
-        pathPoints: absPts,
+        targetX: endPt.x,
+        targetY: endPt.y,
+        connectorPath,
+        onProgress: (eased) => {
+          const frame = sampleConnectorAtProgress(connectorPath, eased);
+          this.elementMap.set(arrowEl.id, {
+            ...arrowEl,
+            x: connectorPath.sourcePoint.x,
+            y: connectorPath.sourcePoint.y,
+            width: frame.width,
+            height: frame.height,
+            points: frame.relativePoints,
+            elbowed: frame.relativePoints.length > 2,
+            endArrowhead: null,
+          } as unknown as ExcalidrawElement);
+          this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+        },
         onComplete: () => {
-          const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
-          const { arrowEl, labelEl } = compileEdgeElements(
-            item.edge,
-            from,
-            to,
-            this.layout.getAllNodes(),
-            absPts,
-            Math.max(0, edgeIdx),
-          );
+          this.elementMap.set(arrowEl.id, {
+            ...arrowEl,
+            endArrowhead: null,
+          } as unknown as ExcalidrawElement);
+          this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+        },
+      });
+
+      phases.push({
+        action: "Drawing arrowhead",
+        durationMs: Math.round(
+          adaptiveMs(DEFAULT_TIMING_RANGES.arrowheadDraw, labelEl ? 0.8 : 0.3, idx, speed) *
+            queueScale,
+        ),
+        targetX: endPt.x,
+        targetY: endPt.y,
+        onComplete: () => {
           this.elementMap.set(arrowEl.id, arrowEl);
           if (labelEl) this.elementMap.set(labelEl.id, labelEl);
           this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
         },
       });
+
+      if (this.queue.length <= 2) {
+        phases.push({
+          action: "Connected",
+          durationMs: Math.round(
+            adaptiveMs(DEFAULT_TIMING_RANGES.completionPause, 0.5, idx, speed) * queueScale,
+          ),
+          targetX: endPt.x,
+          targetY: endPt.y,
+        });
+      }
     }
 
     let phaseIdx = 0;
@@ -381,7 +437,12 @@ export class StreamingConstructionSession {
           ? 4 * progress * progress * progress
           : 1 - Math.pow(-2 * progress + 2, 3) / 2;
 
-      if (phase.pathPoints && phase.pathPoints.length >= 2) {
+      if (phase.connectorPath) {
+        const frame = sampleConnectorAtProgress(phase.connectorPath, eased);
+        this.cursorX = frame.tip.x;
+        this.cursorY = frame.tip.y;
+        phase.onProgress?.(eased, frame.tip);
+      } else if (phase.pathPoints && phase.pathPoints.length >= 2) {
         const pt = samplePolyline(phase.pathPoints, eased);
         this.cursorX = pt.x;
         this.cursorY = pt.y;
