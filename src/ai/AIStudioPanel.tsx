@@ -1,13 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
+  FastForward,
   KeyRound,
   Loader2,
+  Pause,
+  Play,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Undo2,
   Wand2,
   X,
@@ -24,6 +29,20 @@ import {
   summarizeElementsForAI,
   type AIStage,
 } from "./compiler";
+import {
+  AIConstructionController,
+  type AICursorState,
+  type ConstructionStatus,
+} from "./construction-controller";
+import {
+  DEFAULT_CONSTRUCTION_PREFS,
+  isReducedMotionActive,
+  loadConstructionPrefs,
+  saveConstructionPrefs,
+  type AIConstructionPreferences,
+  type ConstructionSpeed,
+  type ConstructionStyle,
+} from "./construction-prefs";
 import type { AIGenerationMode } from "./schema";
 
 const STAGE_LABELS: Record<Exclude<AIStage, "idle" | "done" | "error" | "cancelled">, string> = {
@@ -57,7 +76,11 @@ export interface AIStudioPanelProps {
   selectedElements: readonly ExcalidrawElement[];
   onClose: () => void;
   onApplyElements: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
+  onUpsertElements: (elements: ExcalidrawElement[]) => void;
   onRemoveElementsById: (ids: string[]) => void;
+  onCursorUpdate: (cursor: AICursorState) => void;
+  onAwarenessBroadcast?: (cursor: { x: number; y: number; action: string } | null) => void;
+  onEditGenerated?: (ids: string[]) => void;
 }
 
 export function AIStudioPanel({
@@ -67,7 +90,11 @@ export function AIStudioPanel({
   selectedElements,
   onClose,
   onApplyElements,
+  onUpsertElements,
   onRemoveElementsById,
+  onCursorUpdate,
+  onAwarenessBroadcast,
+  onEditGenerated,
 }: AIStudioPanelProps) {
   const {
     activeProvider,
@@ -84,32 +111,43 @@ export function AIStudioPanel({
   const [mode, setMode] = useState<AIGenerationMode>(initialMode ?? "diagram");
   const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [prefs, setPrefs] = useState<AIConstructionPreferences>(DEFAULT_CONSTRUCTION_PREFS);
   const [stage, setStage] = useState<AIStage>("idle");
+  const [constructionStatus, setConstructionStatus] = useState<ConstructionStatus>("idle");
+  const [constructionAction, setConstructionAction] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [lastGeneratedIds, setLastGeneratedIds] = useState<string[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  const controllerRef = useRef<AIConstructionController | null>(null);
+
+  useEffect(() => {
+    void loadConstructionPrefs().then(setPrefs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.cancel();
+    };
+  }, []);
 
   if (!open) return null;
+
+  const updatePrefs = (patch: Partial<AIConstructionPreferences>) => {
+    setPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      void saveConstructionPrefs(next);
+      return next;
+    });
+  };
 
   const currentKey = keys[activeProvider];
   const currentModel = models[activeProvider];
   const providerPreset = AI_PROVIDERS[activeProvider];
+  const isConstructing = constructionStatus === "running" || constructionStatus === "paused";
   const isBusy =
-    stage !== "idle" && stage !== "done" && stage !== "error" && stage !== "cancelled";
-
-  const sleep = (ms: number, signal: AbortSignal) =>
-    new Promise<void>((resolve, reject) => {
-      const t = setTimeout(resolve, ms);
-      signal.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(t);
-          reject(new DOMException("Aborted", "AbortError"));
-        },
-        { once: true },
-      );
-    });
+    (stage !== "idle" && stage !== "done" && stage !== "error" && stage !== "cancelled") || isConstructing;
 
   const handleGenerate = async () => {
     if (!prompt.trim() && mode !== "explain") return;
@@ -121,11 +159,13 @@ export function AIStudioPanel({
     }
 
     abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+    controllerRef.current?.cancel();
+    const abort = new AbortController();
+    abortRef.current = abort;
 
     setErrorMsg(null);
     setExplanation(null);
+    setConstructionStatus("idle");
     setStage("understanding");
 
     try {
@@ -141,7 +181,7 @@ export function AIStudioPanel({
         mode,
         prompt: prompt.trim() || "Explain these selected elements.",
         contextSummary,
-        signal: controller.signal,
+        signal: abort.signal,
       });
 
       if (mode === "explain" || structured.explanation) {
@@ -153,31 +193,39 @@ export function AIStudioPanel({
       setStage("layout");
       const compiled = compileStructuredDiagram(structured, mode);
       const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
-
-      // Stage 4: Nodes
-      if (compiled.nodeElements.length > 0) {
-        setStage("nodes");
-        onApplyElements(compiled.nodeElements, replaceMode);
-        await sleep(160, controller.signal);
+      if (replaceMode === "replace_selected" && selectedElements.length > 0) {
+        onRemoveElementsById(selectedElements.map((e) => e.id));
       }
 
-      // Stage 5: Connectors
-      if (compiled.connectorElements.length > 0) {
-        setStage("connectors");
-        onApplyElements(compiled.connectorElements, "append");
-        await sleep(140, controller.signal);
-      }
+      const ids = compiled.allElements.map((e) => e.id);
+      setLastGeneratedIds(ids);
 
-      // Stage 6: Labels
-      if (compiled.labelElements.length > 0) {
-        setStage("labels");
-        onApplyElements(compiled.labelElements, "append");
-        await sleep(120, controller.signal);
-      }
-
-      setStage("finalizing");
-      setLastGeneratedIds(compiled.allElements.map((e) => e.id));
-      setStage("done");
+      const ctrl = new AIConstructionController(
+        compiled,
+        prefs,
+        isReducedMotionActive(prefs),
+        {
+          onApplyElements: (batch) => {
+            if (prefs.style === "instant" || isReducedMotionActive(prefs)) {
+              onApplyElements(batch, "append");
+            } else {
+              onUpsertElements(batch);
+            }
+          },
+          onRemoveElements: onRemoveElementsById,
+          onCursorUpdate,
+          onAwarenessBroadcast,
+          onStatusChange: (status, actionLabel) => {
+            setConstructionStatus(status);
+            setConstructionAction(actionLabel ?? "");
+            if (status === "completed") setStage("done");
+            if (status === "cancelled") setStage("cancelled");
+          },
+        },
+      );
+      controllerRef.current = ctrl;
+      setStage("nodes");
+      ctrl.start();
     } catch (err) {
       if (err instanceof AIProviderError && err.code === "ABORTED") {
         setStage("cancelled");
@@ -194,13 +242,16 @@ export function AIStudioPanel({
 
   const handleCancel = () => {
     abortRef.current?.abort();
+    controllerRef.current?.cancel();
     setStage("cancelled");
   };
 
   const handleUndoGenerated = () => {
+    controllerRef.current?.cancel();
     if (lastGeneratedIds.length === 0) return;
     onRemoveElementsById(lastGeneratedIds);
     setLastGeneratedIds([]);
+    setConstructionStatus("idle");
     setStage("idle");
   };
 
@@ -226,10 +277,25 @@ export function AIStudioPanel({
         <div className="flex items-center gap-1">
           <Button
             type="button"
+            variant={prefsOpen ? "secondary" : "ghost"}
+            size="icon-sm"
+            aria-label="AI Construction settings"
+            onClick={() => {
+              setPrefsOpen((v) => !v);
+              if (!prefsOpen) setSettingsOpen(false);
+            }}
+          >
+            <SlidersHorizontal className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
             variant={settingsOpen ? "secondary" : "ghost"}
             size="icon-sm"
             aria-label="BYOK settings"
-            onClick={() => setSettingsOpen((v) => !v)}
+            onClick={() => {
+              setSettingsOpen((v) => !v);
+              if (!settingsOpen) setPrefsOpen(false);
+            }}
           >
             <KeyRound className={cn("size-3.5", currentKey ? "text-success" : "text-warning")} />
           </Button>
@@ -238,6 +304,100 @@ export function AIStudioPanel({
           </Button>
         </div>
       </div>
+
+      {/* AI Construction Preferences Drawer */}
+      {prefsOpen && (
+        <div className="space-y-2.5 border-b border-hairline bg-sunken/50 px-3.5 py-3 text-[11.5px]">
+          <div className="font-semibold text-foreground">AI Construction</div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <div className="mb-1 text-[10.5px] text-muted-foreground">Speed</div>
+              <div className="grid grid-cols-3 gap-1">
+                {(["slow", "normal", "fast"] as ConstructionSpeed[]).map((sp) => (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => updatePrefs({ speed: sp })}
+                    className={cn(
+                      "h-6 rounded border text-[10.5px] capitalize",
+                      prefs.speed === sp
+                        ? "border-brand bg-brand-soft text-brand-ink"
+                        : "border-hairline bg-surface text-muted-foreground",
+                    )}
+                  >
+                    {sp}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <div className="mb-1 text-[10.5px] text-muted-foreground">Style</div>
+              <div className="grid grid-cols-3 gap-1">
+                {(
+                  [
+                    { id: "cursor", label: "Cursor" },
+                    { id: "progressive", label: "Fade" },
+                    { id: "instant", label: "Instant" },
+                  ] as Array<{ id: ConstructionStyle; label: string }>
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => updatePrefs({ style: st.id })}
+                    className={cn(
+                      "h-6 rounded border text-[10.5px]",
+                      prefs.style === st.id
+                        ? "border-brand bg-brand-soft text-brand-ink"
+                        : "border-hairline bg-surface text-muted-foreground",
+                    )}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5 text-[11px]">
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={prefs.pauseBetweenSections}
+                onChange={(e) => updatePrefs({ pauseBetweenSections: e.target.checked })}
+                className="accent-[var(--brand)]"
+              />
+              <span>Section pauses</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={prefs.connectorAnimation}
+                onChange={(e) => updatePrefs({ connectorAnimation: e.target.checked })}
+                className="accent-[var(--brand)]"
+              />
+              <span>Connector anim</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={prefs.textReveal}
+                onChange={(e) => updatePrefs({ textReveal: e.target.checked })}
+                className="accent-[var(--brand)]"
+              />
+              <span>Text reveal</span>
+            </label>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={prefs.respectReducedMotion}
+                onChange={(e) => updatePrefs({ respectReducedMotion: e.target.checked })}
+                className="accent-[var(--brand)]"
+              />
+              <span>Reduced motion</span>
+            </label>
+          </div>
+        </div>
+      )}
 
       {/* BYOK Settings Drawer */}
       {settingsOpen && (
@@ -402,20 +562,56 @@ export function AIStudioPanel({
           className="resize-none text-[12.5px]"
         />
 
-        {/* Real stage-driven progress */}
+        {/* Real stage-driven progress & construction playback controls */}
         {isBusy && (
-          <div className="flex items-center justify-between rounded-lg border border-hairline bg-sunken/70 px-2.5 py-2 text-[12px]">
-            <span className="flex items-center gap-2 text-foreground">
-              <Loader2 className="size-3.5 animate-spin text-brand" />
-              {STAGE_LABELS[stage]}
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-sunken/70 px-2.5 py-2 text-[11.5px]">
+            <span className="flex min-w-0 items-center gap-1.5 truncate text-foreground">
+              <Loader2 className={cn("size-3.5 shrink-0 text-brand", constructionStatus !== "paused" && "animate-spin")} />
+              <span className="truncate">
+                {isConstructing && constructionAction
+                  ? constructionAction
+                  : STAGE_LABELS[stage as Exclude<AIStage, "idle" | "done" | "error" | "cancelled">]}
+              </span>
             </span>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
-            >
-              Cancel
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              {constructionStatus === "running" && (
+                <button
+                  type="button"
+                  aria-label="Pause construction"
+                  onClick={() => controllerRef.current?.pause()}
+                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
+                >
+                  <Pause className="size-3" />
+                </button>
+              )}
+              {constructionStatus === "paused" && (
+                <button
+                  type="button"
+                  aria-label="Resume construction"
+                  onClick={() => controllerRef.current?.resume()}
+                  className="grid size-6 place-items-center rounded text-brand-ink hover:bg-brand-soft"
+                >
+                  <Play className="size-3" />
+                </button>
+              )}
+              {isConstructing && (
+                <button
+                  type="button"
+                  aria-label="Skip animation"
+                  onClick={() => controllerRef.current?.skip()}
+                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
+                >
+                  <FastForward className="size-3" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="px-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         )}
 
@@ -442,14 +638,32 @@ export function AIStudioPanel({
         )}
 
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             {lastGeneratedIds.length > 0 && !isBusy && (
               <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => controllerRef.current?.replay()}
+                >
+                  <RotateCcw className="size-3" /> Replay
+                </Button>
                 <Button type="button" variant="ghost" size="xs" onClick={handleUndoGenerated}>
                   <Undo2 className="size-3" /> Undo
                 </Button>
+                {onEditGenerated && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => onEditGenerated(lastGeneratedIds)}
+                  >
+                    Edit
+                  </Button>
+                )}
                 <Button type="button" variant="ghost" size="xs" onClick={() => void handleGenerate()}>
-                  <RefreshCw className="size-3" /> Regenerate
+                  <RefreshCw className="size-3" />
                 </Button>
               </>
             )}

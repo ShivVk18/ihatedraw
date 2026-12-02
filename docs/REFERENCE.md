@@ -177,7 +177,7 @@ flowchart TB
 - **Frontend (`src/workspace/`, `src/app/`)**: Next.js 16 App Router, React 19, Tailwind CSS v4, shadcn/ui, Zustand.
 - **Canvas Engine (`src/drawing/`)**: `ExcalidrawCanvas.tsx` wraps `@excalidraw/excalidraw` (`0.18.1`). A common scene mutation adapter bridges manual edits, AI generation, and Yjs CRDT updates.
 - **Local Persistence (`src/local/`)**: Dexie IndexedDB database storing private drawings, scene snapshots, offline mutation queue, and non-secret UI preferences.
-- **AI Studio (`src/ai/`)**: Provider abstraction (`openai`, `gemini`, `anthropic`, `custom`), volatile in-memory BYOK store, Zod structured diagram schemas, layout engine, and Excalidraw element compiler.
+- **AI Studio (`src/ai/`)**: Provider abstraction (`openai`, `gemini`, `anthropic`, `custom`), volatile in-memory BYOK store, Zod structured diagram schemas, layout engine, Excalidraw element compiler, and `AIConstructionController` (`src/ai/construction-controller.ts`) + `AICursorOverlay` (`src/ai/AICursorOverlay.tsx`) for dependency-aware progressive AI cursor construction with Dexie-persisted preferences (`src/ai/construction-prefs.ts`).
 - **Backend (`src/server/`)**: Prisma 7 + PostgreSQL (`User`, `Folder`, `Drawing`, `DrawingFile`, `Activity`, plus `DrawingMember`, `DrawingInvite`, `DrawingComment` for collaboration) and `BlobStore` for binary images/thumbnails.
 
 ---

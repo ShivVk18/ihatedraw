@@ -8,7 +8,8 @@ export interface LiveCursorsProps {
 
 export function LiveCursors({ peers }: LiveCursorsProps) {
   const withCursor = peers.filter((p) => p.cursor !== null);
-  if (withCursor.length === 0) return null;
+  const withAi = peers.filter((p) => p.aiCursor != null);
+  if (withCursor.length === 0 && withAi.length === 0) return null;
 
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
@@ -34,6 +35,19 @@ export function LiveCursors({ peers }: LiveCursorsProps) {
             className="mt-0.5 ml-2 inline-block rounded-full px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap text-white shadow-xs"
           >
             {peer.name}
+          </span>
+        </div>
+      ))}
+      {withAi.map((peer) => (
+        <div
+          key={`${peer.clientId}-ai`}
+          style={{
+            transform: `translate3d(${peer.aiCursor!.x}px, ${peer.aiCursor!.y}px, 0)`,
+          }}
+          className="absolute top-0 left-0 transition-transform duration-100 ease-out"
+        >
+          <span className="inline-flex items-center gap-1 rounded border border-brand/40 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-brand-ink shadow-xs">
+            SketchAI ({peer.name}) · {peer.aiCursor!.action}
           </span>
         </div>
       ))}

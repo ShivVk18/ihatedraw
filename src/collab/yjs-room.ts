@@ -10,6 +10,7 @@ export interface AwarenessPeer {
   name: string;
   color: string;
   cursor: { x: number; y: number } | null;
+  aiCursor?: { x: number; y: number; action: string } | null;
 }
 
 export interface CollabRoomOptions {
@@ -79,13 +80,21 @@ export class YjsCollabRoom {
       const peers: AwarenessPeer[] = [];
       states.forEach((state, clientId) => {
         if (clientId === this.doc.clientID) return;
-        const user = state.user as { name?: string; color?: string; cursor?: { x: number; y: number } | null } | undefined;
+        const user = state.user as
+          | {
+              name?: string;
+              color?: string;
+              cursor?: { x: number; y: number } | null;
+              aiCursor?: { x: number; y: number; action: string } | null;
+            }
+          | undefined;
         if (!user?.name) return;
         peers.push({
           clientId,
           name: user.name,
           color: user.color ?? "#5d7189",
           cursor: user.cursor ?? null,
+          aiCursor: user.aiCursor ?? null,
         });
       });
       opts.onPeersChange(peers);
@@ -114,6 +123,14 @@ export class YjsCollabRoom {
     this.provider.setAwarenessField("user", {
       ...current,
       cursor,
+    });
+  }
+
+  updateAiPresence(aiCursor: { x: number; y: number; action: string } | null): void {
+    const current = (this.provider.awareness?.getLocalState()?.user as Record<string, unknown> | undefined) ?? {};
+    this.provider.setAwarenessField("user", {
+      ...current,
+      aiCursor,
     });
   }
 

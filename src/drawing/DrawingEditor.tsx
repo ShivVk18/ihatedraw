@@ -41,6 +41,8 @@ import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/p
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
 import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
+import { AICursorOverlay } from "@/ai/AICursorOverlay";
+import type { AICursorState } from "@/ai/construction-controller";
 import type { AIGenerationMode } from "@/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
 import { LiveCursors } from "@/collab/LiveCursors";
@@ -130,6 +132,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
     const [activeTool, setActiveTool] = useState<string>("selection");
     const [zoom, setZoom] = useState<number>(1);
+    const [viewport, setViewport] = useState<{ scrollX: number; scrollY: number; zoom: number }>({
+      scrollX: 0,
+      scrollY: 0,
+      zoom: 1,
+    });
+    const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
     const [assetsOpen, setAssetsOpen] = useState(false);
@@ -372,6 +380,16 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         const nextZoom = appState.zoom?.value ?? 1;
         setZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom));
 
+        const nextScrollX = appState.scrollX ?? 0;
+        const nextScrollY = appState.scrollY ?? 0;
+        setViewport((prev) =>
+          Math.abs(prev.scrollX - nextScrollX) < 0.5 &&
+          Math.abs(prev.scrollY - nextScrollY) < 0.5 &&
+          Math.abs(prev.zoom - nextZoom) < 0.005
+            ? prev
+            : { scrollX: nextScrollX, scrollY: nextScrollY, zoom: nextZoom },
+        );
+
         const nextSel = appState.selectedElementIds ?? {};
         setSelectedIds((prev) => {
           const prevKeys = Object.keys(prev).filter((k) => prev[k]);
@@ -584,6 +602,32 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
     }, []);
 
+    const handleUpsertAiElements = useCallback((batch: ExcalidrawElement[]) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const byId = new Map(batch.map((el) => [el.id, el]));
+      const existing = ex.getSceneElements();
+      const seen = new Set<string>();
+      const updated = existing.map((el) => {
+        const next = byId.get(el.id);
+        if (next) {
+          seen.add(el.id);
+          return next;
+        }
+        return el;
+      });
+      const added = batch.filter((el) => !seen.has(el.id));
+      ex.updateScene({ elements: [...updated, ...added] });
+    }, []);
+
+    const handleSelectGenerated = useCallback((ids: string[]) => {
+      const ex = apiRef.current;
+      if (!ex || ids.length === 0) return;
+      const nextSelected = Object.fromEntries(ids.map((id) => [id, true as const]));
+      ex.updateScene({ appState: { selectedElementIds: nextSelected } });
+      setInspectorTab("properties");
+    }, []);
+
     const handleApplyAiElements = useCallback(
       (newElements: ExcalidrawElement[], mode: "append" | "replace_selected" = "append") => {
         const ex = apiRef.current;
@@ -737,8 +781,14 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             selectedElements={selectedElements}
             onClose={() => onToggleAi?.()}
             onApplyElements={handleApplyAiElements}
+            onUpsertElements={handleUpsertAiElements}
             onRemoveElementsById={handleRemoveElementsById}
+            onCursorUpdate={setAiCursor}
+            onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}
+            onEditGenerated={handleSelectGenerated}
           />
+
+          <AICursorOverlay cursor={aiCursor} viewport={viewport} />
 
           <AICommandPalette
             open={aiPaletteOpen && !readOnly}
