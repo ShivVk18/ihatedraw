@@ -50,10 +50,36 @@ function mapHttpError(status: number, bodyText: string, providerLabel: string): 
   if (status === 429) {
     return new AIProviderError("RATE_LIMIT", `${providerLabel}: Rate limit exceeded. Please wait and retry.`);
   }
+  if (status === 503) {
+    return new AIProviderError(
+      "PROVIDER_ERROR",
+      `${providerLabel} is experiencing high demand (503). Please retry or switch models.`,
+    );
+  }
   return new AIProviderError(
     "PROVIDER_ERROR",
     `${providerLabel} error (${status}): ${bodyText.slice(0, 180) || "Request failed"}`,
   );
+}
+
+async function fetchWithTransientRetry(
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status !== 503) return res;
+  await new Promise<void>((resolve, reject) => {
+    const t = setTimeout(resolve, 1200);
+    init.signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        reject(new DOMException("Aborted", "AbortError"));
+      },
+      { once: true },
+    );
+  });
+  return fetch(url, init);
 }
 
 export async function generateStructuredDiagram(req: GenerateDiagramRequest): Promise<StructuredDiagram> {
@@ -96,7 +122,7 @@ export async function generateStructuredDiagram(req: GenerateDiagramRequest): Pr
       rawText = data.choices?.[0]?.message?.content ?? "";
     } else if (req.provider === "gemini") {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:generateContent`;
-      const res = await fetch(url, {
+      const res = await fetchWithTransientRetry(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
