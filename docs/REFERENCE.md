@@ -218,6 +218,13 @@ flowchart TB
 
 - [x] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode (`DocumentVisibility`, `CollaboratorRole`, `DrawingMember`, `DrawingComment` in Prisma), server-enforced access control (`src/server/services/collaboration.ts`), `/api/drawings/[drawingId]/share` & `/comments` APIs, `YjsCollabRoom` + `y-indexeddb` + `HocuspocusProvider` (`src/collab/yjs-room.ts`), `LiveCursors`, `ShareDialog`, and standalone Hocuspocus server (`server/collab-server.ts`).
 
+### Natural Language Canvas Control & Command Execution
+- **Command Schema (`src/ai/commands/schema.ts`)**: Zod-validated allowlisted `CanvasCommand` union covering history (`undo`, `redo`, `undo_last_ai`, `restore_previous`), deletion (`delete_elements`, `delete_connectors`, `delete_group`, `clear_canvas`), creation (`create_shape`, `create_text`, `create_connector`, `duplicate_elements`, `group_elements`), transformation (`move_elements`, `resize_elements`, `rotate_elements`, `style_elements`, `align_elements`, `distribute_elements`, `rename_node`), and diagram operations (`reorganize_diagram`, `change_layout_direction`, `simplify_diagram`, `add_missing_connections`, `remove_unnecessary_connections`, `expand_section`).
+- **Target Resolution (`src/ai/commands/target-resolver.ts`)**: Resolves targets via selection, exact IDs, bound text labels, element type, color, spatial position (`left`/`right`/`top`/`bottom`), ordinal (`first`, `2nd`, etc.), or group ID; returns `ambiguous` with candidate choices instead of guessing.
+- **Deterministic Local Parser & LLM Fallback (`src/ai/commands/local-parser.ts`, `src/ai/commands/llm-planner.ts`)**: Instant local regex/grammar parser executes common commands with zero LLM latency, falling back to compact metadata-only BYOK planning when needed.
+- **Command Executor & History (`src/ai/commands/executor.ts`, `src/collab/yjs-room.ts`)**: Executes validated mutations with internal snapshot undo/redo, `Y.UndoManager` (`local-canvas` origin), `captureUpdate: "NEVER"` during streaming frames vs `"IMMEDIATELY"` on final commits, confirmation prompts for `clear_canvas` and `delete_group`, and automatic rollback on failure.
+- **UI Integration (`src/ai/AskSketchAIBar.tsx`, `src/ai/AICommandPalette.tsx`, `src/drawing/DrawingEditor.tsx`)**: Bottom command bar with instant execution, result banner + clickable Undo, confirmation buttons, ambiguity picker, and optional Web Speech voice input.
+
 ### Pending
 - [ ] Multi-user authentication & session provider (replacing `local-user` in `src/server/services/user.ts`).
 - [ ] External object storage (S3/GCS) adapter for `BlobStore`.

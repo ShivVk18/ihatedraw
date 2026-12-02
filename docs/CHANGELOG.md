@@ -39,4 +39,8 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `e4204ea` | Switched Gemini defaults to live `gemini-3-flash-preview` / `gemini-3.1-flash-lite` and auto-scrolled newly streamed nodes into view. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
 | 2026-12-02 | `5a3d25d` | Added `elkjs` orthogonal graph router (`elk-layout.ts`) and geometry validator (`geometry-check.ts`). | `pnpm typecheck`, `pnpm lint` |
 | 2026-12-02 | `a59a88d` | Replaced center-to-center connectors with boundary-attached orthogonal routes and ELK layered final reconciliation. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (11 files, 58 tests passed) |
-| 2026-12-02 | Routing Tests | Added 7-topology geometry & routing validation suite (`tests/ai/routing.test.ts`) and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (12 files, 66 tests passed) |
+| 2026-12-02 | `c5981d8` | Added 7-topology geometry & routing validation suite (`tests/ai/routing.test.ts`) and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (12 files, 66 tests passed) |
+| 2026-12-02 | `c65339b` | Added typed allowlisted `CanvasCommand` schema, contextual target resolver, and deterministic local parser. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `ad39328` | Added `CanvasCommandExecutor`, compact metadata LLM command planner, and `Y.UndoManager` in `YjsCollabRoom`. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `d269c82` | Wired natural language command bar, `AICommandPalette` direct commands, voice input, and `captureUpdate` streaming/commit separation. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | Command Tests | Added `tests/ai/commands.test.ts` (9 tests) and updated `docs/REFERENCE.md` and `docs/CHANGELOG.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (13 files, 75 tests passed) |

@@ -13,7 +13,10 @@ const ORDINALS: Record<string, number> = {
 
 function parseTargetPhrase(phrase: string, hasSelection: boolean): TargetQuery {
   const p = phrase.toLowerCase().trim();
-  if (!p || p === "this" || p === "that" || p === "it" || p === "selected" || p === "selection" || p === "these" || p === "these boxes") {
+  if (
+    !p ||
+    /^(this|that|it|selected|selection|these)(\s+(box|shape|node|element|item|boxes|shapes|nodes|elements))?$/.test(p)
+  ) {
     return { kind: "selection" };
   }
 
@@ -71,7 +74,7 @@ export function parseDeterministicCommand(
   input: string,
   hasSelection: boolean,
 ): CanvasCommand | null {
-  const raw = input.trim();
+  const raw = input.trim().replace(/[.!?]+$/, "").trim();
   const low = raw.toLowerCase();
 
   // 1. History commands
