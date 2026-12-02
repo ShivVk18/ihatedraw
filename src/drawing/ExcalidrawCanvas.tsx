@@ -49,11 +49,12 @@ export type ExcalidrawCanvasProps = Pick<
   "initialData" | "onChange" | "excalidrawAPI" | "name" | "viewModeEnabled"
 > & {
   theme: "light" | "dark";
+  gridStyle?: "dots" | "lines" | "none";
 };
 
-export function ExcalidrawCanvas({ theme, ...props }: ExcalidrawCanvasProps) {
+export function ExcalidrawCanvas({ theme, gridStyle = "dots", ...props }: ExcalidrawCanvasProps) {
   return (
-    <div className="ihd-canvas h-full w-full" data-testid="excalidraw-host">
+    <div className="ihd-canvas h-full w-full" data-grid={gridStyle} data-testid="excalidraw-host">
       <Excalidraw
         {...props}
         theme={theme}

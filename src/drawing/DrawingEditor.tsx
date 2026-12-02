@@ -34,6 +34,7 @@ import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
 import { RightInspector, type InspectorTab } from "./RightInspector";
+import { AssetsPopover } from "./AssetsPopover";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import type { AIGenerationMode } from "@/ai/schema";
@@ -60,10 +61,13 @@ export interface DrawingEditorHandle {
   applyElements(newElements: ExcalidrawElement[], mode?: "append" | "replace_selected"): void;
 }
 
+export type CanvasMode = "canvas" | "board" | "slides";
+
 export interface DrawingEditorProps {
   drawing: DrawingDTO;
   initialFiles: BinaryFiles | BinaryFileData[];
   theme: "light" | "dark";
+  canvasMode?: CanvasMode;
   readOnly?: boolean;
   visibility?: "PRIVATE" | "SHARED";
   shareToken?: string | null;
@@ -115,6 +119,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [zoom, setZoom] = useState<number>(1);
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
+    const [assetsOpen, setAssetsOpen] = useState(false);
+    const [compactRail, setCompactRail] = useState(false);
+    const [gridStyle] = useState<"dots" | "lines" | "none">("dots");
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>("style");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
@@ -499,31 +506,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const selectedCount = selectedElements.length;
 
     return (
-      <div
-        className="relative h-full w-full"
-        onPointerMove={(e) => {
-          if (!collabRef.current) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          collabRef.current.updateCursor({
-            x: Math.round(e.clientX - rect.left),
-            y: Math.round(e.clientY - rect.top),
-          });
-        }}
-        onPointerLeave={() => {
-          collabRef.current?.updateCursor(null);
-        }}
-      >
-        <ExcalidrawCanvas
-          excalidrawAPI={(a) => {
-            apiRef.current = a;
-          }}
-          initialData={initialData}
-          onChange={handleChange}
-          theme={theme}
-          name={drawing.title}
-          viewModeEnabled={readOnly}
-        />
-
+      <div className="flex h-full w-full overflow-hidden bg-background">
         <LeftToolbar
           activeTool={activeTool}
           onSelectTool={handleSelectTool}
@@ -534,8 +517,81 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             setLayersOpen((v) => !v);
             setInspectorTab("layers");
           }}
+          assetsOpen={assetsOpen}
+          onToggleAssets={() => setAssetsOpen((v) => !v)}
+          compact={compactRail}
+          onToggleCompact={() => setCompactRail((v) => !v)}
           readOnly={readOnly}
         />
+
+        <div
+          className="relative min-w-0 flex-1 h-full"
+          onPointerMove={(e) => {
+            if (!collabRef.current) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            collabRef.current.updateCursor({
+              x: Math.round(e.clientX - rect.left),
+              y: Math.round(e.clientY - rect.top),
+            });
+          }}
+          onPointerLeave={() => {
+            collabRef.current?.updateCursor(null);
+          }}
+        >
+          <ExcalidrawCanvas
+            excalidrawAPI={(a) => {
+              apiRef.current = a;
+            }}
+            initialData={initialData}
+            onChange={handleChange}
+            theme={theme}
+            gridStyle={gridStyle}
+            name={drawing.title}
+            viewModeEnabled={readOnly}
+          />
+
+          <AssetsPopover
+            open={assetsOpen && !readOnly}
+            onInsertElements={(els) => {
+              handleApplyAiElements(els, "append");
+              setAssetsOpen(false);
+            }}
+            onClose={() => setAssetsOpen(false)}
+          />
+
+          <SelectionBar
+            selectedCount={selectedCount}
+            readOnly={readOnly}
+            onDeleteSelected={handleDeleteSelected}
+            onAiAction={(action) => {
+              setAiInitialMode(action);
+              if (onAiContextAction) onAiContextAction(action, selectedElements);
+              else if (!aiOpen) onToggleAi?.();
+            }}
+          />
+
+          <AIStudioPanel
+            key={aiInitialMode ?? "default"}
+            open={aiOpen && !readOnly}
+            initialMode={aiInitialMode}
+            selectedElements={selectedElements}
+            onClose={() => onToggleAi?.()}
+            onApplyElements={handleApplyAiElements}
+            onRemoveElementsById={handleRemoveElementsById}
+          />
+
+          <LiveCursors peers={peers} />
+
+          <CanvasControls
+            zoom={zoom}
+            elements={canvasElements}
+            onZoomIn={() => handleZoomDelta(0.15)}
+            onZoomOut={() => handleZoomDelta(-0.15)}
+            onZoomReset={handleZoomReset}
+            onFitToContent={handleFitToContent}
+            readOnly={readOnly}
+          />
+        </div>
 
         <RightInspector
           selectedElements={selectedElements}
@@ -548,39 +604,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           onReorderSelected={handleReorderSelected}
           onSelectElement={handleSelectLayerElement}
           onApplyAiElements={handleApplyAiElements}
-          readOnly={readOnly}
-        />
-
-        <SelectionBar
-          selectedCount={selectedCount}
-          readOnly={readOnly}
-          onDeleteSelected={handleDeleteSelected}
-          onAiAction={(action) => {
-            setAiInitialMode(action);
-            if (onAiContextAction) onAiContextAction(action, selectedElements);
-            else if (!aiOpen) onToggleAi?.();
-          }}
-        />
-
-        <AIStudioPanel
-          key={aiInitialMode ?? "default"}
-          open={aiOpen && !readOnly}
-          initialMode={aiInitialMode}
-          selectedElements={selectedElements}
-          onClose={() => onToggleAi?.()}
-          onApplyElements={handleApplyAiElements}
-          onRemoveElementsById={handleRemoveElementsById}
-        />
-
-        <LiveCursors peers={peers} />
-
-        <CanvasControls
-          zoom={zoom}
-          elements={canvasElements}
-          onZoomIn={() => handleZoomDelta(0.15)}
-          onZoomOut={() => handleZoomDelta(-0.15)}
-          onZoomReset={handleZoomReset}
-          onFitToContent={handleFitToContent}
           readOnly={readOnly}
         />
       </div>

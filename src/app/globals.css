@@ -87,21 +87,21 @@
 
 :root {
   /* Surfaces, from back to front */
-  --canvas: #f4f2ee; /* app frame / sidebar */
-  --background: #faf9f7; /* main content */
-  --surface: #ffffff; /* cards, panels */
-  --sunken: #f0ede8; /* wells, thumbnails, inputs */
-  --hairline: #e7e3dc;
-  --faint: #a29c92;
+  --canvas: #f2efe9; /* studio frame / sidebar */
+  --background: #f6f4ef; /* warm drafting paper */
+  --surface: #ffffff; /* docked rails, panels */
+  --sunken: #ece8e0; /* wells, thumbnails, inputs */
+  --hairline: #e2ddd4;
+  --faint: #9c958a;
 
-  --foreground: #1f1d1a;
-  --muted-foreground: #6e685f;
+  --foreground: #181614; /* ink */
+  --muted-foreground: #6b655c;
 
-  --brand: #c4532d; /* terracotta */
-  --brand-ink: #a3401f;
-  --brand-soft: #f7e6de;
-  --success: #3f7d4e;
-  --warning: #b7791f;
+  --brand: #d44627; /* signature vermilion */
+  --brand-ink: #b03419;
+  --brand-soft: #fae9e4;
+  --success: #3b7a4b;
+  --warning: #b5771c;
 
   --card: var(--surface);
   --card-foreground: var(--foreground);
@@ -302,8 +302,20 @@
   display: none !important;
 }
 
-/* Subtle dotted canvas texture behind Excalidraw's transparent/warm canvas. */
+/* Subtle drafting paper textures behind Excalidraw's transparent canvas. */
 .ihd-canvas .excalidraw .excalidraw__canvas-wrapper {
+  background-color: var(--background);
   background-image: radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.ihd-canvas[data-grid="lines"] .excalidraw .excalidraw__canvas-wrapper {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.ihd-canvas[data-grid="none"] .excalidraw .excalidraw__canvas-wrapper {
+  background-image: none;
 }

@@ -144,7 +144,7 @@ export function RightInspector({
     <aside
       aria-label="Inspector"
       data-testid="right-inspector"
-      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-8rem)] w-[256px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card"
+      className="z-10 flex h-full w-[264px] shrink-0 flex-col overflow-hidden border-l border-hairline bg-surface select-none"
     >
       {/* Header / Contextual Tabs */}
       <div className="flex items-center justify-between border-b border-hairline px-2 py-1.5">

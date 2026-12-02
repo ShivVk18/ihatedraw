@@ -18,12 +18,10 @@ import {
   CloudOff,
   Copy,
   Download,
-  ExternalLink,
   FileJson,
   FolderInput,
   Globe,
   Image as ImageIcon,
-  Link2,
   Loader2,
   Lock,
   Maximize2,
@@ -33,12 +31,10 @@ import {
   Pencil,
   RefreshCw,
   RotateCcw,
-  Search,
   Share2,
   Star,
   Sun,
   Trash2,
-  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,7 +61,7 @@ import { cn } from "@/lib/utils";
 import { ApiError, api } from "@/lib/api-client";
 import { NAME_MAX, type DrawingDTO } from "@/lib/contracts";
 import type { BinaryFileData } from "@excalidraw/excalidraw/types";
-import { DrawingEditor, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
+import { DrawingEditor, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
 import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
@@ -165,6 +161,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [canvasMode, setCanvasMode] = useState<CanvasMode>("canvas");
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
@@ -173,7 +170,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const pathname = usePathname();
   const meta = useWorkspace((s) => s.drawings[drawingId]);
   const patchDrawing = useWorkspace((s) => s.patchDrawing);
-  const { setMoveTarget, openPalette } = useUi.getState();
+  const { setMoveTarget } = useUi.getState();
 
   // Load scene + binary files.
   useEffect(() => {
@@ -291,15 +288,6 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     }
   };
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      toast.success("Link copied", { description: "Anyone with access to this workspace can open it." });
-    } catch {
-      toast.error("Couldn’t copy link");
-    }
-  };
-
   const restore = async () => {
     await actions.restore("drawing", drawingId);
     const fresh = await api.getDrawing(drawingId).catch(() => null);
@@ -311,67 +299,97 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
       {!focusMode && (
-        <header className="relative z-10 flex h-12 shrink-0 items-center gap-1.5 border-b border-hairline bg-surface px-2 sm:px-3">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace">
-                <Link href={folderHref(folderId)}>
-                  <ArrowLeft />
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
-          </Tooltip>
-          <Link href="/" aria-label="Home" className="hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block">
-            <LogoMark className="size-5" />
-          </Link>
-          <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
+        <header className="relative z-10 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface px-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace">
+                  <Link href={folderHref(folderId)}>
+                    <ArrowLeft className="size-3.5" />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
+            </Tooltip>
+            <Link href="/" aria-label="SketchAI Home" className="hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block">
+              <LogoMark className="size-4.5" />
+            </Link>
+            <span aria-hidden className="mx-0.5 hidden h-3.5 w-px bg-hairline sm:block" />
 
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            {ready ? (
-              <Breadcrumbs
-                folderId={folderId}
-                className="min-w-0 max-md:[&_li:not(:nth-last-child(-n+1))]:hidden"
-                current={
-                  renaming ? (
-                    <TitleEditor
-                      value={title}
-                      onCommit={(v) => {
-                        setRenaming(false);
-                        void actions.rename("drawing", drawingId, v);
-                      }}
-                      onCancel={() => setRenaming(false)}
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      title="Rename"
-                      onClick={() => setRenaming(true)}
-                      className="-mx-1 max-w-[36vw] truncate rounded-md px-1 py-0.5 text-[13.5px] font-medium text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {title}
-                    </button>
-                  )
-                }
-              />
-            ) : (
-              <div className="h-3.5 w-48 animate-pulse rounded bg-sunken" />
-            )}
-            {ready && meta && (
-              <button
-                type="button"
-                aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
-                aria-pressed={isFavorite}
-                onClick={() => void actions.toggleFavorite(drawingId)}
-                className="grid size-7 shrink-0 place-items-center rounded-md outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <Star className={cn("size-3.5 transition-transform active:scale-125", isFavorite ? "fill-warning text-warning" : "text-faint")} />
-              </button>
-            )}
+            <div className="flex min-w-0 items-center gap-1">
+              {ready ? (
+                <Breadcrumbs
+                  folderId={folderId}
+                  className="min-w-0 max-md:[&_li:not(:nth-last-child(-n+1))]:hidden"
+                  current={
+                    renaming ? (
+                      <TitleEditor
+                        value={title}
+                        onCommit={(v) => {
+                          setRenaming(false);
+                          void actions.rename("drawing", drawingId, v);
+                        }}
+                        onCancel={() => setRenaming(false)}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        title="Rename"
+                        onClick={() => setRenaming(true)}
+                        className="-mx-1 max-w-[28vw] truncate rounded px-1 py-0.5 font-display text-[13px] font-semibold tracking-tight text-foreground outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {title}
+                      </button>
+                    )
+                  }
+                />
+              ) : (
+                <div className="h-3.5 w-44 animate-pulse rounded bg-sunken" />
+              )}
+              {ready && meta && (
+                <button
+                  type="button"
+                  aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  aria-pressed={isFavorite}
+                  onClick={() => void actions.toggleFavorite(drawingId)}
+                  className="grid size-6 shrink-0 place-items-center rounded outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Star className={cn("size-3 transition-transform", isFavorite ? "fill-warning text-warning" : "text-faint")} />
+                </button>
+              )}
+            </div>
           </div>
 
+          {/* Center: Canvas | Board | Slides mode switcher */}
           {ready && (
-            <div className="flex shrink-0 items-center gap-1">
+            <div
+              role="tablist"
+              aria-label="Workspace mode"
+              className="hidden items-center rounded-md border border-hairline bg-sunken/70 p-0.5 md:flex"
+            >
+              {(["canvas", "board", "slides"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={canvasMode === m}
+                  onClick={() => setCanvasMode(m)}
+                  className={cn(
+                    "rounded px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors",
+                    canvasMode === m
+                      ? "bg-surface text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {ready && (
+            <div className="flex flex-1 shrink-0 items-center justify-end gap-1.5">
+              <SaveIndicator compact status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -379,10 +397,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                     data-testid="visibility-badge"
                     onClick={() => setShareOpen(true)}
                     className={cn(
-                      "hidden items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-medium transition-colors sm:inline-flex",
+                      "hidden items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors sm:inline-flex",
                       visibility === "SHARED"
                         ? "border-brand/30 bg-brand-soft text-brand-ink"
-                        : "border-hairline bg-sunken/70 text-muted-foreground hover:text-foreground",
+                        : "border-hairline bg-sunken/60 text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {visibility === "SHARED" ? <Globe className="size-3" /> : <Lock className="size-3" />}
@@ -393,7 +411,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   {visibility === "SHARED" ? "Shared collaborative room" : "Private to your local workspace"}
                 </TooltipContent>
               </Tooltip>
-              {peers.length > 0 ? (
+              {peers.length > 0 && (
                 <div className="hidden items-center -space-x-1.5 md:flex" aria-label="Collaborators">
                   {peers.slice(0, 4).map((p) => (
                     <span
@@ -406,52 +424,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                     </span>
                   ))}
                 </div>
-              ) : (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span
-                      aria-label="Collaborators"
-                      className="hidden size-6 items-center justify-center rounded-full border border-hairline bg-sunken text-[10.5px] font-semibold text-foreground/80 md:inline-flex"
-                    >
-                      <Users className="size-3 text-muted-foreground" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>Only you</TooltipContent>
-                </Tooltip>
               )}
-              <SaveIndicator status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
-              <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="Search" onClick={() => openPalette("search")}>
-                    <Search />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Search workspace</TooltipContent>
-              </Tooltip>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" aria-label="Share" className="max-sm:hidden">
-                    <Share2 /> Share
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">Share this drawing</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={() => setShareOpen(true)}>
-                    <Users /> Manage room &amp; permissions…
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void copyLink()}>
-                    <Link2 /> Copy link
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => window.open(window.location.href, "_blank", "noopener")}>
-                    <ExternalLink /> Open in new window
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setExportOpen(true)}>
-                    <Download /> Export a copy…
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="ghost" size="xs" aria-label="Share" onClick={() => setShareOpen(true)} className="max-sm:hidden">
+                <Share2 className="size-3.5" /> Share
+              </Button>
               <DropdownMenu open={exportOpen} onOpenChange={setExportOpen}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="brand" size="sm" aria-label="Export">
@@ -558,6 +534,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             drawing={{ ...load.drawing, title }}
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
+            canvasMode={canvasMode}
             visibility={visibility}
             aiOpen={aiOpen}
             onToggleAi={() => setAiOpen((v) => !v)}
