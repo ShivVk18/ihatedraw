@@ -1,0 +1,236 @@
+# SketchAI — Architecture & Product Reference
+
+> **Single source of truth** for SketchAI's product vision, UX patterns, system architecture, data flows, technical decisions, and implementation status.
+
+---
+
+## A. Product Overview
+
+### Product Vision
+SketchAI is an infinite, AI-native, collaborative visual workspace where users create drawings, diagrams, flowcharts, and mindmaps, generate and edit structured visual content using Bring-Your-Own-Key (BYOK) AI, and collaborate in real time or work privately local-first.
+
+### Target Experience
+- **Canvas-first**: The infinite canvas is the primary surface. Navigation, toolbars, and AI panels stay quiet, compact, and unobtrusive.
+- **Warm & tactile aesthetic**: "Paper & clay" neutral palette (`#faf9f7` background, `#f4f2ee` canvas, `#c4532d` terracotta accent), hairline borders, restrained shadows, and subtle dotted canvas texture.
+- **Editable AI**: AI-generated diagrams, flowcharts, mindmaps, and illustrations are never flattened bitmaps—they are structured, validated vector nodes, shapes, text, and connectors that users can move, resize, restyle, and undo like any hand-drawn element.
+- **Local-first & privacy-respecting**: Private documents persist locally in IndexedDB (via Dexie) with optional cloud sync. User AI API keys (BYOK) stay volatile in browser memory and are never persisted to shared documents, localStorage, or server databases.
+
+### Core Features
+1. **Workspace & Organization**: Project folders (colors, icons, covers, pinning), nested folder tree, drag-and-drop, favorites, recent timeline, activity feed, trash/restore, and `⌘K` command palette.
+2. **Infinite Canvas**: Smooth pan/zoom, dotted background, left vertical toolbar (Select, Hand/Pan, Pen, Rectangle, Circle, Diamond, Arrow/Connector, Text, Image, AI Create, Layers), contextual floating actions, minimap, and zoom controls.
+3. **AI Studio (BYOK)**: OpenAI, Google Gemini, Anthropic, and custom OpenAI-compatible endpoints; Text-to-Diagram, Text-to-Mindmap, Text-to-Flowchart, Text-to-Illustration, plus contextual Edit, Expand, Restyle, and Explain on selected objects.
+4. **Collaboration**: Private (default) vs. Shared rooms, invite links, server-enforced `Viewer` / `Editor` / `Owner` permissions, Yjs CRDT synchronization, Hocuspocus WebSocket server, live cursors/awareness, comments, and offline reconnection.
+5. **Export & Import**: PNG, SVG, and `.excalidraw` JSON export; `.excalidraw`/`.json` and embedded PNG/SVG scene import.
+
+### Scope & Non-Goals
+- **In Scope**: Infinite 2D vector canvas, structured AI diagramming, BYOK provider abstraction, local-first IndexedDB persistence, Yjs CRDT real-time collaboration, PostgreSQL metadata & permissions.
+- **Non-Goals**: Server-hosted AI inference billed by SketchAI, storing user AI keys on the server, 3D modeling, or non-vector raster photo editing.
+
+---
+
+## B. UI & UX Reference
+
+### Application Layout
+1. **Top Navigation Bar (`h-12`)**:
+   - Back to workspace/folder + SketchAI LogoMark.
+   - Breadcrumbs + inline-editable Document Name + Favorite star.
+   - Document Visibility Indicator (`Private` / `Shared` badge).
+   - Live Collaborator Avatars (when in a shared room).
+   - Save status indicator (`Saved`, `Unsaved`, `Saving…`, `Offline`, `Conflict`).
+   - Search (`⌘K`), Share button, Export menu, Focus Mode (`⌘.`), and Theme toggle.
+2. **Left Vertical Toolbar**:
+   - Compact floating vertical dock on the left edge of the canvas:
+     - `Select` (`V` / `1`)
+     - `Hand / Pan` (`H`)
+     - `Pen / Freedraw` (`P` / `7`)
+     - `Rectangle` (`R` / `2`)
+     - `Circle / Ellipse` (`O` / `4`)
+     - `Diamond` (`D` / `3`)
+     - `Arrow / Connector` (`A` / `5`)
+     - `Text` (`T` / `8`)
+     - `Image Upload` (`I` / `9`)
+     - Divider
+     - `AI Create` (opens floating AI Studio popover)
+     - `Layers / Objects` (toggles compact object inspector)
+     - `More Tools` (Line, Frame, Eraser, Laser)
+3. **Center Infinite Canvas**:
+   - Dotted paper background (`paper-dots`), smooth wheel/trackpad pan & zoom.
+   - Contextual floating style/action toolbar when objects are selected (including quick AI actions: Edit, Expand, Restyle, Explain).
+   - Bottom-right / bottom-left compact Zoom Controls + collapsible Minimap.
+4. **AI Studio Interface**:
+   - **Hidden by default**—never permanently consumes canvas space.
+   - Triggered via the Left Toolbar (`AI Create`), shortcut, or contextual selection popover.
+   - Floating panel with mode selector (Diagram, Flowchart, Mindmap, Illustration), prompt input, BYOK provider/model badge, and real stage-driven progress indicator.
+
+### Private vs. Shared Document Experience
+- **Private**: Local-first IndexedDB + optional cloud sync to `local-user` / authenticated owner. Badge reads `Private`. No WebSocket connection opened.
+- **Shared**: Badge reads `Shared`. Displays active collaborator avatars, live cursors with names, Share modal for link/role management (`Viewer`, `Editor`, `Owner`), and Yjs CRDT sync status. Viewers see a read-only canvas.
+
+### Responsive Behavior
+- Desktop (`>= 768px`): Full top bar, left vertical toolbar, floating AI Studio popover.
+- Mobile / Narrow (`< 768px`): Compact top bar (condensed breadcrumbs & actions), collapsible left toolbar, full-width bottom/floating sheet for AI Studio.
+
+---
+
+## C. User Flows
+
+### 1. First-Time User Onboarding
+1. User opens SketchAI (`/`).
+2. `WorkspaceProvider` loads workspace snapshot (folders, drawings, settings) from API/IndexedDB.
+3. Empty or seeded workspace displays quick-start actions (`New Drawing`, `New Folder`).
+
+### 2. Creating a Private Drawing
+1. User clicks `New Drawing` (or presses `N` / `⌥N`).
+2. Document is created with `visibility: "PRIVATE"`, stored in IndexedDB and synced to Postgres.
+3. User is navigated to `/d/[drawingId]`.
+
+### 3. Saving and Reopening Drawings
+1. Canvas edits trigger `onChange`; `sceneFingerprint` filters out pointer/selection noise.
+2. Changes write immediately to IndexedDB (local-first) and debounce (`800ms`) into `SaveQueue` for cloud sync.
+3. Reopening `/d/[drawingId]` loads immediately from IndexedDB if available and reconciles with server version.
+
+### 4. Configuring BYOK
+1. User opens **AI Studio** → **API Keys & Providers** (or Workspace Settings).
+2. User selects provider (`OpenAI`, `Google Gemini`, `Anthropic`, or `Custom Endpoint`), picks model, and enters API key.
+3. Key is stored **only in volatile memory** (Zustand in-memory store, cleared on tab close) and never written to `localStorage`, IndexedDB, `sceneData`, or server APIs.
+
+### 5. Generating an AI Diagram
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as AI Studio Panel
+    participant Provider as AI Provider (BYOK)
+    participant Validator as Zod Schema + Layout
+    participant Canvas as Common Scene Adapter
+
+    User->>UI: Enter prompt & select mode (Diagram/Flowchart/Mindmap)
+    UI->>UI: Stage 1: Understanding prompt
+    UI->>Provider: Send structured JSON prompt (direct BYOK request)
+    UI->>UI: Stage 2: Structuring diagram
+    Provider-->>UI: Structured JSON (nodes, edges, styles)
+    UI->>Validator: Validate schema & compute layout positions
+    UI->>UI: Stage 3: Calculating layout
+    Validator-->>Canvas: Validated SketchDocumentPatch
+    UI->>Canvas: Stage 4-6: Animate nodes, connectors, labels
+    Canvas-->>User: Stage 7: Finalizing (editable elements on canvas)
+```
+- User can **Cancel**, **Undo** (single Excalidraw undo step), **Regenerate**, or **Retry** on error.
+
+### 6. Editing an AI-Generated Diagram
+1. User selects any AI-generated node, connector, or group on the canvas.
+2. User can drag, resize, edit text, or recolor manually, **or** click contextual **AI Actions** (`Edit`, `Expand`, `Restyle`, `Explain`).
+
+### 7–11. Sharing, Rooms, Invites, & Simultaneous Editing
+```mermaid
+flowchart LR
+    Owner[Owner: Private Drawing] -->|Click Share -> Enable Room| API[POST /api/drawings/:id/share]
+    API -->|Set visibility=SHARED, create invite token| DB[(PostgreSQL)]
+    Owner -->|Copy Invite Link / Set Role| Collaborator[Collaborator]
+    Collaborator -->|Open /d/:id?invite=...| Auth[Server Permission Check]
+    Auth -->|Viewer or Editor| WS[Hocuspocus WebSocket]
+    WS <-->|Yjs CRDT + Awareness| CanvasA[Owner Canvas]
+    WS <-->|Yjs CRDT + Awareness| CanvasB[Collaborator Canvas]
+```
+
+### 12. Offline Mode & Reconnection
+1. When offline, edits continue writing to IndexedDB (and Yjs local doc for shared rooms).
+2. Top bar shows `Offline` indicator.
+3. On reconnect, `SaveQueue` / Yjs WebSocket automatically flushes queued deltas and reconciles.
+
+### 13. Exporting a Document
+1. User opens `Export` menu (`⌘⇧E`) and chooses `PNG`, `SVG`, or `.excalidraw` JSON.
+2. `io.ts` renders via Excalidraw's export utilities and triggers browser download.
+
+---
+
+## D. System Architecture
+
+```mermaid
+flowchart TB
+    subgraph Client["Next.js Client (Browser)"]
+        UI[Workspace & EditorShell UI]
+        Toolbar[Left Vertical Toolbar & AI Studio]
+        Canvas[ExcalidrawCanvas + Scene Adapter]
+        IDB[(IndexedDB / Dexie)]
+        YDoc[Yjs Y.Doc + Awareness]
+        BYOK[Volatile BYOK Key Store]
+    end
+
+    subgraph ExternalAI["External AI Providers (Direct BYOK)"]
+        OpenAI[OpenAI API]
+        Gemini[Google Gemini API]
+        Anthropic[Anthropic API]
+        Custom[Custom OpenAI-Compatible]
+    end
+
+    subgraph Server["Backend Services"]
+        NextAPI[Next.js App Router API]
+        Collab[Hocuspocus Yjs Server]
+        PG[(PostgreSQL + Prisma)]
+        Blobs[(BlobStore / Object Storage)]
+    end
+
+    UI --> Canvas
+    Toolbar --> Canvas
+    Canvas <--> IDB
+    Canvas <--> YDoc
+    Toolbar --> BYOK
+    BYOK -->|HTTPS + User Key| ExternalAI
+    UI -->|REST JSON| NextAPI
+    YDoc <-->|WSS| Collab
+    NextAPI --> PG
+    NextAPI --> Blobs
+    Collab --> PG
+```
+
+### Key Layers
+- **Frontend (`src/workspace/`, `src/app/`)**: Next.js 16 App Router, React 19, Tailwind CSS v4, shadcn/ui, Zustand.
+- **Canvas Engine (`src/drawing/`)**: `ExcalidrawCanvas.tsx` wraps `@excalidraw/excalidraw` (`0.18.1`). A common scene mutation adapter bridges manual edits, AI generation, and Yjs CRDT updates.
+- **Local Persistence (`src/local/`)**: Dexie IndexedDB database storing private drawings, scene snapshots, offline mutation queue, and non-secret UI preferences.
+- **AI Studio (`src/ai/`)**: Provider abstraction (`openai`, `gemini`, `anthropic`, `custom`), volatile in-memory BYOK store, Zod structured diagram schemas, layout engine, and Excalidraw element compiler.
+- **Backend (`src/server/`)**: Prisma 7 + PostgreSQL (`User`, `Folder`, `Drawing`, `DrawingFile`, `Activity`, plus `DrawingMember`, `DrawingInvite`, `DrawingComment` for collaboration) and `BlobStore` for binary images/thumbnails.
+
+---
+
+## E. Data Flow
+
+1. **Manual Canvas Edit**: Excalidraw `onChange` → `sceneFingerprint` check → IndexedDB local write → debounced `SaveQueue` → `PUT /api/drawings/:id/scene` (optimistic concurrency via `version`) → PostgreSQL.
+2. **AI Generation**: Prompt + optional selected elements → `AIStudio` → BYOK Provider HTTPS call → Zod validation → Layout engine → Common Scene Adapter → Excalidraw `updateScene` → triggers standard local + cloud save flow.
+3. **Collaboration Sync**: Local edit → Yjs `Y.Doc` transaction → Hocuspocus WebSocket → broadcast to room peers (with server-verified `Editor`/`Owner` role) → persisted snapshot to PostgreSQL.
+
+---
+
+## F. Important Technical Decisions
+
+| Decision | Choice | Rationale & Trade-offs |
+|---|---|---|
+| **Canvas Engine** | `@excalidraw/excalidraw` 0.18.1 | Already integrated, MIT-licensed, battle-tested infinite canvas, native hand-drawn & clean vector primitives, built-in PNG/SVG/JSON export, and imperative `updateScene` API for editable AI output. |
+| **UI Styling** | Tailwind v4 + CSS custom properties (`.ihd-canvas`) | Allows full visual alignment (left vertical toolbar, warm paper/clay palette) without forking Excalidraw internals. |
+| **Local-First DB** | Dexie (IndexedDB) | Clean TypeScript schema, transactions, and reactive queries for offline private drawings and snapshots. |
+| **AI BYOK Security** | Volatile in-memory Zustand store | Zero persistence of API keys in `localStorage`, IndexedDB, `sceneData`, or Postgres. Trade-off: user re-enters key per browser session (or optional WebCrypto session lock if explicitly requested). |
+| **Latest AI Models** | Configurable per provider with latest defaults | Defaults target current flagship/fast models (`gpt-5.2` / `gpt-4.1`, `gemini-2.5-pro` / `gemini-2.5-flash`, `claude-sonnet-4-5` / `claude-opus-4-1`) while allowing custom model IDs. |
+| **Collaboration CRDT** | Yjs + Hocuspocus | Industry-standard CRDT for shared JSON/array state + Awareness for cursors/presence, with server-side auth hooks. |
+
+---
+
+## G. Implementation Status
+
+### Completed & Verified
+- [x] **Workspace & Folder Management**: Nested folders, appearance (colors, icons, covers), pinning, drag-and-drop, favorites, recent, trash/restore, activity feed, `⌘K` command palette.
+- [x] **PostgreSQL + Prisma 7 Backend**: `User`, `Folder`, `Drawing`, `DrawingFile`, `Activity` models and REST APIs.
+- [x] **Blob Storage**: Filesystem `BlobStore` for drawing images and PNG thumbnails.
+- [x] **Core Drawing Engine**: `ExcalidrawCanvas`, `DrawingEditor`, `SaveQueue` (debounced autosave + `409 VERSION_CONFLICT` handling), PNG/SVG/JSON export & import.
+- [x] **Baseline Tests**: `typecheck`, `lint`, and 35 Vitest unit/integration tests passing.
+
+### In Progress
+- [ ] **Design System & Editor Layout Refinement**: Rebrand to SketchAI, add `Private`/`Shared` indicator, move tools to compact left vertical toolbar, add zoom/minimap controls, and dotted canvas polish.
+
+### Pending
+- [ ] **Local-First Persistence (Dexie / IndexedDB)**: Private documents, snapshots, offline queue.
+- [ ] **AI Studio (BYOK)**: OpenAI, Gemini, Anthropic, Custom endpoints; structured diagram/mindmap/flowchart/illustration generation; staged progress animations; contextual edit/expand/restyle/explain.
+- [ ] **Collaboration (Yjs + Hocuspocus)**: Private vs. Shared room mode, invite links, server-enforced Viewer/Editor/Owner permissions, live cursors, presence avatars, comments, offline sync.
+
+### Known Limitations & Technical Debt
+- Single local user (`local-user` in `src/server/services/user.ts`) until multi-user/session auth is wired.
+- Excalidraw deleted image blobs are retained for undo history across reloads.
+- Test suite (`pnpm test`) requires a running PostgreSQL instance on `localhost:5432`.
