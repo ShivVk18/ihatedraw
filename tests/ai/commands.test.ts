@@ -384,9 +384,15 @@ describe("CanvasCommandExecutor", () => {
       classifyPromptIntent("Add Rate Limiter between Authentication Service and Validate Credentials."),
     ).toBe("EDIT_COMMAND");
 
-    // A. Rename Login Page -> Sign In (edges & node geometry untouched)
+    // A. Rename Login Page -> Sign In (supports "to" and "as"; edges & node geometry untouched by reference)
     const edgesBeforeRename = snapshotEdges();
+    const arrowRefsBefore = h.getElements().filter((e) => e.type === "arrow");
     const lpBefore = h.getElements().find((e) => e.id === "lp")!;
+    expect(parseDeterministicCommand("rename login page as signin page", false)).toEqual({
+      type: "rename_node",
+      target: { kind: "by_name", name: "login page" },
+      newLabel: "signin page",
+    });
     const renameCmd = parseDeterministicCommand("Rename Login Page to Sign In.", false);
     expect(renameCmd).toEqual({
       type: "rename_node",
@@ -396,12 +402,18 @@ describe("CanvasCommandExecutor", () => {
     const renameRes = await h.executor.execute(renameCmd!);
     expect(renameRes.status).toBe("executed");
     const lpAfter = h.getElements().find((e) => e.id === "lp")!;
+    expect(lpAfter).toBe(lpBefore);
     expect(lpAfter.x).toBe(lpBefore.x);
     expect(lpAfter.y).toBe(lpBefore.y);
     expect((h.getElements().find((e) => e.id === "lp_txt") as unknown as { text: string }).text).toBe(
       "Sign In",
     );
     expect(snapshotEdges()).toEqual(edgesBeforeRename);
+    h.getElements()
+      .filter((e) => e.type === "arrow")
+      .forEach((arr, idx) => {
+        expect(arr).toBe(arrowRefsBefore[idx]);
+      });
 
     // B. Change Dashboard to green success styling (only Dashboard fill changes)
     const styleCmd = parseDeterministicCommand(

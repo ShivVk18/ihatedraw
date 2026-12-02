@@ -191,7 +191,7 @@ export function parseDeterministicCommand(
 
   // 7. Transformations (rename, style, resize, move)
   const renameMatch = raw.match(
-    /^rename\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?to\s+["']?(.+?)["']?$/i,
+    /^rename\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?(?:to|as|into)\s+["']?(.+?)["']?$/i,
   );
   if (renameMatch) {
     return {

@@ -242,7 +242,8 @@ export class CanvasCommandExecutor {
     }
 
     const command = parsed.data;
-    const prevElements = cloneElements(this.adapter.getElements());
+    const liveElements = [...this.adapter.getElements()];
+    const prevElements = cloneElements(liveElements);
     const prevSelectedIds = { ...this.adapter.getSelectedIds() };
 
     // History commands do not push new undo snapshots onto undoStack
@@ -321,7 +322,7 @@ export class CanvasCommandExecutor {
     }
 
     try {
-      const outcome = await this.executeMutating(command, prevElements, prevSelectedIds);
+      const outcome = await this.executeMutating(command, liveElements, prevSelectedIds);
       if (outcome.status === "executed") {
         this.pushUndoSnapshot({
           elements: prevElements,
