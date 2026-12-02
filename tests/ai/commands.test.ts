@@ -458,4 +458,59 @@ describe("CanvasCommandExecutor", () => {
     expect(h.getElements().some((e) => e.id === "as")).toBe(true);
     expect(h.getElements().some((e) => e.id === "vc")).toBe(true);
   });
+
+  it("preserves unrelated diagrams during rename, style, insert, delete, undo/redo, and bulk delete guard", async () => {
+    const authEls = [
+      ...makeBox("a_lp", "Login Page", 100, 100, 160, 64, ["diag_auth"]),
+      ...makeBox("a_as", "Auth Service", 100, 240, 160, 64, ["diag_auth"]),
+      makeArrow("a_e1", "a_lp", "a_as"),
+    ];
+    const orderEls = [
+      ...makeBox("o_1", "Customer", 500, 100, 160, 64, ["diag_order"]),
+      ...makeBox("o_2", "Place Order", 500, 220, 160, 64, ["diag_order"]),
+      ...makeBox("o_3", "Payment", 500, 340, 160, 64, ["diag_order"]),
+      ...makeBox("o_4", "Confirm", 500, 460, 160, 64, ["diag_order"]),
+      makeArrow("o_e1", "o_1", "o_2"),
+    ];
+    const h = createHarness([...authEls, ...orderEls]);
+    const orderBaseline = JSON.stringify(
+      h.getElements().filter((e) => e.id.startsWith("o_")),
+    );
+
+    await h.executor.execute({
+      type: "rename_node",
+      target: { kind: "by_ids", ids: ["a_lp"] },
+      newLabel: "Sign In",
+    });
+    await h.executor.execute({
+      type: "style_elements",
+      target: { kind: "by_ids", ids: ["a_as"] },
+      fill: "#E5F1EC",
+    });
+    await h.executor.execute({
+      type: "insert_node_between",
+      label: "Rate Limiter",
+      from: { kind: "by_ids", ids: ["a_lp"] },
+      to: { kind: "by_ids", ids: ["a_as"] },
+    });
+    await h.executor.execute({
+      type: "delete_elements",
+      target: { kind: "by_name", name: "Rate Limiter" },
+    });
+    await h.executor.execute({ type: "undo" });
+    await h.executor.execute({ type: "redo" });
+
+    // Unrelated Order diagram remained byte-for-byte identical throughout all operations
+    expect(JSON.stringify(h.getElements().filter((e) => e.id.startsWith("o_")))).toBe(
+      orderBaseline,
+    );
+
+    // Deleting 4+ shape nodes requires explicit confirmation
+    const bulkDel = await h.executor.execute({
+      type: "delete_elements",
+      target: { kind: "by_group", groupId: "diag_order" },
+    });
+    expect(bulkDel.status).toBe("needs_confirmation");
+    expect(h.getElements().filter((e) => e.id.startsWith("o_"))).toHaveLength(9);
+  });
 });

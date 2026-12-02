@@ -483,6 +483,17 @@ export class CanvasCommandExecutor {
       case "delete_elements": {
         const resolved = this.resolveOrFail(command.target, elements, selectedIds);
         if ("errorResult" in resolved) return resolved.errorResult;
+        const resolvedShapes = resolved.ids.filter((id) => {
+          const el = elements.find((e) => e.id === id);
+          return el && isShapeNode(el);
+        });
+        if (!command.confirmed && (command.target.kind === "all" || resolvedShapes.length >= 4)) {
+          return {
+            status: "needs_confirmation",
+            message: `Delete ${resolved.ids.length} elements (an entire diagram/section)?`,
+            pendingCommand: { ...command, confirmed: true },
+          };
+        }
         const removeSet = collectBoundTextIds(new Set(resolved.ids), elements);
 
         const extraArrows: ExcalidrawElement[] = [];
@@ -530,7 +541,7 @@ export class CanvasCommandExecutor {
         const next = elements
           .filter((e) => !fullRemove.has(e.id))
           .map((e) => {
-            if (!e.boundElements?.length) return e;
+            if (!e.boundElements?.some((b) => fullRemove.has(b.id))) return e;
             return bumpVersion({
               ...e,
               boundElements: e.boundElements.filter((b) => !fullRemove.has(b.id)),

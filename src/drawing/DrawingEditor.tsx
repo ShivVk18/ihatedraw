@@ -37,7 +37,7 @@ import { RightInspector, type InspectorTab } from "./RightInspector";
 import { AssetsPopover } from "./AssetsPopover";
 import { VisualHistoryDrawer } from "./VisualHistoryDrawer";
 import { CommentsOverlay } from "@/collab/CommentsOverlay";
-import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
+import { createLocalSnapshot, markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
 import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
@@ -679,7 +679,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const handleApplyAiElements = useCallback(
       (newElements: ExcalidrawElement[], mode: "append" | "replace_selected" = "append") => {
         const ex = apiRef.current;
-        if (!ex) return;
+        if (!ex || newElements.length === 0) return;
         const existing = ex.getSceneElements();
         const sel = ex.getAppState().selectedElementIds ?? {};
         const merged =
@@ -745,8 +745,29 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       return commandExecutorRef.current;
     }, [aiOpen, onToggleAi]);
 
+    const saveRecoverySnapshot = useCallback(
+      (label: string) => {
+        const ex = apiRef.current;
+        if (!ex) return;
+        const sceneData = toSceneData(
+          ex.getSceneElements(),
+          ex.getAppState(),
+        );
+        void createLocalSnapshot(drawingId, sceneData, label);
+      },
+      [drawingId],
+    );
+
     const executeCanvasCommand = useCallback(
       async (command: CanvasCommand) => {
+        if (
+          command.type === "clear_canvas" ||
+          command.type === "delete_group" ||
+          command.type === "delete_elements" ||
+          command.type === "delete_connectors"
+        ) {
+          saveRecoverySnapshot(`Before ${command.type}`);
+        }
         const res = await getCommandExecutor().execute(command);
         if (res.status === "ambiguous") {
           pendingAmbiguousCommandRef.current = command;
@@ -755,7 +776,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         }
         setCommandStatus(res);
       },
-      [getCommandExecutor],
+      [getCommandExecutor, saveRecoverySnapshot],
     );
 
     const handleExecutePrompt = useCallback(
@@ -943,6 +964,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onUpsertElements={handleUpsertAiElements}
             onCommitElements={handleCommitAiElements}
             onExecuteCommandPrompt={handleExecutePrompt}
+            onBeforeAiMutate={() => saveRecoverySnapshot("Before AI generation")}
             onRemoveElementsById={handleRemoveElementsById}
             onCursorUpdate={setAiCursor}
             onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}

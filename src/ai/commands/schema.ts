@@ -35,6 +35,7 @@ export const canvasCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("delete_elements"),
     target: targetQuerySchema,
     reconnectEdges: z.boolean().optional(),
+    confirmed: z.boolean().optional(),
   }),
   z.object({ type: z.literal("delete_connectors") }),
   z.object({ type: z.literal("delete_group"), target: targetQuerySchema, confirmed: z.boolean().optional() }),

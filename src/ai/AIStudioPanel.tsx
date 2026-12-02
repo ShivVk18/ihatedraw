@@ -82,6 +82,7 @@ export interface AIStudioPanelProps {
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
   onCommitElements?: (elements: ExcalidrawElement[]) => void;
   onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
+  onBeforeAiMutate?: () => void;
   onRemoveElementsById: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onAwarenessBroadcast?: (cursor: { x: number; y: number; action: string } | null) => void;
@@ -98,6 +99,7 @@ export function AIStudioPanel({
   onUpsertElements,
   onCommitElements,
   onExecuteCommandPrompt,
+  onBeforeAiMutate,
   onRemoveElementsById,
   onCursorUpdate,
   onAwarenessBroadcast,
@@ -198,12 +200,10 @@ export function AIStudioPanel({
     setStage("understanding");
 
     const metrics = new GenerationMetricsTracker();
-    const replaceMode = mode === "edit" || mode === "restyle" ? "replace_selected" : "append";
     const isCreationMode =
       mode === "diagram" || mode === "flowchart" || mode === "mindmap" || mode === "illustration";
-    if (replaceMode === "replace_selected" && selectedElements.length > 0) {
-      onRemoveElementsById(selectedElements.map((e) => e.id));
-    }
+    // Save a recovery snapshot before any AI canvas mutation; never pre-delete selected diagrams.
+    onBeforeAiMutate?.();
 
     const origin = isCreationMode ? findAvailableDiagramOrigin(existingElements) : undefined;
     const diagramId = createDiagramId();
