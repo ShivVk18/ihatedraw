@@ -33,7 +33,7 @@ import { ExcalidrawCanvas } from "./ExcalidrawCanvas";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
-import { LayersPanel } from "./LayersPanel";
+import { RightInspector, type InspectorTab } from "./RightInspector";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import type { AIGenerationMode } from "@/ai/schema";
@@ -115,6 +115,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [zoom, setZoom] = useState<number>(1);
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
+    const [inspectorTab, setInspectorTab] = useState<InspectorTab>("style");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
     const collabRef = useRef<YjsCollabRoom | null>(null);
@@ -429,6 +430,39 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       if (target) ex.scrollToContent([target], { fitToContent: false, animate: true });
     }, []);
 
+    const handleUpdateSelected = useCallback((patch: Record<string, unknown>) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const updated = ex.getSceneElements().map((el) =>
+        sel[el.id] && !el.isDeleted
+          ? ({ ...el, ...patch, version: el.version + 1, updated: Date.now() } as ExcalidrawElement)
+          : el,
+      );
+      ex.updateScene({ elements: updated });
+    }, []);
+
+    const handleReorderSelected = useCallback((direction: "forward" | "backward") => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const elements = [...ex.getSceneElements()];
+      if (direction === "forward") {
+        for (let i = elements.length - 2; i >= 0; i--) {
+          if (sel[elements[i].id] && !sel[elements[i + 1].id]) {
+            [elements[i], elements[i + 1]] = [elements[i + 1], elements[i]];
+          }
+        }
+      } else {
+        for (let i = 1; i < elements.length; i++) {
+          if (sel[elements[i].id] && !sel[elements[i - 1].id]) {
+            [elements[i], elements[i - 1]] = [elements[i - 1], elements[i]];
+          }
+        }
+      }
+      ex.updateScene({ elements });
+    }, []);
+
     const handleRemoveElementsById = useCallback((ids: string[]) => {
       const ex = apiRef.current;
       if (!ex) return;
@@ -496,16 +530,25 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           aiOpen={aiOpen}
           onToggleAi={() => onToggleAi?.()}
           layersOpen={layersOpen}
-          onToggleLayers={() => setLayersOpen((v) => !v)}
+          onToggleLayers={() => {
+            setLayersOpen((v) => !v);
+            setInspectorTab("layers");
+          }}
           readOnly={readOnly}
         />
 
-        <LayersPanel
-          open={layersOpen}
-          elements={canvasElements}
-          selectedIds={selectedIds}
+        <RightInspector
+          selectedElements={selectedElements}
+          allElements={canvasElements}
+          layersOpen={layersOpen}
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
+          onCloseLayers={() => setLayersOpen(false)}
+          onUpdateSelected={handleUpdateSelected}
+          onReorderSelected={handleReorderSelected}
           onSelectElement={handleSelectLayerElement}
-          onClose={() => setLayersOpen(false)}
+          onApplyAiElements={handleApplyAiElements}
+          readOnly={readOnly}
         />
 
         <SelectionBar

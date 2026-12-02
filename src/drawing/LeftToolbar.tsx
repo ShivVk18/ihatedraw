@@ -1,24 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import {
   ArrowUpRight,
+  ChevronRight,
   Circle,
   Diamond,
-  Eraser,
-  Frame,
   Hand,
   Image as ImageIcon,
   Layers,
   Minus,
-  MoreHorizontal,
   MousePointer2,
   Pencil,
-  Sparkles,
   Square,
   Type,
   Wand2,
 } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,30 +40,18 @@ export type CanvasToolType =
   | "eraser"
   | "laser";
 
-interface ToolItem {
-  type: CanvasToolType;
+type ShapeSubTool = "rectangle" | "ellipse" | "diamond" | "line";
+
+const SHAPE_TOOLS: Array<{
+  type: ShapeSubTool;
   label: string;
   shortcut: string;
   icon: React.ComponentType<{ className?: string }>;
-}
-
-const PRIMARY_TOOLS: ToolItem[] = [
-  { type: "selection", label: "Select", shortcut: "V", icon: MousePointer2 },
-  { type: "hand", label: "Hand / Pan", shortcut: "H", icon: Hand },
-  { type: "freedraw", label: "Pen", shortcut: "P", icon: Pencil },
+}> = [
   { type: "rectangle", label: "Rectangle", shortcut: "R", icon: Square },
   { type: "ellipse", label: "Circle", shortcut: "O", icon: Circle },
   { type: "diamond", label: "Diamond", shortcut: "D", icon: Diamond },
-  { type: "arrow", label: "Arrow / Connector", shortcut: "A", icon: ArrowUpRight },
-  { type: "text", label: "Text", shortcut: "T", icon: Type },
-  { type: "image", label: "Image", shortcut: "9", icon: ImageIcon },
-];
-
-const EXTRA_TOOLS: ToolItem[] = [
   { type: "line", label: "Line", shortcut: "L", icon: Minus },
-  { type: "frame", label: "Frame", shortcut: "F", icon: Frame },
-  { type: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
-  { type: "laser", label: "Laser pointer", shortcut: "K", icon: Wand2 },
 ];
 
 export interface LeftToolbarProps {
@@ -79,6 +64,60 @@ export interface LeftToolbarProps {
   readOnly?: boolean;
 }
 
+function ToolRowButton({
+  label,
+  shortcut,
+  active,
+  accent = false,
+  onClick,
+  icon: Icon,
+  trailing,
+  testId,
+}: {
+  label: string;
+  shortcut?: string;
+  active: boolean;
+  accent?: boolean;
+  onClick: () => void;
+  icon: React.ComponentType<{ className?: string }>;
+  trailing?: React.ReactNode;
+  testId?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      data-testid={testId}
+      onClick={onClick}
+      className={cn(
+        "group flex h-8 w-full items-center justify-between rounded-lg px-2 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? accent
+            ? "bg-brand text-primary-foreground"
+            : "bg-brand-soft text-brand-ink"
+          : "text-foreground/80 hover:bg-sunken hover:text-foreground",
+      )}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon className={cn("size-3.5 shrink-0", active ? "" : "text-muted-foreground group-hover:text-foreground")} />
+        <span className="truncate">{label}</span>
+      </span>
+      {trailing ??
+        (shortcut ? (
+          <span
+            className={cn(
+              "ml-2 shrink-0 font-mono text-[10px]",
+              active ? "opacity-80" : "text-faint group-hover:text-muted-foreground",
+            )}
+          >
+            {shortcut}
+          </span>
+        ) : null)}
+    </button>
+  );
+}
+
 export function LeftToolbar({
   activeTool,
   onSelectTool,
@@ -88,120 +127,156 @@ export function LeftToolbar({
   onToggleLayers,
   readOnly = false,
 }: LeftToolbarProps) {
-  const isExtraActive = EXTRA_TOOLS.some((t) => t.type === activeTool);
+  const [lastShape, setLastShape] = useState<ShapeSubTool>("rectangle");
+
+  const activeShapeItem =
+    SHAPE_TOOLS.find((s) => s.type === activeTool) ??
+    SHAPE_TOOLS.find((s) => s.type === lastShape) ??
+    SHAPE_TOOLS[0];
+  const isShapeActive = SHAPE_TOOLS.some((s) => s.type === activeTool);
 
   return (
     <nav
       aria-label="Drawing tools"
       data-testid="left-toolbar"
-      className="pointer-events-auto absolute top-1/2 left-3 z-10 flex -translate-y-1/2 flex-col items-center gap-0.5 rounded-xl border border-hairline bg-surface/95 p-1 shadow-lift backdrop-blur-xs"
+      className="pointer-events-auto absolute top-3 left-3 z-10 flex w-[144px] flex-col gap-1 rounded-xl border border-hairline bg-surface p-1.5 shadow-card"
     >
-      {PRIMARY_TOOLS.map((tool) => {
-        if (readOnly && tool.type !== "selection" && tool.type !== "hand") return null;
-        const Icon = tool.icon;
-        const active = activeTool === tool.type;
-        return (
-          <Tooltip key={tool.type}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={tool.label}
-                aria-pressed={active}
-                onClick={() => onSelectTool(tool.type)}
-                className={cn(
-                  "grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                  active && "bg-brand-soft text-brand-ink hover:bg-brand-soft hover:text-brand-ink",
-                )}
-              >
-                <Icon className="size-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="flex items-center gap-2">
-              <span>{tool.label}</span>
-              <span className="kbd">{tool.shortcut}</span>
-            </TooltipContent>
-          </Tooltip>
-        );
-      })}
-
-      <div aria-hidden className="my-1 h-px w-5 bg-hairline" />
+      {/* Navigation */}
+      <div className="space-y-0.5">
+        <ToolRowButton
+          label="Select"
+          shortcut="V"
+          icon={MousePointer2}
+          active={activeTool === "selection"}
+          onClick={() => onSelectTool("selection")}
+        />
+        <ToolRowButton
+          label="Hand"
+          shortcut="H"
+          icon={Hand}
+          active={activeTool === "hand"}
+          onClick={() => onSelectTool("hand")}
+        />
+      </div>
 
       {!readOnly && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              aria-label="AI Create"
-              aria-pressed={aiOpen}
-              data-testid="ai-create-trigger"
-              onClick={onToggleAi}
-              className={cn(
-                "grid size-8 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                aiOpen
-                  ? "bg-brand text-white shadow-xs"
-                  : "text-brand-ink hover:bg-brand-soft",
-              )}
-            >
-              <Sparkles className="size-4" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="right" className="flex items-center gap-2">
-            <span>AI Create</span>
-            <span className="kbd">⌘J</span>
-          </TooltipContent>
-        </Tooltip>
-      )}
+        <>
+          <div aria-hidden className="my-0.5 h-px bg-hairline" />
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button
-            type="button"
-            aria-label="Layers"
-            aria-pressed={layersOpen}
-            onClick={onToggleLayers}
-            className={cn(
-              "grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-              layersOpen && "bg-accent text-foreground",
-            )}
-          >
-            <Layers className="size-4" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="right">Layers &amp; objects</TooltipContent>
-      </Tooltip>
+          {/* Create */}
+          <div className="space-y-0.5">
+            <ToolRowButton
+              label="Draw"
+              shortcut="P"
+              icon={Pencil}
+              active={activeTool === "freedraw"}
+              onClick={() => onSelectTool("freedraw")}
+            />
 
-      {!readOnly && (
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
+            <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Additional tools"
+                  aria-label="Shape"
+                  aria-pressed={isShapeActive}
                   className={cn(
-                    "grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                    isExtraActive && "bg-brand-soft text-brand-ink",
+                    "group flex h-8 w-full items-center justify-between rounded-lg px-2 text-[12.5px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isShapeActive
+                      ? "bg-brand-soft text-brand-ink"
+                      : "text-foreground/80 hover:bg-sunken hover:text-foreground",
                   )}
                 >
-                  <MoreHorizontal className="size-4" />
+                  <span className="flex min-w-0 items-center gap-2">
+                    <activeShapeItem.icon
+                      className={cn(
+                        "size-3.5 shrink-0",
+                        isShapeActive ? "" : "text-muted-foreground group-hover:text-foreground",
+                      )}
+                    />
+                    <span className="truncate">Shape</span>
+                  </span>
+                  <span className="ml-1 flex items-center gap-0.5 text-faint">
+                    <span className="font-mono text-[10px]">{activeShapeItem.shortcut}</span>
+                    <ChevronRight className="size-3" />
+                  </span>
                 </button>
               </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent side="right">Additional tools</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent side="right" align="end" className="w-44">
-            {EXTRA_TOOLS.map((tool) => {
-              const Icon = tool.icon;
-              return (
-                <DropdownMenuItem key={tool.type} onSelect={() => onSelectTool(tool.type)}>
-                  <Icon className="size-4" />
-                  <span>{tool.label}</span>
-                  <DropdownMenuShortcut>{tool.shortcut}</DropdownMenuShortcut>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuContent side="right" align="start" className="w-40">
+                {SHAPE_TOOLS.map((shape) => {
+                  const Icon = shape.icon;
+                  return (
+                    <DropdownMenuItem
+                      key={shape.type}
+                      onSelect={() => {
+                        setLastShape(shape.type);
+                        onSelectTool(shape.type);
+                      }}
+                    >
+                      <Icon className="size-4" />
+                      <span>{shape.label}</span>
+                      <DropdownMenuShortcut>{shape.shortcut}</DropdownMenuShortcut>
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            <ToolRowButton
+              label="Text"
+              shortcut="T"
+              icon={Type}
+              active={activeTool === "text"}
+              onClick={() => onSelectTool("text")}
+            />
+            <ToolRowButton
+              label="Connector"
+              shortcut="A"
+              icon={ArrowUpRight}
+              active={activeTool === "arrow"}
+              onClick={() => onSelectTool("arrow")}
+            />
+            <ToolRowButton
+              label="Image"
+              shortcut="9"
+              icon={ImageIcon}
+              active={activeTool === "image"}
+              onClick={() => onSelectTool("image")}
+            />
+          </div>
+
+          <div aria-hidden className="my-0.5 h-px bg-hairline" />
+
+          {/* Assist & Structure */}
+          <div className="space-y-0.5">
+            <ToolRowButton
+              label="AI Create"
+              shortcut="⌘J"
+              icon={Wand2}
+              active={aiOpen}
+              accent
+              testId="ai-create-trigger"
+              onClick={onToggleAi}
+            />
+            <ToolRowButton
+              label="Layers"
+              icon={Layers}
+              active={layersOpen}
+              onClick={onToggleLayers}
+            />
+          </div>
+        </>
+      )}
+
+      {readOnly && (
+        <>
+          <div aria-hidden className="my-0.5 h-px bg-hairline" />
+          <ToolRowButton
+            label="Layers"
+            icon={Layers}
+            active={layersOpen}
+            onClick={onToggleLayers}
+          />
+        </>
       )}
     </nav>
   );

@@ -290,21 +290,16 @@
   border-radius: 6px;
 }
 
-/* SketchAI layout refinements: hide Excalidraw's default horizontal top toolbar
-   and bottom-left zoom island in favor of our left vertical toolbar and canvas controls. */
-.ihd-canvas .excalidraw .App-toolbar-container {
+/* SketchAI layout refinements: hide Excalidraw's default horizontal top toolbar,
+   built-in left properties panel (replaced by RightInspector), and bottom-left zoom island. */
+.ihd-canvas .excalidraw .App-toolbar-container,
+.ihd-canvas .excalidraw .App-menu__left {
   display: none !important;
 }
 
 .ihd-canvas .excalidraw .App-bottom-bar .zoom-actions,
 .ihd-canvas .excalidraw .App-bottom-bar .undo-redo-buttons {
   display: none !important;
-}
-
-/* Offset Excalidraw's left properties panel so it clears our left vertical toolbar. */
-.ihd-canvas .excalidraw .App-menu__left {
-  margin-left: 56px;
-  margin-top: 4px;
 }
 
 /* Subtle dotted canvas texture behind Excalidraw's transparent/warm canvas. */
