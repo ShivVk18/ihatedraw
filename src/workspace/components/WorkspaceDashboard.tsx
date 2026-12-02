@@ -55,8 +55,8 @@ function Welcome() {
 
   return (
     <div className="mb-12 animate-rise">
-      <div className="mb-2 text-[12.5px] text-muted-foreground">{today}</div>
-      <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.025em]">{greeting()}</h1>
+      <div className="type-meta mb-1.5 uppercase tracking-wider text-muted-foreground">{today}</div>
+      <h1 className="type-display text-foreground">{greeting()}</h1>
       <p className="mt-2 text-[14px] text-muted-foreground">
         {stats.total === 0
           ? "Start with a blank canvas or bring in an existing file."

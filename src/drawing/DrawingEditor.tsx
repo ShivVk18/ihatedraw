@@ -350,6 +350,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
           currentItemStrokeColor: "#262421",
           currentItemRoughness: 0,
+          currentItemFontFamily: 2,
           ...(drawing.sceneData.appState as Partial<AppState>),
         },
         files: Array.isArray(initialFiles)

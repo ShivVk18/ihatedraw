@@ -94,7 +94,7 @@ export function CanvasControls({
 
       <footer
         aria-label="Workbench status bar"
-        className="flex h-7 w-full items-center justify-between border-t border-hairline bg-surface px-3 font-mono text-[10.5px] tabular-nums text-muted-foreground"
+        className="type-meta flex h-7 w-full items-center justify-between border-t border-hairline bg-surface px-3 text-muted-foreground"
       >
         <div className="flex items-center gap-3">
           <span className="min-w-[104px]">

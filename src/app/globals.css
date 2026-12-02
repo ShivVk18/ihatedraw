@@ -13,10 +13,11 @@
  * ========================================================================= */
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
-  --font-heading: var(--font-display);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-editorial: var(--font-instrument-serif), Georgia, serif;
+  --font-display: var(--font-instrument-serif), var(--font-manrope), Georgia, serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: var(--font-manrope);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -229,8 +230,53 @@
   }
 
   .kbd {
-    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[4px] border border-hairline bg-surface px-1 font-sans text-[10.5px] leading-none font-medium text-muted-foreground;
-    box-shadow: 0 1px 0 var(--hairline);
+    @apply inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[3px] border border-hairline bg-surface px-1 font-mono text-[10px] leading-none font-medium text-muted-foreground;
+  }
+
+  /* Centralized SketchAI Type Scale */
+  .type-display {
+    font-family: var(--font-editorial);
+    font-size: 36px;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    font-weight: 400;
+  }
+
+  .type-page {
+    font-family: var(--font-editorial);
+    font-size: 26px;
+    line-height: 1.14;
+    letter-spacing: -0.015em;
+    font-weight: 400;
+  }
+
+  .type-section {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+
+  .type-body {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    font-weight: 400;
+  }
+
+  .type-support {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+
+  .type-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -243,7 +289,7 @@
  * ========================================================================= */
 
 .ihd-canvas.ihd-canvas .excalidraw {
-  --ui-font: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --ui-font: var(--font-sans);
   --color-primary: var(--brand);
   --color-primary-darker: var(--brand-ink);
   --color-primary-darkest: var(--brand-ink);

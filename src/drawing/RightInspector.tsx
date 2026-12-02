@@ -586,18 +586,19 @@ export function RightInspector({
                   <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
                     Font
                   </div>
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-4 gap-1">
                     {[
-                      { label: "Sans", family: 5 },
-                      { label: "Hand", family: 1 },
+                      { label: "Sans", family: 2 },
+                      { label: "Round", family: 6 },
                       { label: "Mono", family: 3 },
+                      { label: "Sketch", family: 5 },
                     ].map((f) => (
                       <button
                         key={f.label}
                         type="button"
                         onClick={() => onUpdateSelected({ fontFamily: f.family })}
                         className={cn(
-                          "h-7 rounded border text-[11px]",
+                          "h-7 rounded border text-[10.5px]",
                           "fontFamily" in first && first.fontFamily === f.family
                             ? "border-brand bg-brand-soft text-brand-ink"
                             : "border-hairline text-muted-foreground hover:text-foreground",
@@ -606,6 +607,41 @@ export function RightInspector({
                         {f.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+                    Tracking
+                  </div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {[
+                      { label: "Tight", value: -0.02 },
+                      { label: "Normal", value: 0 },
+                      { label: "Wide", value: 0.04 },
+                    ].map((ls) => {
+                      const currentLs =
+                        ((first.customData as Record<string, unknown> | undefined)?.letterSpacing as number | undefined) ??
+                        0;
+                      return (
+                        <button
+                          key={ls.label}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSelected({
+                              customData: { ...(first.customData ?? {}), letterSpacing: ls.value },
+                            })
+                          }
+                          className={cn(
+                            "h-7 rounded border text-[10.5px]",
+                            currentLs === ls.value
+                              ? "border-brand bg-brand-soft text-brand-ink"
+                              : "border-hairline text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {ls.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div>

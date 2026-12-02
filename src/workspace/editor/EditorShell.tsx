@@ -340,7 +340,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                         type="button"
                         title="Rename"
                         onClick={() => setRenaming(true)}
-                        className="-mx-1 max-w-[28vw] truncate rounded px-1 py-0.5 font-display text-[13px] font-semibold tracking-tight text-foreground outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
+                        className="-mx-1 max-w-[28vw] truncate rounded px-1.5 py-0.5 font-editorial text-[19px] leading-none font-normal tracking-tight text-foreground outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {title}
                       </button>

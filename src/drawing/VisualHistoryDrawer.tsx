@@ -125,7 +125,7 @@ export function VisualHistoryDrawer({
                 <SnapshotMiniPreview sceneData={snap.sceneData} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] font-medium text-foreground">{snap.label}</div>
-                  <div className="text-[10.5px] text-muted-foreground">
+                  <div className="type-meta text-muted-foreground">
                     {new Date(snap.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ·{" "}
                     {snap.sceneData.elements.length} objs
                   </div>
