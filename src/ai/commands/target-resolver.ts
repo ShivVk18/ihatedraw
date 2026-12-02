@@ -116,8 +116,11 @@ export function resolveTarget(
   if (query.kind === "by_name" && query.name) {
     const needle = normalizeLabel(query.name).toLowerCase();
     // Exclude bound text child when its parent shape is already in `visible`
+    const visibleIds = new Set(visible.map((v) => v.id));
     const candidates = visible.filter((el) => {
-      if (el.type === "text" && "containerId" in el && el.containerId) return false;
+      if (el.type === "text" && "containerId" in el && el.containerId && visibleIds.has(el.containerId)) {
+        return false;
+      }
       const lbl = getElementDisplayLabel(el, visible).toLowerCase();
       return lbl.includes(needle);
     });
