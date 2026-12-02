@@ -10,16 +10,12 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
     "setup": "prisma migrate deploy && prisma generate && node scripts/copy-excalidraw-assets.mjs",
-    "postinstall": "node scripts/copy-excalidraw-assets.mjs",
-    "test:e2e": "playwright test",
-    "db:seed": "tsx prisma/seed.ts"
+    "postinstall": "node scripts/copy-excalidraw-assets.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
