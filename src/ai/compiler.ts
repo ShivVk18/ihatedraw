@@ -352,6 +352,18 @@ export function compileStructuredDiagram(
       maxRy = Math.max(maxRy, ry);
     }
 
+    const startPt = absPts[0]!;
+    const endPt = absPts[absPts.length - 1]!;
+    const clamp01 = (v: number) => Math.max(0, Math.min(1, Number(v.toFixed(3))));
+    const startFixedPoint: [number, number] = [
+      clamp01((startPt.x - fromNode.x) / Math.max(1, fromNode.width)),
+      clamp01((startPt.y - fromNode.y) / Math.max(1, fromNode.height)),
+    ];
+    const endFixedPoint: [number, number] = [
+      clamp01((endPt.x - toNode.x) / Math.max(1, toNode.width)),
+      clamp01((endPt.y - toNode.y) / Math.max(1, toNode.height)),
+    ];
+
     const arrowEl: Record<string, unknown> = {
       ...baseProps(
         arrowId,
@@ -364,8 +376,8 @@ export function compileStructuredDiagram(
       strokeStyle: edge.style ?? "solid",
       points: relPts,
       lastCommittedPoint: null,
-      startBinding: { elementId: fromExId, focus: 0, gap: 4 },
-      endBinding: { elementId: toExId, focus: 0, gap: 4 },
+      startBinding: { elementId: fromExId, focus: 0, gap: 4, fixedPoint: startFixedPoint },
+      endBinding: { elementId: toExId, focus: 0, gap: 4, fixedPoint: endFixedPoint },
       startArrowhead: null,
       endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
       elbowed: relPts.length > 2,

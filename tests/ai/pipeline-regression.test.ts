@@ -496,6 +496,26 @@ describe("StreamingConstructionSession reconciliation", () => {
     expect(lpEl.y).toBeLessThan(asEl.y);
     expect(asEl.y).toBeLessThan(vcEl.y);
     expect(vcEl.y).toBeLessThan(dbEl.y);
+
+    // Also verify layerless Authentication Flowchart (no explicit layer hints)
+    const layerlessAuth: AINode[] = [
+      { id: "u", label: "User", shape: "ellipse" },
+      { id: "lp", label: "Login Page", shape: "rectangle" },
+      { id: "as", label: "Authentication Service", shape: "rectangle" },
+      { id: "vc", label: "Validate Credentials", shape: "diamond" },
+      { id: "db", label: "Dashboard", shape: "rectangle" },
+      { id: "err", label: "Error Message", shape: "rectangle" },
+    ];
+    const { elkOut: layerlessOut } = await verifyFixture(
+      "08-auth-flowchart-layerless",
+      layerlessAuth,
+      authEdges,
+    );
+    expect(layerlessOut.nodes.get("u")!.y).toBeLessThan(layerlessOut.nodes.get("lp")!.y);
+    expect(layerlessOut.nodes.get("lp")!.y).toBeLessThan(layerlessOut.nodes.get("as")!.y);
+    expect(layerlessOut.nodes.get("as")!.y).toBeLessThan(layerlessOut.nodes.get("vc")!.y);
+    expect(layerlessOut.nodes.get("vc")!.y).toBeLessThan(layerlessOut.nodes.get("db")!.y);
+    expect(layerlessOut.nodes.get("vc")!.y).toBeLessThan(layerlessOut.nodes.get("err")!.y);
   });
 
   it("9. Multiple independent diagrams on one canvas (Auth + Order Processing + 3rd diagram)", async () => {

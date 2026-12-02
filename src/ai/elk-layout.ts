@@ -62,10 +62,10 @@ export function inferArchitectureLayer(node: LayoutNodeInput): AIArchitectureLay
   if (node.layer) return node.layer;
   const text = `${node.label} ${node.description ?? ""}`.toLowerCase();
 
-  if (/\b(client|browser|web\s*app|mobile|ios|android|user|frontend|spa|ui|login\s*page|sign\s*in|signup)\b/.test(text)) {
+  if (/\b(client|browser|web\s*app|mobile|ios|android|user|frontend|spa|ui)\b/.test(text)) {
     return "client";
   }
-  if (/\b(gateway|cdn|load\s*balancer|proxy|nginx|ingress|waf|cloudflare|edge)\b/.test(text)) {
+  if (/\b(gateway|cdn|load\s*balancer|proxy|nginx|ingress|waf|cloudflare|edge|login\s*page|sign\s*in|signup)\b/.test(text)) {
     return "gateway";
   }
   if (/\b(redis|cache|postgres|mysql|mongo|dynamo|s3|storage|database|db|warehouse|elastic|bucket|sql|dashboard|error|failure|success|result)\b/.test(text)) {
@@ -385,10 +385,10 @@ export async function layoutAndRouteWithElk(
       "elk.direction": isHorizontal ? "RIGHT" : "DOWN",
       "elk.edgeRouting": "ORTHOGONAL",
       "elk.hierarchyHandling": useCompoundHierarchy ? "INCLUDE_CHILDREN" : "SEPARATE_CHILDREN",
-      "elk.spacing.nodeNode": "56",
-      "elk.spacing.edgeNode": "32",
-      "elk.spacing.edgeEdge": "20",
-      "elk.layered.spacing.nodeNodeBetweenLayers": "80",
+      "elk.spacing.nodeNode": "64",
+      "elk.spacing.edgeNode": "36",
+      "elk.spacing.edgeEdge": "22",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "88",
       "elk.layered.spacing.edgeNodeBetweenLayers": "36",
       "elk.layered.spacing.edgeEdgeBetweenLayers": "22",
       "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
