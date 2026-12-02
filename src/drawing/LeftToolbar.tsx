@@ -3,11 +3,12 @@
 import { useState } from "react";
 import {
   ArrowUpRight,
-  ChevronRight,
   Circle,
   Diamond,
+  Eraser,
   FolderKanban,
   Hand,
+  Highlighter,
   Image as ImageIcon,
   Layers,
   Minus,
@@ -15,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  Spline,
   Square,
   Type,
   Wand2,
@@ -33,29 +35,30 @@ export type CanvasToolType =
   | "selection"
   | "hand"
   | "freedraw"
+  | "marker"
+  | "eraser"
   | "rectangle"
   | "ellipse"
   | "diamond"
-  | "arrow"
-  | "text"
-  | "image"
   | "line"
-  | "frame"
-  | "eraser"
-  | "laser";
+  | "arrow"
+  | "connector"
+  | "text"
+  | "image";
 
-type ShapeSubTool = "rectangle" | "ellipse" | "diamond" | "line";
+type GeometrySubTool = "rectangle" | "ellipse" | "diamond" | "line" | "arrow";
 
-const SHAPE_TOOLS: Array<{
-  type: ShapeSubTool;
+const GEOMETRY_TOOLS: Array<{
+  type: GeometrySubTool;
   label: string;
   shortcut: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
   { type: "rectangle", label: "Rectangle", shortcut: "R", icon: Square },
-  { type: "ellipse", label: "Circle", shortcut: "O", icon: Circle },
+  { type: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
   { type: "diamond", label: "Diamond", shortcut: "D", icon: Diamond },
   { type: "line", label: "Line", shortcut: "L", icon: Minus },
+  { type: "arrow", label: "Arrow", shortcut: "A", icon: ArrowUpRight },
 ];
 
 export interface LeftToolbarProps {
@@ -72,16 +75,7 @@ export interface LeftToolbarProps {
   readOnly?: boolean;
 }
 
-function RailSectionLabel({ label, compact }: { label: string; compact: boolean }) {
-  if (compact) return <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />;
-  return (
-    <div className="px-2.5 pt-2 pb-1 text-[10px] font-semibold tracking-wider text-faint uppercase">
-      {label}
-    </div>
-  );
-}
-
-function RailToolButton({
+function InstrumentButton({
   label,
   shortcut,
   active,
@@ -97,7 +91,7 @@ function RailToolButton({
   compact: boolean;
   accent?: boolean;
   onClick: () => void;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   testId?: string;
 }) {
   const btn = (
@@ -108,22 +102,29 @@ function RailToolButton({
       data-testid={testId}
       onClick={onClick}
       className={cn(
-        "relative flex h-8 w-full items-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative flex h-8 w-full items-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring",
         compact ? "justify-center px-0" : "justify-between px-2.5",
         active
           ? accent
             ? "bg-brand-soft text-brand-ink font-medium"
-            : "bg-sunken/85 text-foreground font-medium"
-          : "text-muted-foreground hover:bg-sunken/50 hover:text-foreground",
+            : "bg-sunken text-foreground font-medium"
+          : "text-muted-foreground hover:bg-sunken/60 hover:text-foreground",
       )}
     >
       {active && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 bg-brand" />}
-      <span className="flex min-w-0 items-center gap-2.5">
-        <Icon className={cn("size-4 shrink-0", active && !accent && "text-foreground", active && accent && "text-brand-ink")} />
-        {!compact && <span className="truncate text-[12.5px]">{label}</span>}
+      <span className="flex min-w-0 items-center gap-2">
+        <Icon
+          strokeWidth={1.5}
+          className={cn(
+            "size-4 shrink-0",
+            active && !accent && "text-foreground",
+            active && accent && "text-brand-ink",
+          )}
+        />
+        {!compact && <span className="truncate text-[12px]">{label}</span>}
       </span>
       {!compact && shortcut && (
-        <span className="ml-2 shrink-0 font-mono text-[10px] text-faint">{shortcut}</span>
+        <span className="ml-1.5 shrink-0 font-mono text-[10px] text-faint">{shortcut}</span>
       )}
     </button>
   );
@@ -154,27 +155,26 @@ export function LeftToolbar({
   onToggleCompact,
   readOnly = false,
 }: LeftToolbarProps) {
-  const [lastShape, setLastShape] = useState<ShapeSubTool>("rectangle");
+  const [lastGeom, setLastGeom] = useState<GeometrySubTool>("rectangle");
 
-  const activeShapeItem =
-    SHAPE_TOOLS.find((s) => s.type === activeTool) ??
-    SHAPE_TOOLS.find((s) => s.type === lastShape) ??
-    SHAPE_TOOLS[0];
-  const isShapeActive = SHAPE_TOOLS.some((s) => s.type === activeTool);
+  const activeGeomItem =
+    GEOMETRY_TOOLS.find((g) => g.type === activeTool) ??
+    GEOMETRY_TOOLS.find((g) => g.type === lastGeom) ??
+    GEOMETRY_TOOLS[0];
+  const isGeomActive = GEOMETRY_TOOLS.some((g) => g.type === activeTool);
 
   return (
     <nav
-      aria-label="Drawing tools"
+      aria-label="Drawing instruments"
       data-testid="left-toolbar"
       className={cn(
         "z-10 flex h-full shrink-0 flex-col justify-between border-r border-hairline bg-surface select-none transition-[width] duration-150",
-        compact ? "w-12" : "w-[172px]",
+        compact ? "w-11" : "w-[152px]",
       )}
     >
-      <div className="flex flex-col overflow-y-auto py-1.5">
+      <div className="flex flex-col overflow-y-auto py-1">
         {/* Navigation */}
-        {!compact && <RailSectionLabel label="Navigate" compact={compact} />}
-        <RailToolButton
+        <InstrumentButton
           label="Select"
           shortcut="V"
           icon={MousePointer2}
@@ -182,8 +182,8 @@ export function LeftToolbar({
           compact={compact}
           onClick={() => onSelectTool("selection")}
         />
-        <RailToolButton
-          label="Hand"
+        <InstrumentButton
+          label="Pan"
           shortcut="H"
           icon={Hand}
           active={activeTool === "hand"}
@@ -193,82 +193,95 @@ export function LeftToolbar({
 
         {!readOnly && (
           <>
-            <RailSectionLabel label="Create" compact={compact} />
-            <RailToolButton
-              label="Draw"
+            <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />
+
+            {/* Drawing */}
+            <InstrumentButton
+              label="Pen"
               shortcut="P"
               icon={Pencil}
               active={activeTool === "freedraw"}
               compact={compact}
               onClick={() => onSelectTool("freedraw")}
             />
+            <InstrumentButton
+              label="Marker"
+              shortcut="M"
+              icon={Highlighter}
+              active={activeTool === "marker"}
+              compact={compact}
+              onClick={() => onSelectTool("marker")}
+            />
+            <InstrumentButton
+              label="Eraser"
+              shortcut="E"
+              icon={Eraser}
+              active={activeTool === "eraser"}
+              compact={compact}
+              onClick={() => onSelectTool("eraser")}
+            />
 
+            <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />
+
+            {/* Geometry */}
             <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      aria-label="Shapes"
-                      aria-pressed={isShapeActive}
+                      aria-label="Geometry"
+                      aria-pressed={isGeomActive}
                       className={cn(
-                        "relative flex h-8 w-full items-center transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "relative flex h-8 w-full items-center transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring",
                         compact ? "justify-center px-0" : "justify-between px-2.5",
-                        isShapeActive
-                          ? "bg-sunken/85 font-medium text-foreground"
-                          : "text-muted-foreground hover:bg-sunken/50 hover:text-foreground",
+                        isGeomActive
+                          ? "bg-sunken font-medium text-foreground"
+                          : "text-muted-foreground hover:bg-sunken/60 hover:text-foreground",
                       )}
                     >
-                      {isShapeActive && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 bg-brand" />}
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <activeShapeItem.icon className="size-4 shrink-0" />
-                        {!compact && <span className="truncate text-[12.5px]">Shapes</span>}
+                      {isGeomActive && <span aria-hidden className="absolute inset-y-1 left-0 w-0.5 bg-brand" />}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <activeGeomItem.icon strokeWidth={1.5} className="size-4 shrink-0" />
+                        {!compact && <span className="truncate text-[12px]">{activeGeomItem.label}</span>}
                       </span>
                       {!compact && (
-                        <span className="ml-1 flex items-center gap-0.5 text-faint">
-                          <span className="font-mono text-[10px]">{activeShapeItem.shortcut}</span>
-                          <ChevronRight className="size-3" />
-                        </span>
+                        <span className="ml-1.5 font-mono text-[10px] text-faint">{activeGeomItem.shortcut}</span>
                       )}
                     </button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
                 {compact && (
                   <TooltipContent side="right" className="flex items-center gap-2">
-                    <span>Shapes ({activeShapeItem.label})</span>
-                    <span className="kbd">{activeShapeItem.shortcut}</span>
+                    <span>Geometry · {activeGeomItem.label}</span>
+                    <span className="kbd">{activeGeomItem.shortcut}</span>
                   </TooltipContent>
                 )}
               </Tooltip>
               <DropdownMenuContent side="right" align="start" className="w-40">
-                {SHAPE_TOOLS.map((shape) => {
-                  const Icon = shape.icon;
+                {GEOMETRY_TOOLS.map((g) => {
+                  const Icon = g.icon;
                   return (
                     <DropdownMenuItem
-                      key={shape.type}
+                      key={g.type}
                       onSelect={() => {
-                        setLastShape(shape.type);
-                        onSelectTool(shape.type);
+                        setLastGeom(g.type);
+                        onSelectTool(g.type);
                       }}
                     >
                       <Icon className="size-4" />
-                      <span>{shape.label}</span>
-                      <DropdownMenuShortcut>{shape.shortcut}</DropdownMenuShortcut>
+                      <span>{g.label}</span>
+                      <DropdownMenuShortcut>{g.shortcut}</DropdownMenuShortcut>
                     </DropdownMenuItem>
                   );
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <RailToolButton
-              label="Connector"
-              shortcut="A"
-              icon={ArrowUpRight}
-              active={activeTool === "arrow"}
-              compact={compact}
-              onClick={() => onSelectTool("arrow")}
-            />
-            <RailToolButton
+            <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />
+
+            {/* Content */}
+            <InstrumentButton
               label="Text"
               shortcut="T"
               icon={Type}
@@ -276,7 +289,7 @@ export function LeftToolbar({
               compact={compact}
               onClick={() => onSelectTool("text")}
             />
-            <RailToolButton
+            <InstrumentButton
               label="Image"
               shortcut="9"
               icon={ImageIcon}
@@ -284,9 +297,19 @@ export function LeftToolbar({
               compact={compact}
               onClick={() => onSelectTool("image")}
             />
+            <InstrumentButton
+              label="Connector"
+              shortcut="C"
+              icon={Spline}
+              active={activeTool === "connector"}
+              compact={compact}
+              onClick={() => onSelectTool("connector")}
+            />
 
-            <RailSectionLabel label="Intelligence" compact={compact} />
-            <RailToolButton
+            <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />
+
+            {/* Intelligence */}
+            <InstrumentButton
               label="AI Create"
               shortcut="⌘J"
               icon={Wand2}
@@ -299,8 +322,10 @@ export function LeftToolbar({
           </>
         )}
 
-        <RailSectionLabel label="Organize" compact={compact} />
-        <RailToolButton
+        <div aria-hidden className="mx-2 my-1 h-px bg-hairline" />
+
+        {/* Organization */}
+        <InstrumentButton
           label="Layers"
           icon={Layers}
           active={layersOpen}
@@ -308,7 +333,7 @@ export function LeftToolbar({
           onClick={onToggleLayers}
         />
         {!readOnly && (
-          <RailToolButton
+          <InstrumentButton
             label="Assets"
             icon={FolderKanban}
             active={assetsOpen}
@@ -318,19 +343,19 @@ export function LeftToolbar({
         )}
       </div>
 
-      {/* Rail density toggle */}
+      {/* Compact / Expanded toggle */}
       <div className="border-t border-hairline p-1">
         <button
           type="button"
-          aria-label={compact ? "Expand toolbar" : "Collapse toolbar"}
+          aria-label={compact ? "Expand toolbar" : "Compact toolbar"}
           onClick={onToggleCompact}
           className={cn(
-            "flex h-7 w-full items-center rounded-md text-muted-foreground transition-colors hover:bg-sunken/70 hover:text-foreground",
-            compact ? "justify-center" : "gap-2 px-2 text-[11.5px]",
+            "flex h-7 w-full items-center text-muted-foreground transition-colors hover:bg-sunken/70 hover:text-foreground",
+            compact ? "justify-center" : "gap-2 px-2 text-[11px]",
           )}
         >
           {compact ? <PanelLeftOpen className="size-3.5" /> : <PanelLeftClose className="size-3.5" />}
-          {!compact && <span>Compact rail</span>}
+          {!compact && <span>Icon rail</span>}
         </button>
       </div>
     </nav>

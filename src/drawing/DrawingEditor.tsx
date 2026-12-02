@@ -413,6 +413,21 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const handleSelectTool = useCallback((tool: CanvasToolType) => {
       const ex = apiRef.current;
       if (!ex) return;
+      if (tool === "marker") {
+        ex.updateScene({ appState: { currentItemStrokeWidth: 4, currentItemOpacity: 60 } });
+        ex.setActiveTool({ type: "freedraw" });
+        setActiveTool("marker");
+        return;
+      }
+      if (tool === "connector") {
+        ex.updateScene({ appState: { currentItemArrowType: "elbow" as never } });
+        ex.setActiveTool({ type: "arrow" });
+        setActiveTool("connector");
+        return;
+      }
+      if (tool === "freedraw") {
+        ex.updateScene({ appState: { currentItemStrokeWidth: 2, currentItemOpacity: 100 } });
+      }
       ex.setActiveTool({ type: tool as never });
     }, []);
 
