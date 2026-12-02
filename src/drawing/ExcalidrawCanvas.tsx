@@ -44,15 +44,17 @@ const Excalidraw = dynamic(
   { ssr: false, loading: () => <div className="paper-dots h-full w-full animate-pulse" /> },
 );
 
+export type GridStyle = "crosshair" | "dots" | "lines" | "none";
+
 export type ExcalidrawCanvasProps = Pick<
   ExcalidrawProps,
   "initialData" | "onChange" | "excalidrawAPI" | "name" | "viewModeEnabled"
 > & {
   theme: "light" | "dark";
-  gridStyle?: "dots" | "lines" | "none";
+  gridStyle?: GridStyle;
 };
 
-export function ExcalidrawCanvas({ theme, gridStyle = "dots", ...props }: ExcalidrawCanvasProps) {
+export function ExcalidrawCanvas({ theme, gridStyle = "crosshair", ...props }: ExcalidrawCanvasProps) {
   return (
     <div className="ihd-canvas h-full w-full" data-grid={gridStyle} data-testid="excalidraw-host">
       <Excalidraw

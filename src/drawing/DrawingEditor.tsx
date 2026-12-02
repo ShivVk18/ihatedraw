@@ -29,7 +29,7 @@ import { SaveConflictError, SaveQueue, type SaveStatus } from "./save-queue";
 import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
-import { ExcalidrawCanvas } from "./ExcalidrawCanvas";
+import { ExcalidrawCanvas, type GridStyle } from "./ExcalidrawCanvas";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
@@ -127,8 +127,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
     const [assetsOpen, setAssetsOpen] = useState(false);
-    const [compactRail, setCompactRail] = useState(false);
-    const [gridStyle, setGridStyle] = useState<"dots" | "lines" | "none">("dots");
+    const [compactRail, setCompactRail] = useState(true);
+    const [gridStyle, setGridStyle] = useState<GridStyle>("crosshair");
+    const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
     const [snapToGrid, setSnapToGrid] = useState(true);
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
@@ -340,8 +341,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const initialData = useMemo<ExcalidrawInitialDataState>(
       () => ({
         elements: drawing.sceneData.elements as unknown as ExcalidrawElement[],
-        // New drawings start on a transparent/dotted warm sheet; stored drawings keep whatever they saved.
-        appState: { viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND, ...(drawing.sceneData.appState as Partial<AppState>) },
+        // Default to neutral graphite stroke on warm drafting paper.
+        appState: {
+          viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
+          currentItemStrokeColor: "#262421",
+          currentItemRoughness: 0,
+          ...(drawing.sceneData.appState as Partial<AppState>),
+        },
         files: Array.isArray(initialFiles)
           ? Object.fromEntries(initialFiles.map((f) => [f.id, f]))
           : initialFiles,
@@ -631,147 +637,158 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [canvasElements, selectedIds],
     );
 
+    const cycleGrid = useCallback(() => {
+      const order: GridStyle[] = ["crosshair", "dots", "lines", "none"];
+      setGridStyle((prev) => order[(order.indexOf(prev) + 1) % order.length]);
+    }, []);
+
     return (
-      <div className="flex h-full w-full overflow-hidden bg-background" data-mode={canvasMode}>
-        <LeftToolbar
-          activeTool={activeTool}
-          onSelectTool={handleSelectTool}
-          aiOpen={aiOpen}
-          onToggleAi={() => onToggleAi?.()}
-          layersOpen={layersOpen}
-          onToggleLayers={() => {
-            setLayersOpen((v) => !v);
-            setInspectorTab("layers");
-          }}
-          assetsOpen={assetsOpen}
-          onToggleAssets={() => setAssetsOpen((v) => !v)}
-          compact={compactRail}
-          onToggleCompact={() => setCompactRail((v) => !v)}
-          readOnly={readOnly}
-        />
-
-        <div
-          className="relative min-w-0 flex-1 h-full"
-          onPointerMove={(e) => {
-            if (!collabRef.current) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            collabRef.current.updateCursor({
-              x: Math.round(e.clientX - rect.left),
-              y: Math.round(e.clientY - rect.top),
-            });
-          }}
-          onPointerLeave={() => {
-            collabRef.current?.updateCursor(null);
-          }}
-        >
-          <ExcalidrawCanvas
-            excalidrawAPI={(a) => {
-              apiRef.current = a;
+      <div className="flex h-full w-full flex-col overflow-hidden bg-background" data-mode={canvasMode}>
+        <div className="flex min-h-0 flex-1 overflow-hidden">
+          <LeftToolbar
+            activeTool={activeTool}
+            onSelectTool={handleSelectTool}
+            aiOpen={aiOpen}
+            onToggleAi={() => onToggleAi?.()}
+            layersOpen={layersOpen}
+            onToggleLayers={() => {
+              setLayersOpen((v) => !v);
+              setInspectorTab("layers");
             }}
-            initialData={initialData}
-            onChange={handleChange}
-            theme={theme}
+            assetsOpen={assetsOpen}
+            onToggleAssets={() => setAssetsOpen((v) => !v)}
+            compact={compactRail}
+            onToggleCompact={() => setCompactRail((v) => !v)}
+            readOnly={readOnly}
+          />
+
+          <div
+            className="relative min-w-0 flex-1 h-full"
+            onPointerMove={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const pos = {
+                x: Math.round(e.clientX - rect.left),
+                y: Math.round(e.clientY - rect.top),
+              };
+              setCursorPos(pos);
+              collabRef.current?.updateCursor(pos);
+            }}
+            onPointerLeave={() => {
+              setCursorPos(null);
+              collabRef.current?.updateCursor(null);
+            }}
+          >
+            <ExcalidrawCanvas
+              excalidrawAPI={(a) => {
+                apiRef.current = a;
+              }}
+              initialData={initialData}
+              onChange={handleChange}
+              theme={theme}
+              gridStyle={gridStyle}
+              name={drawing.title}
+              viewModeEnabled={readOnly}
+            />
+
+            <AssetsPopover
+              open={assetsOpen && !readOnly}
+              onInsertElements={(els) => {
+                handleApplyAiElements(els, "append");
+                setAssetsOpen(false);
+              }}
+              onClose={() => setAssetsOpen(false)}
+            />
+
+            <SelectionBar
+              selectedElements={selectedElements}
+              readOnly={readOnly}
+              onEditProperties={() => setInspectorTab("properties")}
+              onDuplicateSelected={handleDuplicateSelected}
+              onReorderSelected={handleReorderSelected}
+              onToggleLockSelected={handleToggleLockSelected}
+              onDeleteSelected={handleDeleteSelected}
+              onAiAction={(action, presetPrompt) => {
+                setAiInitialMode(action);
+                setAiInitialPrompt(presetPrompt);
+                if (onAiContextAction) onAiContextAction(action, selectedElements);
+                else if (!aiOpen) onToggleAi?.();
+              }}
+            />
+
+            <AIStudioPanel
+              key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
+              open={aiOpen && !readOnly}
+              initialMode={aiInitialMode}
+              initialPrompt={aiInitialPrompt}
+              selectedElements={selectedElements}
+              onClose={() => onToggleAi?.()}
+              onApplyElements={handleApplyAiElements}
+              onRemoveElementsById={handleRemoveElementsById}
+            />
+
+            <AICommandPalette
+              open={aiPaletteOpen && !readOnly}
+              hasSelection={selectedElements.length > 0}
+              onOpenChange={setAiPaletteOpen}
+              onRunCommand={(mode, presetPrompt) => {
+                setAiInitialMode(mode);
+                setAiInitialPrompt(presetPrompt);
+                if (!aiOpen) onToggleAi?.();
+              }}
+            />
+
+            <LiveCursors peers={peers} />
+          </div>
+
+          <RightInspector
+            selectedElements={selectedElements}
+            allElements={canvasElements}
+            layersOpen={layersOpen}
+            activeTab={inspectorTab}
             gridStyle={gridStyle}
-            name={drawing.title}
-            viewModeEnabled={readOnly}
-          />
-
-          <AssetsPopover
-            open={assetsOpen && !readOnly}
-            onInsertElements={(els) => {
-              handleApplyAiElements(els, "append");
-              setAssetsOpen(false);
+            snapToGrid={snapToGrid}
+            onGridStyleChange={setGridStyle}
+            onSnapToGridChange={(snap) => {
+              setSnapToGrid(snap);
+              apiRef.current?.updateScene({ appState: { objectsSnapModeEnabled: snap } });
             }}
-            onClose={() => setAssetsOpen(false)}
-          />
-
-          <SelectionBar
-            selectedElements={selectedElements}
-            readOnly={readOnly}
-            onEditProperties={() => setInspectorTab("properties")}
-            onDuplicateSelected={handleDuplicateSelected}
+            onTabChange={setInspectorTab}
+            onCloseLayers={() => setLayersOpen(false)}
+            onUpdateSelected={handleUpdateSelected}
             onReorderSelected={handleReorderSelected}
-            onToggleLockSelected={handleToggleLockSelected}
-            onDeleteSelected={handleDeleteSelected}
-            onAiAction={(action, presetPrompt) => {
-              setAiInitialMode(action);
-              setAiInitialPrompt(presetPrompt);
-              if (onAiContextAction) onAiContextAction(action, selectedElements);
-              else if (!aiOpen) onToggleAi?.();
-            }}
-          />
-
-          <AIStudioPanel
-            key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
-            open={aiOpen && !readOnly}
-            initialMode={aiInitialMode}
-            initialPrompt={aiInitialPrompt}
-            selectedElements={selectedElements}
-            onClose={() => onToggleAi?.()}
-            onApplyElements={handleApplyAiElements}
-            onRemoveElementsById={handleRemoveElementsById}
-          />
-
-          <AICommandPalette
-            open={aiPaletteOpen && !readOnly}
-            hasSelection={selectedElements.length > 0}
-            onOpenChange={setAiPaletteOpen}
-            onRunCommand={(mode, presetPrompt) => {
-              setAiInitialMode(mode);
-              setAiInitialPrompt(presetPrompt);
-              if (!aiOpen) onToggleAi?.();
-            }}
-          />
-
-          <LiveCursors peers={peers} />
-
-          <CanvasControls
-            zoom={zoom}
-            elements={canvasElements}
-            onZoomIn={() => handleZoomDelta(0.15)}
-            onZoomOut={() => handleZoomDelta(-0.15)}
-            onZoomReset={handleZoomReset}
-            onFitToContent={handleFitToContent}
+            onAlignSelected={handleAlignSelected}
+            onDistributeSelected={handleDistributeSelected}
+            onSelectElement={handleSelectLayerElement}
+            onApplyAiElements={handleApplyAiElements}
             readOnly={readOnly}
+          />
+
+          <VisualHistoryDrawer
+            open={historyOpen}
+            drawingId={drawingId}
+            getCurrentScene={() => {
+              const s = currentScene();
+              return s ? toSceneData(s.elements, s.appState) : null;
+            }}
+            onRestoreSnapshot={(sceneData) => {
+              apiRef.current?.updateScene({
+                elements: sceneData.elements as unknown as ExcalidrawElement[],
+              });
+            }}
+            onClose={() => onCloseHistory?.()}
           />
         </div>
 
-        <RightInspector
-          selectedElements={selectedElements}
-          allElements={canvasElements}
-          layersOpen={layersOpen}
-          activeTab={inspectorTab}
+        <CanvasControls
+          zoom={zoom}
+          elements={canvasElements}
+          cursorPos={cursorPos}
           gridStyle={gridStyle}
-          snapToGrid={snapToGrid}
-          onGridStyleChange={setGridStyle}
-          onSnapToGridChange={(snap) => {
-            setSnapToGrid(snap);
-            apiRef.current?.updateScene({ appState: { objectsSnapModeEnabled: snap } });
-          }}
-          onTabChange={setInspectorTab}
-          onCloseLayers={() => setLayersOpen(false)}
-          onUpdateSelected={handleUpdateSelected}
-          onReorderSelected={handleReorderSelected}
-          onAlignSelected={handleAlignSelected}
-          onDistributeSelected={handleDistributeSelected}
-          onSelectElement={handleSelectLayerElement}
-          onApplyAiElements={handleApplyAiElements}
-          readOnly={readOnly}
-        />
-
-        <VisualHistoryDrawer
-          open={historyOpen}
-          drawingId={drawingId}
-          getCurrentScene={() => {
-            const s = currentScene();
-            return s ? toSceneData(s.elements, s.appState) : null;
-          }}
-          onRestoreSnapshot={(sceneData) => {
-            apiRef.current?.updateScene({
-              elements: sceneData.elements as unknown as ExcalidrawElement[],
-            });
-          }}
-          onClose={() => onCloseHistory?.()}
+          onCycleGrid={cycleGrid}
+          onZoomIn={() => handleZoomDelta(0.15)}
+          onZoomOut={() => handleZoomDelta(-0.15)}
+          onZoomReset={handleZoomReset}
+          onFitToContent={handleFitToContent}
         />
       </div>
     );

@@ -22,6 +22,7 @@ import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import type { GridStyle } from "./ExcalidrawCanvas";
 import { cn } from "@/lib/utils";
 import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
 import { generateStructuredDiagram } from "@/ai/providers";
@@ -57,9 +58,9 @@ export interface RightInspectorProps {
   allElements: readonly ExcalidrawElement[];
   layersOpen: boolean;
   activeTab: InspectorTab;
-  gridStyle: "dots" | "lines" | "none";
+  gridStyle: GridStyle;
   snapToGrid: boolean;
-  onGridStyleChange: (style: "dots" | "lines" | "none") => void;
+  onGridStyleChange: (style: GridStyle) => void;
   onSnapToGridChange: (snap: boolean) => void;
   onTabChange: (tab: InspectorTab) => void;
   onCloseLayers: () => void;
@@ -256,20 +257,20 @@ export function RightInspector({
             <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
               <Grid3X3 className="size-3.5" /> Paper Grid
             </div>
-            <div className="grid grid-cols-3 gap-1">
-              {(["dots", "lines", "none"] as const).map((style) => (
+            <div className="grid grid-cols-4 gap-1">
+              {(["crosshair", "dots", "lines", "none"] as const).map((style) => (
                 <button
                   key={style}
                   type="button"
                   onClick={() => onGridStyleChange(style)}
                   className={cn(
-                    "h-7 rounded border text-[11px] font-medium capitalize",
+                    "h-7 rounded border text-[10.5px] font-medium capitalize",
                     gridStyle === style
                       ? "border-brand bg-brand-soft text-brand-ink"
                       : "border-hairline text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  {style}
+                  {style === "crosshair" ? "Cross" : style}
                 </button>
               ))}
             </div>
