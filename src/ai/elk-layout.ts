@@ -146,6 +146,33 @@ export function computeBoundaryOrthogonalRoute(
     const sy = goingDown ? from.y + from.height : from.y;
     const ty = goingDown ? to.y : to.y + to.height;
 
+    // Feedback / upward back-edge: route cleanly around the outer right or left channel
+    // so it never cuts back vertically through intermediate nodes.
+    if (!goingDown) {
+      const bandMinY = Math.min(from.y, to.y) - 10;
+      const bandMaxY = Math.max(from.y + from.height, to.y + to.height) + 10;
+      const inBand = obstacles.filter(
+        (obs) => obs.y + obs.height >= bandMinY && obs.y <= bandMaxY,
+      );
+      const outerRightX = Math.max(...inBand.map((o) => o.x + o.width), from.x + from.width, to.x + to.width) + 38;
+      const outerLeftX = Math.min(...inBand.map((o) => o.x), from.x, to.x) - 38;
+      const useRight = Math.abs(fromCx - outerRightX) <= Math.abs(fromCx - outerLeftX);
+      const laneX = useRight ? outerRightX : outerLeftX;
+      const startSideX = useRight ? from.x + from.width : from.x;
+      const endSideX = useRight ? to.x + to.width : to.x;
+      const startY = Math.round(fromCy + sourcePortOffset);
+      const endY = Math.round(toCy + targetPortOffset);
+      const outerRoute = [
+        { x: startSideX, y: startY },
+        { x: laneX, y: startY },
+        { x: laneX, y: endY },
+        { x: endSideX, y: endY },
+      ];
+      if (!routeHitsAnyObstacle(outerRoute, from.id, to.id, obstacles)) {
+        return outerRoute;
+      }
+    }
+
     if (Math.abs(sx - tx) < 4) {
       const straight = [
         { x: sx, y: sy },

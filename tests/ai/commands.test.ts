@@ -384,7 +384,24 @@ describe("CanvasCommandExecutor", () => {
       classifyPromptIntent("Add Rate Limiter between Authentication Service and Validate Credentials."),
     ).toBe("EDIT_COMMAND");
 
-    // A. Rename Login Page -> Sign In (supports "to" and "as"; edges & node geometry untouched by reference)
+    // A. Rename Login Page -> Sign In (only label changes; every ID, edge, position, style, ownership identical)
+    const snapshotFullGraph = () =>
+      h.getElements().map((e) => ({
+        id: e.id,
+        type: e.type,
+        x: e.x,
+        y: e.y,
+        width: e.width,
+        height: e.height,
+        backgroundColor: e.backgroundColor,
+        strokeColor: e.strokeColor,
+        groupIds: e.groupIds,
+        points: (e as unknown as { points?: number[][] }).points,
+        startBinding: (e as unknown as { startBinding?: unknown }).startBinding,
+        endBinding: (e as unknown as { endBinding?: unknown }).endBinding,
+        text: (e as unknown as { text?: string }).text,
+      }));
+    const beforeGraph = snapshotFullGraph();
     const edgesBeforeRename = snapshotEdges();
     const arrowRefsBefore = h.getElements().filter((e) => e.type === "arrow");
     const lpBefore = h.getElements().find((e) => e.id === "lp")!;
@@ -401,6 +418,16 @@ describe("CanvasCommandExecutor", () => {
     });
     const renameRes = await h.executor.execute(renameCmd!);
     expect(renameRes.status).toBe("executed");
+    const afterGraph = snapshotFullGraph();
+    expect(afterGraph.filter((e) => e.type === "arrow")).toHaveLength(6);
+    for (let i = 0; i < beforeGraph.length; i++) {
+      if (beforeGraph[i]!.id === "lp_txt") {
+        expect(afterGraph[i]!.text).toBe("Sign In");
+        expect({ ...afterGraph[i]!, text: beforeGraph[i]!.text }).toEqual(beforeGraph[i]!);
+      } else {
+        expect(afterGraph[i]).toEqual(beforeGraph[i]);
+      }
+    }
     const lpAfter = h.getElements().find((e) => e.id === "lp")!;
     expect(lpAfter).toBe(lpBefore);
     expect(lpAfter.x).toBe(lpBefore.x);
