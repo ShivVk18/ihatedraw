@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { CanvasCommandExecutor, type CanvasSceneAdapter } from "@/ai/commands/executor";
-import { parseDeterministicCommand } from "@/ai/commands/local-parser";
+import { classifyPromptIntent, parseDeterministicCommand } from "@/ai/commands/local-parser";
 
 function makeBox(id: string, label: string, x: number, y: number, w = 160, h = 64, groupIds: string[] = []): ExcalidrawElement[] {
   const txtId = `${id}_txt`;
@@ -347,5 +347,115 @@ describe("CanvasCommandExecutor", () => {
     expect(map.size).toBe(1);
     undoManager.destroy();
     doc.destroy();
+  });
+
+  it("executes A-F non-regenerating edits (rename, style, move, insert between, undo/redo, delete)", async () => {
+    const h = createHarness([
+      ...makeBox("u", "User", 200, 100),
+      ...makeBox("lp", "Login Page", 200, 240),
+      ...makeBox("as", "Authentication Service", 200, 380),
+      ...makeBox("vc", "Validate Credentials", 200, 520),
+      ...makeBox("db", "Dashboard", 80, 680),
+      ...makeBox("err", "Error Message", 340, 680),
+      makeArrow("e1", "u", "lp"),
+      makeArrow("e2", "lp", "as"),
+      makeArrow("e3", "as", "vc"),
+      makeArrow("e4", "vc", "db"),
+      makeArrow("e5", "vc", "err"),
+      makeArrow("e6", "err", "lp"),
+    ]);
+
+    const snapshotEdges = () =>
+      h
+        .getElements()
+        .filter((e) => e.type === "arrow")
+        .map((e) => ({
+          id: e.id,
+          x: e.x,
+          y: e.y,
+          points: (e as unknown as { points: number[][] }).points,
+        }));
+
+    // Intent classification never routes edits to CREATE_DIAGRAM
+    expect(classifyPromptIntent("Rename Login Page to Sign In.")).toBe("EDIT_COMMAND");
+    expect(classifyPromptIntent("Change the Dashboard node to a green success style.")).toBe("EDIT_COMMAND");
+    expect(classifyPromptIntent("Move Error Message to the right")).toBe("EDIT_COMMAND");
+    expect(
+      classifyPromptIntent("Add Rate Limiter between Authentication Service and Validate Credentials."),
+    ).toBe("EDIT_COMMAND");
+
+    // A. Rename Login Page -> Sign In (edges & node geometry untouched)
+    const edgesBeforeRename = snapshotEdges();
+    const lpBefore = h.getElements().find((e) => e.id === "lp")!;
+    const renameCmd = parseDeterministicCommand("Rename Login Page to Sign In.", false);
+    expect(renameCmd).toEqual({
+      type: "rename_node",
+      target: { kind: "by_name", name: "Login Page" },
+      newLabel: "Sign In",
+    });
+    const renameRes = await h.executor.execute(renameCmd!);
+    expect(renameRes.status).toBe("executed");
+    const lpAfter = h.getElements().find((e) => e.id === "lp")!;
+    expect(lpAfter.x).toBe(lpBefore.x);
+    expect(lpAfter.y).toBe(lpBefore.y);
+    expect((h.getElements().find((e) => e.id === "lp_txt") as unknown as { text: string }).text).toBe(
+      "Sign In",
+    );
+    expect(snapshotEdges()).toEqual(edgesBeforeRename);
+
+    // B. Change Dashboard to green success styling (only Dashboard fill changes)
+    const styleCmd = parseDeterministicCommand(
+      "Change the Dashboard node to a green success style.",
+      false,
+    );
+    expect(styleCmd).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      fill: "#E5F1EC",
+    });
+    const styleRes = await h.executor.execute(styleCmd!);
+    expect(styleRes.status).toBe("executed");
+    expect(h.getElements().find((e) => e.id === "db")!.backgroundColor).toBe("#E5F1EC");
+    expect(h.getElements().find((e) => e.id === "err")!.backgroundColor).toBe("#e6eef5");
+    expect(snapshotEdges()).toEqual(edgesBeforeRename);
+
+    // C. Move Error Message (updates Error Message + attached arrows e5/e6, leaves e1-e4 untouched)
+    const moveCmd = parseDeterministicCommand("Move Error Message to the right", false);
+    const moveRes = await h.executor.execute(moveCmd!);
+    expect(moveRes.status).toBe("executed");
+    expect(h.getElements().find((e) => e.id === "err")!.x).toBe(420);
+    expect(h.getElements().find((e) => e.id === "e1")!.x).toBe(edgesBeforeRename[0]!.x);
+
+    // D. Add Rate Limiter between Authentication Service and Validate Credentials
+    const insertCmd = parseDeterministicCommand(
+      "Add Rate Limiter between Authentication Service and Validate Credentials.",
+      false,
+    );
+    expect(insertCmd?.type).toBe("insert_node_between");
+    const insertRes = await h.executor.execute(insertCmd!);
+    expect(insertRes.status).toBe("executed");
+    expect(h.getElements().some((e) => e.id === "e3")).toBe(false); // direct arrow replaced
+    const rlNode = h
+      .getElements()
+      .find((e) => e.type === "text" && (e as unknown as { text: string }).text === "Rate Limiter");
+    expect(rlNode).toBeDefined();
+    expect(h.getElements().filter((e) => e.type === "arrow")).toHaveLength(7);
+
+    // E. Undo & redo exact restoration
+    await h.executor.execute({ type: "undo" });
+    expect(h.getElements().some((e) => e.id === "e3")).toBe(true);
+    expect(h.getElements().filter((e) => e.type === "arrow")).toHaveLength(6);
+
+    await h.executor.execute({ type: "redo" });
+    expect(h.getElements().some((e) => e.id === "e3")).toBe(false);
+    expect(h.getElements().filter((e) => e.type === "arrow")).toHaveLength(7);
+
+    // F. Delete Rate Limiter (removes node + its 2 edges without damaging unrelated nodes)
+    const delCmd = parseDeterministicCommand("Delete the Rate Limiter node", false);
+    const delRes = await h.executor.execute(delCmd!);
+    expect(delRes.status).toBe("executed");
+    expect(h.getElements().filter((e) => e.type === "arrow")).toHaveLength(5);
+    expect(h.getElements().some((e) => e.id === "as")).toBe(true);
+    expect(h.getElements().some((e) => e.id === "vc")).toBe(true);
   });
 });

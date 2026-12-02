@@ -66,6 +66,44 @@ function parseTargetPhrase(phrase: string, hasSelection: boolean): TargetQuery {
   return hasSelection ? { kind: "selection" } : { kind: "all" };
 }
 
+const FILL_COLOR_MAP: Record<string, string> = {
+  green: "#E5F1EC",
+  success: "#E5F1EC",
+  teal: "#E5F1EC",
+  red: "#FCE9E5",
+  error: "#FCE9E5",
+  coral: "#FCE9E5",
+  failure: "#FCE9E5",
+  yellow: "#FFF1D6",
+  amber: "#FFF1D6",
+  warning: "#FFF1D6",
+  decision: "#FFF1D6",
+  blue: "#E6EEF5",
+  white: "#FFFFFF",
+  grey: "#F4F2EC",
+  gray: "#F4F2EC",
+};
+
+/**
+ * Classifies whether a user utterance is a canvas editing/control command
+ * vs. a brand-new diagram generation request.
+ */
+export function classifyPromptIntent(input: string): "EDIT_COMMAND" | "CREATE_DIAGRAM" {
+  const low = input.trim().toLowerCase();
+  if (
+    /^(undo|redo|revert|go back|restore|rename|move|resize|rotate|align|distribute|delete|remove|erase|clear|duplicate|group|connect)\b/i.test(
+      low,
+    ) ||
+    /^(change|set|make|update)\s+.+\b(color|fill|style|background|stroke|opacity|font|green|red|blue|yellow|amber|success|error|horizontal|vertical|same size)\b/i.test(
+      low,
+    ) ||
+    /^add\s+.+\s+between\s+.+\s+and\s+.+/i.test(low)
+  ) {
+    return "EDIT_COMMAND";
+  }
+  return "CREATE_DIAGRAM";
+}
+
 /**
  * Deterministic local parser for instant command execution without LLM latency.
  * Returns null if the utterance is a complex diagram/creative prompt requiring the LLM.
@@ -119,7 +157,19 @@ export function parseDeterministicCommand(
     };
   }
 
-  // 6. Creation
+  // 6. Creation & insertion
+  const betweenMatch = raw.match(
+    /^(?:add|insert|create)\s+(?:a\s+|an\s+)?(.+?)\s+(?:node\s+)?between\s+(.+?)\s+and\s+(.+?)$/i,
+  );
+  if (betweenMatch) {
+    return {
+      type: "insert_node_between",
+      label: betweenMatch[1].replace(/^["']|["']$/g, "").trim(),
+      from: parseTargetPhrase(betweenMatch[2], false),
+      to: parseTargetPhrase(betweenMatch[3], false),
+    };
+  }
+
   if (/^(create|add|draw)\s+(a\s+)?rectangle(\s+called\s+.+)?$/i.test(low)) {
     const lbl = raw.match(/called\s+["']?(.+?)["']?$/i)?.[1];
     return { type: "create_shape", shape: "rectangle", label: lbl };
@@ -139,7 +189,40 @@ export function parseDeterministicCommand(
     return { type: "group_elements", target: { kind: "selection" } };
   }
 
-  // 7. Transformations
+  // 7. Transformations (rename, style, resize, move)
+  const renameMatch = raw.match(
+    /^rename\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?to\s+["']?(.+?)["']?$/i,
+  );
+  if (renameMatch) {
+    return {
+      type: "rename_node",
+      target: parseTargetPhrase(renameMatch[1], hasSelection),
+      newLabel: renameMatch[2].trim(),
+    };
+  }
+
+  const styleMatch = raw.match(
+    /^(?:change|set|make|update)\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?(?:to\s+(?:a\s+)?|fill\s+(?:to\s+)?|color\s+(?:to\s+)?|style\s+(?:to\s+)?)(.+)$/i,
+  );
+  if (styleMatch && !/same size|horizontal|vertical/i.test(low)) {
+    const styleWords = styleMatch[2].toLowerCase().split(/\s+/);
+    let fill: string | undefined;
+    for (const w of styleWords) {
+      const cleanW = w.replace(/[^a-z]/g, "");
+      if (FILL_COLOR_MAP[cleanW]) {
+        fill = FILL_COLOR_MAP[cleanW];
+        break;
+      }
+    }
+    if (fill) {
+      return {
+        type: "style_elements",
+        target: parseTargetPhrase(styleMatch[1], hasSelection),
+        fill,
+      };
+    }
+  }
+
   if (/make\s+(all\s+)?(these\s+)?(boxes|shapes|nodes|elements)\s+the\s+same\s+size/i.test(low)) {
     return {
       type: "resize_elements",
@@ -148,7 +231,9 @@ export function parseDeterministicCommand(
     };
   }
 
-  const moveMatch = raw.match(/^move\s+(.+?)\s+to\s+the\s+(left|right|up|down|top|bottom)$/i);
+  const moveMatch = raw.match(
+    /^move\s+(?:the\s+)?(.+?)\s+(?:node\s+|box\s+)?(?:to\s+the\s+)?(left|right|up|down|top|bottom)$/i,
+  );
   if (moveMatch) {
     const dir = moveMatch[2].toLowerCase();
     const dx = dir === "left" ? -80 : dir === "right" ? 80 : 0;

@@ -30,6 +30,7 @@ import {
   type GenerationQualityMode,
 } from "./key-store";
 import { AIProviderError, streamStructuredDiagram } from "./providers";
+import { classifyPromptIntent } from "./commands/local-parser";
 import { summarizeElementsForAI, type AIStage } from "./compiler";
 import { createDiagramId, findAvailableDiagramOrigin } from "./diagram-placement";
 import { type AICursorState, type ConstructionStatus } from "./construction-controller";
@@ -80,6 +81,7 @@ export interface AIStudioPanelProps {
   onApplyElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
   onCommitElements?: (elements: ExcalidrawElement[]) => void;
+  onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
   onRemoveElementsById: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onAwarenessBroadcast?: (cursor: { x: number; y: number; action: string } | null) => void;
@@ -95,6 +97,7 @@ export function AIStudioPanel({
   onClose,
   onUpsertElements,
   onCommitElements,
+  onExecuteCommandPrompt,
   onRemoveElementsById,
   onCursorUpdate,
   onAwarenessBroadcast,
@@ -158,6 +161,23 @@ export function AIStudioPanel({
 
   const handleGenerate = async () => {
     if (!prompt.trim() && mode !== "explain") return;
+
+    // Route natural-language edit commands through CanvasCommandExecutor before LLM generation
+    if (
+      onExecuteCommandPrompt &&
+      prompt.trim() &&
+      (mode === "edit" || classifyPromptIntent(prompt) === "EDIT_COMMAND")
+    ) {
+      const handled = await onExecuteCommandPrompt(prompt.trim());
+      if (handled) {
+        setErrorMsg(null);
+        setStage("done");
+        setConstructionStatus("idle");
+        setPrompt("");
+        return;
+      }
+    }
+
     if (activeProvider !== "custom" && !currentKey.trim()) {
       setSettingsOpen(true);
       setErrorMsg(`Add your ${providerPreset.label} API key to continue.`);

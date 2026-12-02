@@ -942,6 +942,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onApplyElements={handleApplyAiElements}
             onUpsertElements={handleUpsertAiElements}
             onCommitElements={handleCommitAiElements}
+            onExecuteCommandPrompt={handleExecutePrompt}
             onRemoveElementsById={handleRemoveElementsById}
             onCursorUpdate={setAiCursor}
             onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}

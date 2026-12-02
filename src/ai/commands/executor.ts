@@ -194,6 +194,23 @@ export class CanvasCommandExecutor {
       return { ids: res.elements.map((e) => e.id) };
     }
     if (res.status === "ambiguous") {
+      // If user has an active diagram selected, scope ambiguous matches to that diagram
+      const selectedGroups = new Set<string>();
+      for (const el of elements) {
+        if (selectedIds[el.id] && el.groupIds?.length) {
+          for (const g of el.groupIds) selectedGroups.add(g);
+        }
+      }
+      if (selectedGroups.size > 0) {
+        const scoped = res.candidates.filter((c) => {
+          const el = elements.find((e) => e.id === c.id);
+          return el?.groupIds?.some((g) => selectedGroups.has(g));
+        });
+        if (scoped.length === 1) {
+          return { ids: [scoped[0]!.id] };
+        }
+      }
+
       return {
         errorResult: {
           status: "ambiguous",
@@ -735,7 +752,7 @@ export class CanvasCommandExecutor {
         const resolved = this.resolveOrFail(command.target, elements, selectedIds);
         if ("errorResult" in resolved) return resolved.errorResult;
         const moveSet = collectBoundTextIds(new Set(resolved.ids), elements);
-        const next = elements.map((el) => {
+        const moved = elements.map((el) => {
           if (!moveSet.has(el.id)) return el;
           return bumpVersion({
             ...el,
@@ -743,6 +760,35 @@ export class CanvasCommandExecutor {
             y: el.y + command.dy,
           } as ExcalidrawElement);
         });
+
+        // Update only arrows directly attached to moved nodes; leave unrelated connectors untouched
+        const movedMap = new Map(moved.map((e) => [e.id, e]));
+        const obstacles = moved.filter(isShapeNode);
+        const next = moved.map((el) => {
+          if (el.isDeleted || el.type !== "arrow") return el;
+          const fromId = (el as { startBinding?: { elementId: string } | null }).startBinding?.elementId;
+          const toId = (el as { endBinding?: { elementId: string } | null }).endBinding?.elementId;
+          if (!fromId || !toId || (!moveSet.has(fromId) && !moveSet.has(toId))) {
+            return el;
+          }
+          const fromEl = movedMap.get(fromId);
+          const toEl = movedMap.get(toId);
+          if (!fromEl || !toEl) return el;
+          const pts = computeBoundaryOrthogonalRoute(fromEl, toEl, obstacles);
+          const start = pts[0]!;
+          const relPts = pts.map((p) => [Math.round(p.x - start.x), Math.round(p.y - start.y)] as [number, number]);
+          const xs = relPts.map((p) => p[0]);
+          const ys = relPts.map((p) => p[1]);
+          return bumpVersion({
+            ...el,
+            x: start.x,
+            y: start.y,
+            width: Math.max(1, Math.max(...xs) - Math.min(...xs)),
+            height: Math.max(1, Math.max(...ys) - Math.min(...ys)),
+            points: relPts,
+          } as ExcalidrawElement);
+        });
+
         this.adapter.updateScene({
           elements: next,
           selectedIds,
@@ -752,6 +798,110 @@ export class CanvasCommandExecutor {
           status: "executed",
           message: `Moved ${resolved.ids.length} element(s).`,
           affectedIds: resolved.ids,
+        };
+      }
+
+      case "insert_node_between": {
+        const fromRes = this.resolveOrFail(command.from, elements, selectedIds);
+        if ("errorResult" in fromRes) return fromRes.errorResult;
+        const toRes = this.resolveOrFail(command.to, elements, selectedIds);
+        if ("errorResult" in toRes) return toRes.errorResult;
+
+        const fromEl = elements.find((e) => e.id === fromRes.ids[0]);
+        const toEl = elements.find((e) => e.id === toRes.ids[0]);
+        if (!fromEl || !toEl) {
+          return { status: "not_found", message: "Could not locate both endpoints." };
+        }
+
+        const newId = makeCmdId("node");
+        const w = Math.max(160, Math.min(240, command.label.length * 10 + 44));
+        const h = 64;
+        const midX = Math.round((fromEl.x + fromEl.width / 2 + toEl.x + toEl.width / 2) / 2 - w / 2);
+        const midY = Math.round((fromEl.y + fromEl.height / 2 + toEl.y + toEl.height / 2) / 2 - h / 2);
+        const groupIds = fromEl.groupIds ? [...fromEl.groupIds] : [];
+        const diagramId = (fromEl.customData as { diagramId?: string } | undefined)?.diagramId;
+
+        const newNode = {
+          ...baseShapeProps(newId, command.shape ?? "rectangle", midX, midY, w, h),
+          groupIds,
+          customData: diagramId ? { diagramId } : undefined,
+          backgroundColor: "#FFFFFF",
+          strokeColor: "#B8B5AD",
+          boundElements: [] as Array<{ id: string; type: "arrow" | "text" }>,
+        } as unknown as ExcalidrawElement;
+
+        const newText = {
+          ...createBoundTextElement(newId, command.label, midX, midY, w, h),
+          groupIds,
+          customData: diagramId ? { diagramId } : undefined,
+        } as unknown as ExcalidrawElement;
+        (newNode.boundElements as Array<{ id: string; type: "arrow" | "text" }>).push({
+          id: newText.id,
+          type: "text",
+        });
+
+        // Remove any existing direct arrow between fromEl and toEl
+        const removedArrowIds = new Set<string>();
+        for (const el of elements) {
+          if (el.isDeleted || el.type !== "arrow") continue;
+          const sb = (el as { startBinding?: { elementId: string } | null }).startBinding?.elementId;
+          const eb = (el as { endBinding?: { elementId: string } | null }).endBinding?.elementId;
+          if (sb === fromEl.id && eb === toEl.id) {
+            removedArrowIds.add(el.id);
+          }
+        }
+        const removeWithLabels = collectBoundTextIds(removedArrowIds, elements);
+
+        const arrow1 = {
+          ...this.buildArrowElement(fromEl, newNode),
+          groupIds,
+          customData: diagramId ? { diagramId } : undefined,
+        } as unknown as ExcalidrawElement;
+        const arrow2 = {
+          ...this.buildArrowElement(newNode, toEl),
+          groupIds,
+          customData: diagramId ? { diagramId } : undefined,
+        } as unknown as ExcalidrawElement;
+
+        (newNode.boundElements as Array<{ id: string; type: "arrow" | "text" }>).push(
+          { id: arrow1.id, type: "arrow" },
+          { id: arrow2.id, type: "arrow" },
+        );
+
+        const next = elements
+          .filter((el) => !removeWithLabels.has(el.id))
+          .map((el) => {
+            if (el.id === fromEl.id) {
+              return bumpVersion({
+                ...el,
+                boundElements: [
+                  ...(el.boundElements ?? []).filter((b) => !removeWithLabels.has(b.id)),
+                  { id: arrow1.id, type: "arrow" as const },
+                ],
+              } as ExcalidrawElement);
+            }
+            if (el.id === toEl.id) {
+              return bumpVersion({
+                ...el,
+                boundElements: [
+                  ...(el.boundElements ?? []).filter((b) => !removeWithLabels.has(b.id)),
+                  { id: arrow2.id, type: "arrow" as const },
+                ],
+              } as ExcalidrawElement);
+            }
+            return el;
+          });
+
+        this.adapter.updateScene({
+          elements: [...next, newNode, newText, arrow1, arrow2],
+          selectedIds: { [newId]: true },
+          captureUpdate: "IMMEDIATELY",
+        });
+
+        return {
+          status: "executed",
+          message: `Added "${command.label}" between "${getElementDisplayLabel(fromEl, elements)}" and "${getElementDisplayLabel(toEl, elements)}".`,
+          affectedIds: [newId, arrow1.id, arrow2.id],
         };
       }
 

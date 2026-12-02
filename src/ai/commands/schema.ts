@@ -66,6 +66,13 @@ export const canvasCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("group_elements"),
     target: targetQuerySchema,
   }),
+  z.object({
+    type: z.literal("insert_node_between"),
+    label: z.string().min(1).max(120),
+    from: targetQuerySchema,
+    to: targetQuerySchema,
+    shape: z.enum(["rectangle", "ellipse", "diamond"]).optional(),
+  }),
 
   // Transformation
   z.object({
