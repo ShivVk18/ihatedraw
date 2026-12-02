@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  Clock,
   CloudOff,
   Copy,
   Download,
@@ -161,6 +162,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [exportOpen, setExportOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [canvasMode, setCanvasMode] = useState<CanvasMode>("canvas");
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
@@ -425,6 +427,19 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   ))}
                 </div>
               )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant={historyOpen ? "secondary" : "ghost"}
+                    size="icon-sm"
+                    aria-label="Visual history"
+                    onClick={() => setHistoryOpen((v) => !v)}
+                  >
+                    <Clock className="size-3.5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Visual history</TooltipContent>
+              </Tooltip>
               <Button variant="ghost" size="xs" aria-label="Share" onClick={() => setShareOpen(true)} className="max-sm:hidden">
                 <Share2 className="size-3.5" /> Share
               </Button>
@@ -535,6 +550,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
             canvasMode={canvasMode}
+            historyOpen={historyOpen}
+            onCloseHistory={() => setHistoryOpen(false)}
             visibility={visibility}
             aiOpen={aiOpen}
             onToggleAi={() => setAiOpen((v) => !v)}

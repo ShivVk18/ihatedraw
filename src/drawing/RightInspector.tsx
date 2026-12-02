@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
 import { generateStructuredDiagram } from "@/ai/providers";
 import { compileStructuredDiagram, summarizeElementsForAI } from "@/ai/compiler";
+import { ReferenceAttachments } from "./ReferenceAttachments";
 
 export type InspectorTab = "properties" | "layers" | "ai";
 
@@ -731,6 +732,12 @@ export function RightInspector({
                 </button>
               </div>
             </div>
+
+            {/* Reference Attachments */}
+            <ReferenceAttachments
+              element={first}
+              onUpdateCustomData={(customData) => onUpdateSelected({ customData })}
+            />
           </div>
         </ScrollArea>
       )}

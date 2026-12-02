@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Clock, Plus, RotateCcw, X } from "lucide-react";
+import type { SceneData } from "@/lib/contracts";
+import { createLocalSnapshot, listLocalSnapshots } from "@/local/persistence";
+import type { LocalSnapshotRecord } from "@/local/db";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+export interface VisualHistoryDrawerProps {
+  open: boolean;
+  drawingId: string;
+  getCurrentScene: () => SceneData | null;
+  onRestoreSnapshot: (sceneData: SceneData) => void;
+  onClose: () => void;
+}
+
+function SnapshotMiniPreview({ sceneData }: { sceneData: SceneData }) {
+  const els = (sceneData.elements as Array<{ id: string; x?: number; y?: number; width?: number; height?: number }>).slice(0, 60);
+  if (els.length === 0) {
+    return <div className="grid h-14 w-24 place-items-center rounded border border-hairline bg-sunken/50 text-[10px] text-faint">Empty</div>;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const e of els) {
+    const x = e.x ?? 0;
+    const y = e.y ?? 0;
+    const w = e.width ?? 20;
+    const h = e.height ?? 20;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + w);
+    maxY = Math.max(maxY, y + h);
+  }
+  const vw = Math.max(maxX - minX + 40, 100);
+  const vh = Math.max(maxY - minY + 40, 80);
+
+  return (
+    <svg viewBox={`${minX - 20} ${minY - 20} ${vw} ${vh}`} className="h-14 w-24 shrink-0 rounded border border-hairline bg-background">
+      {els.map((e) => (
+        <rect
+          key={e.id}
+          x={e.x ?? 0}
+          y={e.y ?? 0}
+          width={Math.max(e.width ?? 10, 8)}
+          height={Math.max(e.height ?? 10, 8)}
+          fill="var(--foreground)"
+          fillOpacity={0.14}
+          stroke="var(--foreground)"
+          strokeOpacity={0.3}
+          strokeWidth={Math.max(vw / 100, 1.5)}
+        />
+      ))}
+    </svg>
+  );
+}
+
+export function VisualHistoryDrawer({
+  open,
+  drawingId,
+  getCurrentScene,
+  onRestoreSnapshot,
+  onClose,
+}: VisualHistoryDrawerProps) {
+  const [snapshots, setSnapshots] = useState<LocalSnapshotRecord[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void listLocalSnapshots(drawingId).then((list) => {
+      if (!cancelled) setSnapshots(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, drawingId]);
+
+  if (!open) return null;
+
+  const saveCheckpoint = async () => {
+    const scene = getCurrentScene();
+    if (!scene) return;
+    await createLocalSnapshot(drawingId, scene, "Manual checkpoint");
+    const fresh = await listLocalSnapshots(drawingId);
+    setSnapshots(fresh);
+  };
+
+  return (
+    <aside
+      aria-label="Visual History"
+      className="z-20 flex h-full w-72 shrink-0 flex-col border-l border-hairline bg-surface select-none"
+    >
+      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[12px] font-semibold">
+          <Clock className="size-3.5 text-muted-foreground" />
+          <span>Visual History</span>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="ghost" size="xs" onClick={() => void saveCheckpoint()}>
+            <Plus className="size-3" /> Checkpoint
+          </Button>
+          <button
+            type="button"
+            aria-label="Close history"
+            onClick={onClose}
+            className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <ScrollArea className="flex-1">
+        {snapshots.length === 0 ? (
+          <div className="px-4 py-10 text-center text-[12px] text-muted-foreground">
+            No checkpoints yet. Save a checkpoint to capture the current state.
+          </div>
+        ) : (
+          <div className="divide-y divide-hairline">
+            {snapshots.map((snap) => (
+              <div key={snap.id ?? snap.createdAt} className="flex items-center gap-2.5 p-3 hover:bg-sunken/40">
+                <SnapshotMiniPreview sceneData={snap.sceneData} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[12px] font-medium text-foreground">{snap.label}</div>
+                  <div className="text-[10.5px] text-muted-foreground">
+                    {new Date(snap.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} ·{" "}
+                    {snap.sceneData.elements.length} objs
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRestoreSnapshot(snap.sceneData)}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-brand-ink hover:underline"
+                  >
+                    <RotateCcw className="size-3" /> Restore
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </ScrollArea>
+    </aside>
+  );
+}

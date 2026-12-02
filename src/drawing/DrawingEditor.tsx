@@ -35,6 +35,7 @@ import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
 import { RightInspector, type InspectorTab } from "./RightInspector";
 import { AssetsPopover } from "./AssetsPopover";
+import { VisualHistoryDrawer } from "./VisualHistoryDrawer";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
@@ -70,6 +71,8 @@ export interface DrawingEditorProps {
   theme: "light" | "dark";
   canvasMode?: CanvasMode;
   readOnly?: boolean;
+  historyOpen?: boolean;
+  onCloseHistory?: () => void;
   visibility?: "PRIVATE" | "SHARED";
   shareToken?: string | null;
   aiOpen?: boolean;
@@ -89,7 +92,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       drawing,
       initialFiles,
       theme,
+      canvasMode = "canvas",
       readOnly = false,
+      historyOpen = false,
+      onCloseHistory,
       visibility = "PRIVATE",
       shareToken = null,
       aiOpen = false,
@@ -626,7 +632,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     );
 
     return (
-      <div className="flex h-full w-full overflow-hidden bg-background">
+      <div className="flex h-full w-full overflow-hidden bg-background" data-mode={canvasMode}>
         <LeftToolbar
           activeTool={activeTool}
           onSelectTool={handleSelectTool}
@@ -751,6 +757,21 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           onSelectElement={handleSelectLayerElement}
           onApplyAiElements={handleApplyAiElements}
           readOnly={readOnly}
+        />
+
+        <VisualHistoryDrawer
+          open={historyOpen}
+          drawingId={drawingId}
+          getCurrentScene={() => {
+            const s = currentScene();
+            return s ? toSceneData(s.elements, s.appState) : null;
+          }}
+          onRestoreSnapshot={(sceneData) => {
+            apiRef.current?.updateScene({
+              elements: sceneData.elements as unknown as ExcalidrawElement[],
+            });
+          }}
+          onClose={() => onCloseHistory?.()}
         />
       </div>
     );
