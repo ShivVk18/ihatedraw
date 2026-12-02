@@ -618,6 +618,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       });
       const added = batch.filter((el) => !seen.has(el.id));
       ex.updateScene({ elements: [...updated, ...added] });
+      if (added.length > 0) {
+        ex.scrollToContent(added, { fitToContent: false, animate: true });
+      }
     }, []);
 
     const handleSelectGenerated = useCallback((ids: string[]) => {
