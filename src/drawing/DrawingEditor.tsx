@@ -34,6 +34,7 @@ import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
 import { LayersPanel } from "./LayersPanel";
+import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -126,6 +127,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           try {
             const res = await api.saveScene(drawingId, { baseVersion, sceneData: snap.sceneData, force });
             versionRef.current = res.version;
+            void markDrawingSynced(drawingId, res.version);
             callbacks.current.onMetaChange({ id: drawingId, version: res.version, updatedAt: res.updatedAt });
             return res;
           } catch (err) {
@@ -133,6 +135,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
               const v = (err.details as { currentVersion?: number } | undefined)?.currentVersion;
               throw new SaveConflictError(v ?? null);
             }
+            void queueOfflineSync(drawingId, baseVersion, snap.sceneData);
             throw err;
           }
         },
@@ -200,11 +203,16 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         void queue.flush();
         e.preventDefault();
       };
+      const onOnline = () => {
+        void queue.retry();
+      };
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("beforeunload", onBeforeUnload);
+      window.addEventListener("online", onOnline);
       return () => {
         document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("beforeunload", onBeforeUnload);
+        window.removeEventListener("online", onOnline);
         if (queueRef.current === queue) queueRef.current = null;
         const scene = lastScene.current;
         void queue.flush().finally(() => {
@@ -314,7 +322,17 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         if (fp === lastFingerprint.current) return;
         lastFingerprint.current = fp;
         setCanvasElements(elements);
-        getQueue().schedule({ sceneData: toSceneData(elements, appState), files });
+        const sceneData = toSceneData(elements, appState);
+        void saveLocalDrawing({
+          id: drawingId,
+          title: drawing.title,
+          folderId: drawing.folderId,
+          visibility: "PRIVATE",
+          sceneData,
+          version: versionRef.current,
+          dirty: true,
+        });
+        getQueue().schedule({ sceneData, files });
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [],

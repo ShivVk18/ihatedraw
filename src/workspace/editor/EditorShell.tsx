@@ -67,6 +67,7 @@ import type { BinaryFileData } from "@excalidraw/excalidraw/types";
 import { DrawingEditor, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
+import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, reportError, useWorkspaceActions } from "../actions";
@@ -177,11 +178,49 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       try {
         const drawing = await api.getDrawing(drawingId);
         const files = await loadFiles(drawingId, drawing.fileIds);
-        value = { state: "ready", drawing, files };
+        const local = await getLocalDrawing(drawingId).catch(() => undefined);
+        const mergedDrawing =
+          local && local.dirty && local.version === drawing.version
+            ? { ...drawing, sceneData: local.sceneData }
+            : drawing;
+        if (!local || !local.dirty) {
+          void saveLocalDrawing({
+            id: drawing.id,
+            title: drawing.title,
+            folderId: drawing.folderId,
+            visibility: "PRIVATE",
+            sceneData: drawing.sceneData,
+            version: drawing.version,
+            dirty: false,
+          });
+        }
+        value = { state: "ready", drawing: mergedDrawing, files };
         if (!cancelled) setInTrash(drawing.inTrash);
       } catch (err) {
-        const notFound = err instanceof ApiError && err.status === 404;
-        value = { state: "error", notFound, message: err instanceof Error ? err.message : "Failed to load" };
+        const local = await getLocalDrawing(drawingId).catch(() => undefined);
+        if (local) {
+          value = {
+            state: "ready",
+            drawing: {
+              id: local.id,
+              title: local.title,
+              folderId: local.folderId,
+              version: local.version,
+              isFavorite: false,
+              thumbnailUrl: null,
+              lastOpenedAt: local.updatedAt,
+              createdAt: local.updatedAt,
+              updatedAt: local.updatedAt,
+              sceneData: local.sceneData,
+              fileIds: [],
+              inTrash: false,
+            },
+            files: [],
+          };
+        } else {
+          const notFound = err instanceof ApiError && err.status === 404;
+          value = { state: "error", notFound, message: err instanceof Error ? err.message : "Failed to load" };
+        }
       }
       if (!cancelled) setResult({ key: loadKey, value });
     })();
