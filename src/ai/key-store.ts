@@ -30,7 +30,7 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
     id: "gemini",
     label: "Google Gemini",
     defaultModel: "gemini-3.8-flash",
-    models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+    models: ["gemini-3.8-flash", "gemini-3.6-flash"],
     placeholder: "AIza...",
   },
   anthropic: {
