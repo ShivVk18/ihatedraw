@@ -9,7 +9,6 @@ import {
   SlidersHorizontal,
   Trash2,
   Unlock,
-  Wand2,
 } from "lucide-react";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import {
@@ -28,7 +27,7 @@ export interface SelectionBarProps {
   onDuplicateSelected: () => void;
   onReorderSelected: (direction: "forward" | "backward") => void;
   onToggleLockSelected: () => void;
-  onAiAction: (action: AiContextAction, presetPrompt?: string) => void;
+  onAiAction?: (action: AiContextAction, presetPrompt?: string) => void;
   onDeleteSelected: () => void;
   readOnly?: boolean;
 }
@@ -39,28 +38,12 @@ export function SelectionBar({
   onDuplicateSelected,
   onReorderSelected,
   onToggleLockSelected,
-  onAiAction,
   onDeleteSelected,
   readOnly = false,
 }: SelectionBarProps) {
   if (selectedElements.length === 0 || readOnly) return null;
 
   const isLocked = selectedElements.every((el) => el.locked);
-  const allConnectors = selectedElements.every((el) => el.type === "arrow" || el.type === "line");
-
-  const aiOptions: Array<{ action: AiContextAction; label: string; prompt?: string }> = allConnectors
-    ? [
-        { action: "edit", label: "Improve connector", prompt: "Improve connector clarity and label" },
-        { action: "explain", label: "Explain flow", prompt: "Explain the connection flow" },
-        { action: "restyle", label: "Restyle connector", prompt: "Restyle connector with clean dashed/solid weight" },
-      ]
-    : [
-        { action: "edit", label: "Improve", prompt: "Improve layout, clarity, and structure" },
-        { action: "expand", label: "Expand", prompt: "Expand with supporting nodes and details" },
-        { action: "edit", label: "Simplify", prompt: "Simplify into fewer, clearer elements" },
-        { action: "explain", label: "Explain" },
-        { action: "restyle", label: "Restyle", prompt: "Restyle with cohesive warm studio palette" },
-      ];
 
   return (
     <div
@@ -135,29 +118,6 @@ export function SelectionBar({
         </TooltipTrigger>
         <TooltipContent>{isLocked ? "Unlock" : "Lock"}</TooltipContent>
       </Tooltip>
-
-      <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
-
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex h-7 items-center gap-1 rounded px-2 text-[12px] font-medium text-brand-ink hover:bg-brand-soft"
-          >
-            <Wand2 className="size-3.5" />
-            <span>AI Edit</span>
-            <ChevronDown className="size-3" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" className="w-44">
-          {aiOptions.map((opt) => (
-            <DropdownMenuItem key={opt.label} onSelect={() => onAiAction(opt.action, opt.prompt)}>
-              <Wand2 className="size-3.5 text-brand-ink" />
-              <span>{opt.label}</span>
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
 
       <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
 

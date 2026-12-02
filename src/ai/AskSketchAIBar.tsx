@@ -3,18 +3,13 @@
 import { useCallback, useRef, useState } from "react";
 import {
   Check,
-  GitBranch,
   Mic,
   MicOff,
-  Minimize2,
-  Network,
-  Presentation,
   RotateCcw,
   Wand2,
   X,
 } from "lucide-react";
 import type { CommandExecutionResult } from "./commands/executor";
-import { classifyPromptIntent } from "./commands/local-parser";
 import type { CanvasCommand } from "./commands/schema";
 import type { AIGenerationMode } from "./schema";
 
@@ -51,10 +46,8 @@ function getSpeechRecognitionCtor(): (new () => SpeechRecognitionLike) | null {
 }
 
 export function AskSketchAIBar({
-  hasSelection,
   onOpenPalette,
   onQuickAction,
-  onExecutePrompt,
   commandStatus,
   onConfirmCommand,
   onSelectCandidate,
@@ -62,7 +55,7 @@ export function AskSketchAIBar({
   onDismissStatus,
 }: AskSketchAIBarProps) {
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
+  const busy = false;
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechSupported = typeof window !== "undefined" && getSpeechRecognitionCtor() !== null;
@@ -75,22 +68,10 @@ export function AskSketchAIBar({
         return;
       }
       setDraft("");
-      if (onExecutePrompt) {
-        setBusy(true);
-        try {
-          const handled = await onExecutePrompt(trimmed);
-          if (handled) return;
-        } finally {
-          setBusy(false);
-        }
-      }
-      // Hard guard: never route an EDIT_COMMAND into diagram generation
-      if (classifyPromptIntent(trimmed) === "EDIT_COMMAND") {
-        return;
-      }
-      onQuickAction(hasSelection ? "edit" : "diagram", trimmed);
+      // Phase 1: route prompts directly to diagram generation (NLP canvas editing deferred to Phase 2)
+      onQuickAction("diagram", trimmed);
     },
-    [hasSelection, onExecutePrompt, onOpenPalette, onQuickAction],
+    [onOpenPalette, onQuickAction],
   );
 
   const submit = (e: React.FormEvent) => {
@@ -204,7 +185,7 @@ export function AskSketchAIBar({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={busy}
-          placeholder={busy ? "Running command…" : "Ask SketchAI or give a canvas command…"}
+          placeholder={busy ? "Generating…" : "Describe a diagram to create with SketchAI…"}
           className="h-full min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground placeholder:text-muted-foreground outline-none"
         />
         {speechSupported && (
@@ -228,48 +209,6 @@ export function AskSketchAIBar({
           ⌘K
         </button>
       </form>
-
-      <div className="flex flex-wrap items-center justify-center gap-1">
-        <button
-          type="button"
-          onClick={() => onQuickAction("diagram")}
-          className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-foreground/85 hover:bg-sunken"
-        >
-          <Network className="size-3 text-muted-foreground" /> Create diagram
-        </button>
-        {hasSelection && (
-          <>
-            <button
-              type="button"
-              onClick={() => onQuickAction("expand", "Expand selection with related nodes")}
-              className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-foreground/85 hover:bg-sunken"
-            >
-              <GitBranch className="size-3 text-muted-foreground" /> Expand
-            </button>
-            <button
-              type="button"
-              onClick={() => onQuickAction("edit", "Simplify selected diagram")}
-              className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-foreground/85 hover:bg-sunken"
-            >
-              <Minimize2 className="size-3 text-muted-foreground" /> Simplify
-            </button>
-            <button
-              type="button"
-              onClick={() => onQuickAction("explain", "Explain selected elements")}
-              className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-foreground/85 hover:bg-sunken"
-            >
-              Explain
-            </button>
-          </>
-        )}
-        <button
-          type="button"
-          onClick={() => onQuickAction("diagram", "Organize canvas concepts into structured presentation slide frames")}
-          className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-foreground/85 hover:bg-sunken"
-        >
-          <Presentation className="size-3 text-muted-foreground" /> Turn into slides
-        </button>
-      </div>
     </div>
   );
 }

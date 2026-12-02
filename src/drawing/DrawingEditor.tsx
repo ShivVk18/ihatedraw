@@ -151,7 +151,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
-    const [commandStatus, setCommandStatus] = useState<CommandExecutionResult | null>(null);
+    const [, setCommandStatus] = useState<CommandExecutionResult | null>(null);
     const lastAiElementIdsRef = useRef<string[]>([]);
     const pendingAmbiguousCommandRef = useRef<CanvasCommand | null>(null);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
@@ -814,19 +814,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [executeCanvasCommand],
     );
 
-    const handleSelectCandidate = useCallback(
-      async (candidateId: string) => {
-        const pending = pendingAmbiguousCommandRef.current;
-        if (!pending) return;
-        const nextCmd = {
-          ...pending,
-          ...("target" in pending ? { target: { kind: "by_ids" as const, ids: [candidateId] } } : {}),
-        } as CanvasCommand;
-        await executeCanvasCommand(nextCmd);
-      },
-      [executeCanvasCommand],
-    );
-
     // Capture Cmd/Ctrl+K inside the editor for the AI Command Palette.
     useEffect(() => {
       if (readOnly) return;
@@ -1004,18 +991,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             <AskSketchAIBar
               hasSelection={selectedElements.length > 0}
               onOpenPalette={() => setAiPaletteOpen(true)}
-              onExecutePrompt={handleExecutePrompt}
-              commandStatus={commandStatus}
-              onConfirmCommand={(cmd) => {
-                void executeCanvasCommand(cmd);
-              }}
-              onSelectCandidate={(candidateId) => {
-                void handleSelectCandidate(candidateId);
-              }}
-              onUndoCommand={() => {
-                void executeCanvasCommand({ type: "undo" });
-              }}
-              onDismissStatus={() => setCommandStatus(null)}
               onQuickAction={(mode, presetPrompt) => {
                 setAiInitialMode(mode);
                 setAiInitialPrompt(presetPrompt);

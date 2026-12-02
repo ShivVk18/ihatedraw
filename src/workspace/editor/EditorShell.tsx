@@ -165,7 +165,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [aiOpen, setAiOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [canvasMode, setCanvasMode] = useState<CanvasMode>("canvas");
+  const canvasMode: CanvasMode = "canvas";
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
@@ -368,33 +368,6 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               )}
             </div>
           </div>
-
-          {/* Center: Canvas | Board | Slides mode switcher */}
-          {ready && (
-            <div
-              role="tablist"
-              aria-label="Workspace mode"
-              className="hidden items-center gap-0.5 rounded-lg border border-hairline bg-sunken/40 p-0.5 md:flex"
-            >
-              {(["canvas", "board", "slides"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={canvasMode === m}
-                  onClick={() => setCanvasMode(m)}
-                  className={cn(
-                    "rounded-md px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors",
-                    canvasMode === m
-                      ? "border border-brand/40 bg-surface text-foreground"
-                      : "border border-transparent text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {m}
-                </button>
-              ))}
-            </div>
-          )}
 
           {ready && (
             <div className="flex flex-1 shrink-0 items-center justify-end gap-1.5">

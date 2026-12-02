@@ -12,26 +12,18 @@ import {
   ChevronDown,
   ChevronRight,
   Layers,
-  Loader2,
   Minus,
   Plus,
   SlidersHorizontal,
   Square,
-  Wand2,
   X,
 } from "lucide-react";
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
-import { generateStructuredDiagram } from "@/ai/providers";
-import { compileStructuredDiagram, summarizeElementsForAI } from "@/ai/compiler";
-import { classifyPromptIntent } from "@/ai/commands/local-parser";
 import { ReferenceAttachments } from "./ReferenceAttachments";
 
-export type InspectorTab = "properties" | "layers" | "ai";
+export type InspectorTab = "properties" | "layers";
 
 const STROKE_PRESETS = ["#2B2A28", "#77756F", "#C94832", "#B5771C", "#3B7A4B", "#2F8A86", "#5D7189"];
 const FILL_PRESETS = ["transparent", "#FFFFFF", "#F8F6F2", "#FCE8E1", "#FEF3C7", "#E3F1E8", "#E6EEF5"];
@@ -48,7 +40,7 @@ export interface RightInspectorProps {
   onAlignSelected: (axis: "left" | "center-h" | "right" | "top" | "center-v" | "bottom") => void;
   onDistributeSelected: (axis: "horizontal" | "vertical") => void;
   onSelectElement: (id: string) => void;
-  onApplyAiElements: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
+  onApplyAiElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
   onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
   readOnly?: boolean;
 }
@@ -126,18 +118,8 @@ export function RightInspector({
   onReorderSelected,
   onAlignSelected,
   onSelectElement,
-  onApplyAiElements,
-  onExecuteCommandPrompt,
   readOnly = false,
 }: RightInspectorProps) {
-  const [aiAction, setAiAction] = useState<"edit" | "expand" | "restyle" | "explain">("edit");
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [aiBusy, setAiBusy] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiExplanation, setAiExplanation] = useState<string | null>(null);
-
-  const { activeProvider, keys, models, customBaseUrl } = useBYOKStore();
-
   const hasSelection = selectedElements.length > 0 && !readOnly;
   const visible = hasSelection || layersOpen;
   if (!visible) return null;
@@ -155,64 +137,6 @@ export function RightInspector({
   const hasConnector = types.has("arrow") || types.has("line");
 
   const visibleObjects = allElements.filter((el) => !el.isDeleted).slice().reverse();
-
-  const runContextualAi = async () => {
-    if (!hasSelection) return;
-    const trimmedPrompt = aiPrompt.trim();
-    if (trimmedPrompt && (aiAction === "edit" || aiAction === "restyle" || classifyPromptIntent(trimmedPrompt) === "EDIT_COMMAND")) {
-      if (onExecuteCommandPrompt) {
-        setAiBusy(true);
-        setAiError(null);
-        try {
-          const handled = await onExecuteCommandPrompt(trimmedPrompt);
-          if (handled) {
-            setAiPrompt("");
-            return;
-          }
-        } finally {
-          setAiBusy(false);
-        }
-      }
-      if (classifyPromptIntent(trimmedPrompt) === "EDIT_COMMAND") {
-        setAiError(
-          "Could not resolve that edit command on the canvas. Specify the exact node name; existing diagram was not modified.",
-        );
-        return;
-      }
-    }
-
-    if (activeProvider !== "custom" && !keys[activeProvider]?.trim()) {
-      setAiError(`Add your ${AI_PROVIDERS[activeProvider].label} key in AI Create first.`);
-      return;
-    }
-    setAiBusy(true);
-    setAiError(null);
-    setAiExplanation(null);
-    try {
-      const structured = await generateStructuredDiagram({
-        provider: activeProvider,
-        apiKey: keys[activeProvider],
-        model: models[activeProvider],
-        customBaseUrl,
-        mode: aiAction,
-        prompt: aiPrompt.trim() || `${aiAction} the selected elements`,
-        contextSummary: summarizeElementsForAI(selectedElements),
-      });
-      if (aiAction === "explain" || structured.explanation) {
-        setAiExplanation(structured.explanation ?? "No explanation returned.");
-      } else {
-        const compiled = compileStructuredDiagram(structured, aiAction);
-        onApplyAiElements(
-          compiled.allElements,
-          aiAction === "edit" || aiAction === "restyle" ? "replace_selected" : "append",
-        );
-      }
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : "AI edit failed");
-    } finally {
-      setAiBusy(false);
-    }
-  };
 
   return (
     <aside
@@ -251,21 +175,6 @@ export function RightInspector({
             <Layers className="size-3.5" />
             Layers
           </button>
-          {hasSelection && (
-            <button
-              type="button"
-              onClick={() => onTabChange("ai")}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
-                effectiveTab === "ai"
-                  ? "border-brand text-brand-ink"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Wand2 className="size-3.5" />
-              AI
-            </button>
-          )}
         </div>
 
         {!hasSelection && layersOpen && (
@@ -705,53 +614,6 @@ export function RightInspector({
             />
           </div>
         </ScrollArea>
-      )}
-
-      {/* AI Tab */}
-      {effectiveTab === "ai" && hasSelection && (
-        <div className="space-y-2.5 p-3.5 text-[12px]">
-          <div className="grid grid-cols-4 gap-1">
-            {(["edit", "expand", "restyle", "explain"] as const).map((act) => (
-              <button
-                key={act}
-                type="button"
-                onClick={() => setAiAction(act)}
-                className={cn(
-                  "h-7 rounded-md border text-[11px] font-medium capitalize",
-                  aiAction === act
-                    ? "border-brand bg-brand-soft text-brand-ink"
-                    : "border-hairline text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {act}
-              </button>
-            ))}
-          </div>
-          <Textarea
-            rows={3}
-            value={aiPrompt}
-            onChange={(e) => setAiPrompt(e.target.value)}
-            placeholder={`Describe how to ${aiAction} the selected objects…`}
-            className="resize-none text-[12px]"
-          />
-          {aiError && <div className="text-[11px] text-destructive">{aiError}</div>}
-          {aiExplanation && (
-            <div className="max-h-32 overflow-y-auto rounded-md border border-hairline bg-background p-2 text-[11.5px] leading-relaxed">
-              {aiExplanation}
-            </div>
-          )}
-          <Button
-            type="button"
-            variant="brand"
-            size="sm"
-            className="w-full"
-            disabled={aiBusy}
-            onClick={() => void runContextualAi()}
-          >
-            {aiBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />}
-            {aiBusy ? "Applying…" : `Apply ${aiAction}`}
-          </Button>
-        </div>
       )}
 
       {/* Layers Tab */}

@@ -30,7 +30,6 @@ import {
   type GenerationQualityMode,
 } from "./key-store";
 import { AIProviderError, streamStructuredDiagram } from "./providers";
-import { classifyPromptIntent } from "./commands/local-parser";
 import { summarizeElementsForAI, type AIStage } from "./compiler";
 import { createDiagramId, findAvailableDiagramOrigin } from "./diagram-placement";
 import { type AICursorState, type ConstructionStatus } from "./construction-controller";
@@ -64,13 +63,6 @@ const CREATE_MODES: Array<{ id: AIGenerationMode; label: string }> = [
   { id: "illustration", label: "Illustration" },
 ];
 
-const CONTEXT_MODES: Array<{ id: AIGenerationMode; label: string }> = [
-  { id: "edit", label: "Edit" },
-  { id: "expand", label: "Expand" },
-  { id: "restyle", label: "Restyle" },
-  { id: "explain", label: "Explain" },
-];
-
 export interface AIStudioPanelProps {
   open: boolean;
   initialMode?: AIGenerationMode;
@@ -98,7 +90,6 @@ export function AIStudioPanel({
   onClose,
   onUpsertElements,
   onCommitElements,
-  onExecuteCommandPrompt,
   onBeforeAiMutate,
   onRemoveElementsById,
   onCursorUpdate,
@@ -162,29 +153,7 @@ export function AIStudioPanel({
     (stage !== "idle" && stage !== "done" && stage !== "error" && stage !== "cancelled") || isConstructing;
 
   const handleGenerate = async () => {
-    if (!prompt.trim() && mode !== "explain") return;
-
-    // Route natural-language edit commands through CanvasCommandExecutor; never regenerate for edits
-    if (prompt.trim() && (mode === "edit" || classifyPromptIntent(prompt) === "EDIT_COMMAND")) {
-      if (onExecuteCommandPrompt) {
-        const handled = await onExecuteCommandPrompt(prompt.trim());
-        if (handled) {
-          setErrorMsg(null);
-          setStage("done");
-          setConstructionStatus("idle");
-          setPrompt("");
-          return;
-        }
-      }
-      if (classifyPromptIntent(prompt) === "EDIT_COMMAND") {
-        setErrorMsg(
-          "Could not resolve that edit command on the current canvas. Select the target node or specify its exact name; existing diagram was not modified.",
-        );
-        setStage("error");
-        setConstructionStatus("idle");
-        return;
-      }
-    }
+    if (!prompt.trim()) return;
 
     if (activeProvider !== "custom" && !currentKey.trim()) {
       setSettingsOpen(true);
@@ -590,29 +559,6 @@ export function AIStudioPanel({
             </span>
           )}
         </div>
-
-        {selectedElements.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1 rounded-lg bg-sunken/70 p-1">
-            <span className="px-1.5 text-[10.5px] font-medium text-muted-foreground">
-              {selectedElements.length} selected:
-            </span>
-            {CONTEXT_MODES.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMode(m.id)}
-                className={cn(
-                  "rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors",
-                  mode === m.id
-                    ? "bg-brand-soft text-brand-ink"
-                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                )}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Scrollable Prompt & Status Body */}
