@@ -17,3 +17,7 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `d36d141` | Upgraded contextual `SelectionBar` (`Edit`, `Duplicate`, `Arrange`, `Lock`, context-sensitive `AI Edit`, `Delete`) and added in-editor `⌘K` `AICommandPalette`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
 | 2026-12-02 | `72d9ad0` | Added `VisualHistoryDrawer` timeline and per-object `ReferenceAttachments`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
 | 2026-12-02 | `f2b014c` | Updated `docs/REFERENCE.md` for Drafting Studio layout and controls. | Docs verified |
+| 2026-12-02 | `28fb3fa` | Implemented Visual Workbench tokens (`#f5f2eb` paper, `#262421` graphite, `#cf3f22` vermilion), crosshair grid, and docked bottom status bar. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
+| 2026-12-02 | `48b2b60` | Redesigned `LeftToolbar` into an icon-first visual instrument rail with `Marker` and `Connector` presets. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
+| 2026-12-02 | `a1500c1` | Added connector routing (`Straight`/`Elbowed`), start/end arrowheads, connection status, and text weight to `RightInspector`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
+| 2026-12-02 | `7766be4` | Added object-level `CommentsOverlay` wired to `/api/drawings/[drawingId]/comments`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
