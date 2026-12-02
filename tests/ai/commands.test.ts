@@ -164,6 +164,59 @@ describe("Natural language deterministic parser", () => {
       type: "delete_elements",
       target: { kind: "selection" },
     });
+
+    // All style/fill/border/opacity/rename/rotate/align/distribute/connect NLP variants
+    expect(parseDeterministicCommand("change fill of Dashboard to blue", false)).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      fill: "#E6EEF5",
+    });
+    expect(parseDeterministicCommand("change Dashboard's fill to blue", false)).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      fill: "#E6EEF5",
+    });
+    expect(parseDeterministicCommand("make Dashboard blue", false)).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      fill: "#E6EEF5",
+    });
+    expect(parseDeterministicCommand("set the border of Dashboard to red", false)).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      stroke: "#C94F36",
+    });
+    expect(parseDeterministicCommand("make Dashboard 50% opacity", false)).toEqual({
+      type: "style_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      opacity: 50,
+    });
+    expect(parseDeterministicCommand("change label of Login Page to Sign In", false)).toEqual({
+      type: "rename_node",
+      target: { kind: "by_name", name: "Login Page" },
+      newLabel: "Sign In",
+    });
+    expect(parseDeterministicCommand("rotate Dashboard by 45 degrees", false)).toEqual({
+      type: "rotate_elements",
+      target: { kind: "by_name", name: "Dashboard" },
+      angleDeg: 45,
+    });
+    expect(parseDeterministicCommand("align selected left", true)).toEqual({
+      type: "align_elements",
+      target: { kind: "selection" },
+      axis: "left",
+    });
+    expect(parseDeterministicCommand("distribute selected horizontally", true)).toEqual({
+      type: "distribute_elements",
+      target: { kind: "selection" },
+      axis: "horizontal",
+    });
+    expect(parseDeterministicCommand("connect User to Dashboard labeled Direct", false)).toEqual({
+      type: "create_connector",
+      from: { kind: "by_name", name: "User" },
+      to: { kind: "by_name", name: "Dashboard" },
+      label: "Direct",
+    });
   });
 });
 
