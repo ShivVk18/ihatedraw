@@ -67,6 +67,12 @@ function mapHttpError(status: number, bodyText: string, providerLabel: string): 
   );
 }
 
+const GEMINI_FALLBACK_MODELS = [
+  "gemini-3-flash-preview",
+  "gemini-3.1-flash-lite",
+  "gemini-3.5-flash-lite",
+] as const;
+
 async function fetchWithTransientRetry(
   url: string,
   init: RequestInit,
@@ -74,7 +80,7 @@ async function fetchWithTransientRetry(
   const res = await fetch(url, init);
   if (res.status !== 503) return res;
   await new Promise<void>((resolve, reject) => {
-    const t = setTimeout(resolve, 1200);
+    const t = setTimeout(resolve, 900);
     init.signal?.addEventListener(
       "abort",
       () => {
@@ -85,6 +91,41 @@ async function fetchWithTransientRetry(
     );
   });
   return fetch(url, init);
+}
+
+/**
+ * Tries the user's selected Gemini model (with a transient 503 retry), and if
+ * that preview model is still overloaded (503/429/404), automatically falls
+ * back through the remaining Gemini models before surfacing an error.
+ */
+async function fetchGeminiWithFallback(
+  primaryModel: string,
+  endpointSuffix: "generateContent" | "streamGenerateContent?alt=sse",
+  init: RequestInit,
+): Promise<Response> {
+  const candidates = [
+    primaryModel,
+    ...GEMINI_FALLBACK_MODELS.filter((m) => m !== primaryModel),
+  ];
+
+  let lastRes: Response | null = null;
+  let primaryStatus: number | null = null;
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i]!;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:${endpointSuffix}`;
+    const res = i === 0 ? await fetchWithTransientRetry(url, init) : await fetch(url, init);
+    if (res.ok) return res;
+    if (i === 0) primaryStatus = res.status;
+    // Prefer preserving a 503/429 from the primary model rather than masking it with a 404 from a fallback
+    if (!lastRes || res.status !== 404 || primaryStatus === 404) {
+      lastRes = res;
+    }
+    // Only fall back to another model on overload / rate-limit / unavailable model
+    if (res.status !== 503 && res.status !== 429 && res.status !== 404) {
+      return res;
+    }
+  }
+  return lastRes!;
 }
 
 export async function generateStructuredDiagram(req: GenerateDiagramRequest): Promise<StructuredDiagram> {
@@ -126,8 +167,7 @@ export async function generateStructuredDiagram(req: GenerateDiagramRequest): Pr
       const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
       rawText = data.choices?.[0]?.message?.content ?? "";
     } else if (req.provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:generateContent`;
-      const res = await fetchWithTransientRetry(url, {
+      const res = await fetchGeminiWithFallback(req.model, "generateContent", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -291,8 +331,7 @@ export async function streamStructuredDiagram(
       });
       if (!res.ok) throw mapHttpError(res.status, await res.text(), req.provider === "custom" ? "Custom API" : "OpenAI");
     } else if (req.provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:streamGenerateContent?alt=sse`;
-      res = await fetchWithTransientRetry(url, {
+      res = await fetchGeminiWithFallback(req.model, "streamGenerateContent?alt=sse", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
