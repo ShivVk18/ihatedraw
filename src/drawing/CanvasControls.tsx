@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 export interface CanvasControlsProps {
   zoom: number;
   elements: readonly ExcalidrawElement[];
-  cursorPos: { x: number; y: number } | null;
   gridStyle: GridStyle;
   onCycleGrid: () => void;
   onZoomIn: () => void;
@@ -21,7 +20,6 @@ export interface CanvasControlsProps {
 export function CanvasControls({
   zoom,
   elements,
-  cursorPos,
   gridStyle,
   onCycleGrid,
   onZoomIn,
@@ -29,7 +27,7 @@ export function CanvasControls({
   onZoomReset,
   onFitToContent,
 }: CanvasControlsProps) {
-  const [minimapOpen, setMinimapOpen] = useState(false);
+  const [minimapOpen, setMinimapOpen] = useState(true);
 
   const visibleElements = elements.filter((el) => !el.isDeleted);
   let minX = 0;
@@ -59,19 +57,82 @@ export function CanvasControls({
   const height = Math.max(maxY - minY, 150);
 
   return (
-    <div className="relative z-10 shrink-0 select-none">
-      {minimapOpen && (
+    <>
+      {/* Bottom-left compact zoom & grid pill */}
+      <div className="pointer-events-auto absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-hairline bg-surface px-1 py-0.5 shadow-card select-none">
+        <button
+          type="button"
+          aria-label="Toggle minimap"
+          aria-pressed={minimapOpen}
+          onClick={() => setMinimapOpen((v) => !v)}
+          className={cn(
+            "grid size-7 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-sunken hover:text-foreground",
+            minimapOpen && "bg-brand-soft text-brand-ink",
+          )}
+          title="Toggle minimap"
+        >
+          <MapIcon className="size-3.5" />
+        </button>
+
+        <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+
+        <button
+          type="button"
+          aria-label="Zoom out"
+          onClick={onZoomOut}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sunken hover:text-foreground"
+        >
+          <Minus className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Reset zoom"
+          onClick={onZoomReset}
+          className="type-meta h-7 min-w-[44px] rounded-md px-1 text-center text-foreground hover:bg-sunken"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom in"
+          onClick={onZoomIn}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sunken hover:text-foreground"
+        >
+          <Plus className="size-3.5" />
+        </button>
+
+        <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+
+        <button
+          type="button"
+          aria-label="Fit to content"
+          onClick={onFitToContent}
+          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-sunken hover:text-foreground"
+          title="Fit to content"
+        >
+          <LocateFixed className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Cycle grid"
+          onClick={onCycleGrid}
+          className="type-meta flex h-7 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-sunken hover:text-foreground"
+          title={`Grid: ${gridStyle}`}
+        >
+          <Grid3X3 className="size-3" />
+          <span className="hidden capitalize sm:inline">{gridStyle}</span>
+        </button>
+      </div>
+
+      {/* Bottom-right floating minimap preview */}
+      {minimapOpen && visibleElements.length > 0 && (
         <div
           aria-label="Canvas minimap"
-          className="absolute right-3 bottom-8 border border-hairline bg-surface p-1.5 shadow-card"
+          className="pointer-events-auto absolute right-3 bottom-3 z-10 hidden overflow-hidden rounded-lg border border-hairline bg-surface p-1.5 shadow-card sm:block"
         >
-          <div className="mb-1 flex items-center justify-between px-1 font-mono text-[10px] text-muted-foreground">
-            <span>MINIMAP</span>
-            <span>{visibleElements.length}</span>
-          </div>
           <svg
             viewBox={`${minX} ${minY} ${width} ${height}`}
-            className="h-24 w-44 cursor-pointer bg-background"
+            className="h-20 w-36 cursor-pointer rounded bg-background"
             onClick={onFitToContent}
           >
             {visibleElements.map((el) => (
@@ -81,89 +142,17 @@ export function CanvasControls({
                 y={el.y}
                 width={Math.max(el.width, 12)}
                 height={Math.max(el.height, 12)}
+                rx={2}
                 fill={el.type === "text" ? "var(--brand)" : "var(--foreground)"}
-                fillOpacity={el.type === "text" ? 0.3 : 0.14}
+                fillOpacity={el.type === "text" ? 0.28 : 0.14}
                 stroke="var(--foreground)"
                 strokeOpacity={0.35}
-                strokeWidth={Math.max(width / 160, 2)}
+                strokeWidth={Math.max(width / 150, 2)}
               />
             ))}
           </svg>
         </div>
       )}
-
-      <footer
-        aria-label="Workbench status bar"
-        className="type-meta flex h-7 w-full items-center justify-between border-t border-hairline bg-surface px-3 text-muted-foreground"
-      >
-        <div className="flex items-center gap-3">
-          <span className="min-w-[104px]">
-            {cursorPos ? `X ${cursorPos.x}  Y ${cursorPos.y}` : "X —  Y —"}
-          </span>
-          <span aria-hidden className="h-3 w-px bg-hairline" />
-          <span>{visibleElements.length} objects</span>
-          <span aria-hidden className="h-3 w-px bg-hairline" />
-          <button
-            type="button"
-            onClick={onCycleGrid}
-            className="inline-flex items-center gap-1 hover:text-foreground"
-            title="Cycle drafting grid"
-          >
-            <Grid3X3 className="size-3" />
-            <span className="capitalize">{gridStyle}</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Zoom out"
-            onClick={onZoomOut}
-            className="grid size-5 place-items-center hover:bg-sunken hover:text-foreground"
-          >
-            <Minus className="size-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Reset zoom"
-            onClick={onZoomReset}
-            className="px-1.5 text-foreground hover:bg-sunken"
-          >
-            {Math.round(zoom * 100)}%
-          </button>
-          <button
-            type="button"
-            aria-label="Zoom in"
-            onClick={onZoomIn}
-            className="grid size-5 place-items-center hover:bg-sunken hover:text-foreground"
-          >
-            <Plus className="size-3" />
-          </button>
-          <span aria-hidden className="mx-1 h-3 w-px bg-hairline" />
-          <button
-            type="button"
-            aria-label="Fit to content"
-            onClick={onFitToContent}
-            className="grid size-5 place-items-center hover:bg-sunken hover:text-foreground"
-            title="Fit to content"
-          >
-            <LocateFixed className="size-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="Toggle minimap"
-            aria-pressed={minimapOpen}
-            onClick={() => setMinimapOpen((v) => !v)}
-            className={cn(
-              "inline-flex h-5 items-center gap-1 px-1.5 hover:bg-sunken hover:text-foreground",
-              minimapOpen && "bg-brand-soft text-brand-ink",
-            )}
-          >
-            <MapIcon className="size-3" />
-            <span className="hidden sm:inline">Map</span>
-          </button>
-        </div>
-      </footer>
-    </div>
+    </>
   );
 }

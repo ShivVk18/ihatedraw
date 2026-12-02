@@ -315,8 +315,13 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               </TooltipTrigger>
               <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
             </Tooltip>
-            <Link href="/" aria-label="SketchAI Home" className="hidden rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block">
-              <LogoMark className="size-4.5" />
+            <Link
+              href="/"
+              aria-label="SketchAI Home"
+              className="hidden items-center gap-1.5 rounded px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
+            >
+              <LogoMark className="size-4.5 text-brand" />
+              <span className="text-[13px] font-semibold tracking-tight text-foreground">SketchAI</span>
             </Link>
             <span aria-hidden className="mx-0.5 hidden h-3.5 w-px bg-hairline sm:block" />
 
@@ -369,7 +374,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             <div
               role="tablist"
               aria-label="Workspace mode"
-              className="hidden items-center rounded-md border border-hairline bg-sunken/70 p-0.5 md:flex"
+              className="hidden items-center gap-0.5 rounded-lg border border-hairline bg-sunken/40 p-0.5 md:flex"
             >
               {(["canvas", "board", "slides"] as const).map((m) => (
                 <button
@@ -379,10 +384,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   aria-selected={canvasMode === m}
                   onClick={() => setCanvasMode(m)}
                   className={cn(
-                    "rounded px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors",
+                    "rounded-md px-2.5 py-0.5 text-[11.5px] font-medium capitalize transition-colors",
                     canvasMode === m
-                      ? "bg-surface text-foreground shadow-xs"
-                      : "text-muted-foreground hover:text-foreground",
+                      ? "border border-brand/40 bg-surface text-foreground"
+                      : "border border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {m}
@@ -455,7 +460,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                 </TooltipTrigger>
                 <TooltipContent>Visual history</TooltipContent>
               </Tooltip>
-              <Button variant="ghost" size="xs" aria-label="Share" onClick={() => setShareOpen(true)} className="max-sm:hidden">
+              <Button variant="outline" size="xs" aria-label="Share" onClick={() => setShareOpen(true)} className="max-sm:hidden">
                 <Share2 className="size-3.5" /> Share
               </Button>
               <DropdownMenu open={exportOpen} onOpenChange={setExportOpen}>

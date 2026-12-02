@@ -132,9 +132,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [layersOpen, setLayersOpen] = useState(false);
     const [assetsOpen, setAssetsOpen] = useState(false);
-    const [compactRail, setCompactRail] = useState(true);
-    const [gridStyle, setGridStyle] = useState<GridStyle>("crosshair");
-    const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
+    const [gridStyle, setGridStyle] = useState<GridStyle>("dots");
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
@@ -658,13 +656,38 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     );
 
     const cycleGrid = useCallback(() => {
-      const order: GridStyle[] = ["crosshair", "dots", "lines", "none"];
+      const order: GridStyle[] = ["dots", "crosshair", "lines", "none"];
       setGridStyle((prev) => order[(order.indexOf(prev) + 1) % order.length]);
     }, []);
 
     return (
-      <div className="flex h-full w-full flex-col overflow-hidden bg-background" data-mode={canvasMode}>
-        <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex h-full w-full overflow-hidden bg-background" data-mode={canvasMode}>
+        <div
+          className="relative min-w-0 flex-1 h-full"
+          onPointerMove={(e) => {
+            if (!collabRef.current) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            collabRef.current.updateCursor({
+              x: Math.round(e.clientX - rect.left),
+              y: Math.round(e.clientY - rect.top),
+            });
+          }}
+          onPointerLeave={() => {
+            collabRef.current?.updateCursor(null);
+          }}
+        >
+          <ExcalidrawCanvas
+            excalidrawAPI={(a) => {
+              apiRef.current = a;
+            }}
+            initialData={initialData}
+            onChange={handleChange}
+            theme={theme}
+            gridStyle={gridStyle}
+            name={drawing.title}
+            viewModeEnabled={readOnly}
+          />
+
           <LeftToolbar
             activeTool={activeTool}
             onSelectTool={handleSelectTool}
@@ -677,138 +700,106 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             }}
             assetsOpen={assetsOpen}
             onToggleAssets={() => setAssetsOpen((v) => !v)}
-            compact={compactRail}
-            onToggleCompact={() => setCompactRail((v) => !v)}
             readOnly={readOnly}
           />
 
-          <div
-            className="relative min-w-0 flex-1 h-full"
-            onPointerMove={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const pos = {
-                x: Math.round(e.clientX - rect.left),
-                y: Math.round(e.clientY - rect.top),
-              };
-              setCursorPos(pos);
-              collabRef.current?.updateCursor(pos);
+          <AssetsPopover
+            open={assetsOpen && !readOnly}
+            onInsertElements={(els) => {
+              handleApplyAiElements(els, "append");
+              setAssetsOpen(false);
             }}
-            onPointerLeave={() => {
-              setCursorPos(null);
-              collabRef.current?.updateCursor(null);
-            }}
-          >
-            <ExcalidrawCanvas
-              excalidrawAPI={(a) => {
-                apiRef.current = a;
-              }}
-              initialData={initialData}
-              onChange={handleChange}
-              theme={theme}
-              gridStyle={gridStyle}
-              name={drawing.title}
-              viewModeEnabled={readOnly}
-            />
+            onClose={() => setAssetsOpen(false)}
+          />
 
-            <AssetsPopover
-              open={assetsOpen && !readOnly}
-              onInsertElements={(els) => {
-                handleApplyAiElements(els, "append");
-                setAssetsOpen(false);
-              }}
-              onClose={() => setAssetsOpen(false)}
-            />
-
-            <SelectionBar
-              selectedElements={selectedElements}
-              readOnly={readOnly}
-              onEditProperties={() => setInspectorTab("properties")}
-              onDuplicateSelected={handleDuplicateSelected}
-              onReorderSelected={handleReorderSelected}
-              onToggleLockSelected={handleToggleLockSelected}
-              onDeleteSelected={handleDeleteSelected}
-              onAiAction={(action, presetPrompt) => {
-                setAiInitialMode(action);
-                setAiInitialPrompt(presetPrompt);
-                if (onAiContextAction) onAiContextAction(action, selectedElements);
-                else if (!aiOpen) onToggleAi?.();
-              }}
-            />
-
-            <AIStudioPanel
-              key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
-              open={aiOpen && !readOnly}
-              initialMode={aiInitialMode}
-              initialPrompt={aiInitialPrompt}
-              selectedElements={selectedElements}
-              onClose={() => onToggleAi?.()}
-              onApplyElements={handleApplyAiElements}
-              onRemoveElementsById={handleRemoveElementsById}
-            />
-
-            <AICommandPalette
-              open={aiPaletteOpen && !readOnly}
-              hasSelection={selectedElements.length > 0}
-              onOpenChange={setAiPaletteOpen}
-              onRunCommand={(mode, presetPrompt) => {
-                setAiInitialMode(mode);
-                setAiInitialPrompt(presetPrompt);
-                if (!aiOpen) onToggleAi?.();
-              }}
-            />
-
-            <LiveCursors peers={peers} />
-          </div>
-
-          <RightInspector
+          <SelectionBar
             selectedElements={selectedElements}
-            allElements={canvasElements}
-            layersOpen={layersOpen}
-            activeTab={inspectorTab}
-            onTabChange={setInspectorTab}
-            onCloseLayers={() => setLayersOpen(false)}
-            onUpdateSelected={handleUpdateSelected}
-            onReorderSelected={handleReorderSelected}
-            onAlignSelected={handleAlignSelected}
-            onDistributeSelected={handleDistributeSelected}
-            onSelectElement={handleSelectLayerElement}
-            onApplyAiElements={handleApplyAiElements}
             readOnly={readOnly}
+            onEditProperties={() => setInspectorTab("properties")}
+            onDuplicateSelected={handleDuplicateSelected}
+            onReorderSelected={handleReorderSelected}
+            onToggleLockSelected={handleToggleLockSelected}
+            onDeleteSelected={handleDeleteSelected}
+            onAiAction={(action, presetPrompt) => {
+              setAiInitialMode(action);
+              setAiInitialPrompt(presetPrompt);
+              if (onAiContextAction) onAiContextAction(action, selectedElements);
+              else if (!aiOpen) onToggleAi?.();
+            }}
           />
 
-          <VisualHistoryDrawer
-            open={historyOpen}
-            drawingId={drawingId}
-            getCurrentScene={() => {
-              const s = currentScene();
-              return s ? toSceneData(s.elements, s.appState) : null;
-            }}
-            onRestoreSnapshot={(sceneData) => {
-              apiRef.current?.updateScene({
-                elements: sceneData.elements as unknown as ExcalidrawElement[],
-              });
-            }}
-            onClose={() => onCloseHistory?.()}
+          <AIStudioPanel
+            key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
+            open={aiOpen && !readOnly}
+            initialMode={aiInitialMode}
+            initialPrompt={aiInitialPrompt}
+            selectedElements={selectedElements}
+            onClose={() => onToggleAi?.()}
+            onApplyElements={handleApplyAiElements}
+            onRemoveElementsById={handleRemoveElementsById}
           />
 
-          <CommentsOverlay
-            open={commentsOpen}
-            drawingId={drawingId}
-            anchorPos={selectedElements[0] ? { x: selectedElements[0].x, y: selectedElements[0].y } : null}
-            onClose={() => onCloseComments?.()}
+          <AICommandPalette
+            open={aiPaletteOpen && !readOnly}
+            hasSelection={selectedElements.length > 0}
+            onOpenChange={setAiPaletteOpen}
+            onRunCommand={(mode, presetPrompt) => {
+              setAiInitialMode(mode);
+              setAiInitialPrompt(presetPrompt);
+              if (!aiOpen) onToggleAi?.();
+            }}
+          />
+
+          <LiveCursors peers={peers} />
+
+          <CanvasControls
+            zoom={zoom}
+            elements={canvasElements}
+            gridStyle={gridStyle}
+            onCycleGrid={cycleGrid}
+            onZoomIn={() => handleZoomDelta(0.15)}
+            onZoomOut={() => handleZoomDelta(-0.15)}
+            onZoomReset={handleZoomReset}
+            onFitToContent={handleFitToContent}
           />
         </div>
 
-        <CanvasControls
-          zoom={zoom}
-          elements={canvasElements}
-          cursorPos={cursorPos}
-          gridStyle={gridStyle}
-          onCycleGrid={cycleGrid}
-          onZoomIn={() => handleZoomDelta(0.15)}
-          onZoomOut={() => handleZoomDelta(-0.15)}
-          onZoomReset={handleZoomReset}
-          onFitToContent={handleFitToContent}
+        <RightInspector
+          selectedElements={selectedElements}
+          allElements={canvasElements}
+          layersOpen={layersOpen}
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
+          onCloseLayers={() => setLayersOpen(false)}
+          onUpdateSelected={handleUpdateSelected}
+          onReorderSelected={handleReorderSelected}
+          onAlignSelected={handleAlignSelected}
+          onDistributeSelected={handleDistributeSelected}
+          onSelectElement={handleSelectLayerElement}
+          onApplyAiElements={handleApplyAiElements}
+          readOnly={readOnly}
+        />
+
+        <VisualHistoryDrawer
+          open={historyOpen}
+          drawingId={drawingId}
+          getCurrentScene={() => {
+            const s = currentScene();
+            return s ? toSceneData(s.elements, s.appState) : null;
+          }}
+          onRestoreSnapshot={(sceneData) => {
+            apiRef.current?.updateScene({
+              elements: sceneData.elements as unknown as ExcalidrawElement[],
+            });
+          }}
+          onClose={() => onCloseHistory?.()}
+        />
+
+        <CommentsOverlay
+          open={commentsOpen}
+          drawingId={drawingId}
+          anchorPos={selectedElements[0] ? { x: selectedElements[0].x, y: selectedElements[0].y } : null}
+          onClose={() => onCloseComments?.()}
         />
       </div>
     );
