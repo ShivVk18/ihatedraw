@@ -373,6 +373,7 @@ export function compileStructuredDiagram(
         Math.max(1, maxRx - minRx),
         Math.max(1, maxRy - minRy),
       ),
+      roundness: null,
       strokeStyle: edge.style ?? "solid",
       points: relPts,
       lastCommittedPoint: null,
@@ -380,7 +381,7 @@ export function compileStructuredDiagram(
       endBinding: { elementId: toExId, focus: 0, gap: 4, fixedPoint: endFixedPoint },
       startArrowhead: null,
       endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
-      elbowed: relPts.length > 2,
+      elbowed: false,
     };
 
     const fromShape = shapeByExId.get(fromExId);

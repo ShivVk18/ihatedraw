@@ -660,13 +660,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       });
       ex.scrollToContent(batch, {
         fitToViewport: true,
-        viewportZoomFactor: 0.78,
+        viewportZoomFactor: 0.88,
         minZoom: 0.45,
-        maxZoom: 1.35,
+        maxZoom: 1.4,
         animate: true,
-        canvasOffsets: { left: 56, right: 300, top: 56, bottom: 80 },
+        canvasOffsets: { left: aiOpen ? 404 : 60, right: 268, top: 56, bottom: 72 },
       });
-    }, []);
+    }, [aiOpen]);
 
     const handleSelectGenerated = useCallback((ids: string[]) => {
       const ex = apiRef.current;

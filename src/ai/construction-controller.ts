@@ -532,7 +532,7 @@ export class AIConstructionController {
               width: sampledFrame.width,
               height: sampledFrame.height,
               points: sampledFrame.relativePoints,
-              elbowed: sampledFrame.relativePoints.length > 2,
+              elbowed: false,
               endArrowhead: null,
             } as unknown as ExcalidrawElement);
           } else if (step.kind === "draw-connector" && "points" in el && Array.isArray(el.points)) {

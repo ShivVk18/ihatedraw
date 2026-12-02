@@ -516,6 +516,27 @@ describe("StreamingConstructionSession reconciliation", () => {
     expect(layerlessOut.nodes.get("as")!.y).toBeLessThan(layerlessOut.nodes.get("vc")!.y);
     expect(layerlessOut.nodes.get("vc")!.y).toBeLessThan(layerlessOut.nodes.get("db")!.y);
     expect(layerlessOut.nodes.get("vc")!.y).toBeLessThan(layerlessOut.nodes.get("err")!.y);
+
+    // Verify flowchart mode ignores misleading LLM layer tags & sets elbowed=false so Excalidraw preserves ELK points
+    const misleadingLayers: AINode[] = [
+      { id: "u", label: "User", shape: "ellipse", layer: "client" },
+      { id: "lp", label: "Login Page", shape: "rectangle", layer: "client" },
+      { id: "as", label: "Authentication Service", shape: "rectangle", layer: "application" },
+      { id: "vc", label: "Validate Credentials", shape: "diamond", layer: "gateway" },
+      { id: "db", label: "Dashboard", shape: "rectangle", layer: "data" },
+      { id: "err", label: "Error Message", shape: "rectangle", layer: "business" },
+    ];
+    const fcOut = await layoutAndRouteWithElk(misleadingLayers, authEdges, "flowchart", { x: 120, y: 120 });
+    expect(fcOut.nodes.get("u")!.y).toBeLessThan(fcOut.nodes.get("lp")!.y);
+    expect(fcOut.nodes.get("lp")!.y).toBeLessThan(fcOut.nodes.get("as")!.y);
+    expect(fcOut.nodes.get("as")!.y).toBeLessThan(fcOut.nodes.get("vc")!.y);
+    expect(fcOut.nodes.get("vc")!.y).toBeLessThan(fcOut.nodes.get("db")!.y);
+    expect(fcOut.nodes.get("vc")!.y).toBeLessThan(fcOut.nodes.get("err")!.y);
+    expect(
+      committed
+        .filter((e) => e.type === "arrow")
+        .every((e) => (e as unknown as { elbowed?: boolean }).elbowed === false),
+    ).toBe(true);
   });
 
   it("9. Multiple independent diagrams on one canvas (Auth + Order Processing + 3rd diagram)", async () => {

@@ -487,6 +487,7 @@ export function compileEdgeElements(
       Math.max(1, maxRy - minRy),
     ),
     groupIds,
+    roundness: null,
     strokeStyle: edge.style ?? "solid",
     points: relPts,
     lastCommittedPoint: null,
@@ -494,7 +495,7 @@ export function compileEdgeElements(
     endBinding: { elementId: toNode.exShapeId, focus: 0, gap: 4, fixedPoint: endFixedPoint },
     startArrowhead: null,
     endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
-    elbowed: relPts.length > 2,
+    elbowed: false,
     boundElements: lblId ? [{ id: lblId, type: "text" as const }] : [],
     customData: diagramId ? { routeKey, diagramId } : { routeKey },
   } as unknown as ExcalidrawElement;

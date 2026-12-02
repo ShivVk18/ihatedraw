@@ -404,7 +404,7 @@ export class StreamingConstructionSession {
             width: frame.width,
             height: frame.height,
             points: frame.relativePoints,
-            elbowed: frame.relativePoints.length > 2,
+            elbowed: false,
             endArrowhead: null,
           } as unknown as ExcalidrawElement);
           this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));

@@ -288,7 +288,10 @@ export async function layoutAndRouteWithElk(
   }
 
   const hasGroups = groups.length > 0 && nodes.some((n) => n.groupId);
-  const usePartitioning = !isHorizontal && nodes.some((n) => inferArchitectureLayer(n) !== undefined);
+  const usePartitioning =
+    !isHorizontal &&
+    mode !== "flowchart" &&
+    nodes.some((n) => inferArchitectureLayer(n) !== undefined);
 
   const makeElkNode = (n: LayoutNodeInput) => {
     const sz = sizeMap.get(n.id)!;
