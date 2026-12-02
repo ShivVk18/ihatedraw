@@ -22,24 +22,39 @@ const COLOR_ALIASES: Record<string, string[]> = {
   gray: ["#77756f", "#868e96", "#6b655c"],
 };
 
+function normalizeLabel(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+function readTextContent(el: ExcalidrawElement): string {
+  const rec = el as unknown as { originalText?: string; text?: string };
+  if (typeof rec.originalText === "string" && rec.originalText.trim()) {
+    return normalizeLabel(rec.originalText);
+  }
+  if (typeof rec.text === "string" && rec.text.trim()) {
+    return normalizeLabel(rec.text);
+  }
+  return "";
+}
+
 export function getElementDisplayLabel(
   el: ExcalidrawElement,
   allElements: readonly ExcalidrawElement[],
 ): string {
-  if (el.type === "text" && "text" in el && typeof el.text === "string" && el.text.trim()) {
-    return el.text.trim();
+  if (el.type === "text") {
+    const content = readTextContent(el);
+    if (content) return content;
   }
   const boundText = allElements.find(
     (other) =>
       !other.isDeleted &&
       other.type === "text" &&
-      "containerId" in other &&
-      other.containerId === el.id &&
-      "text" in other &&
-      typeof other.text === "string",
+      (("containerId" in other && other.containerId === el.id) ||
+        el.boundElements?.some((b) => b.type === "text" && b.id === other.id)) &&
+      readTextContent(other).length > 0,
   );
-  if (boundText && "text" in boundText && typeof boundText.text === "string") {
-    return boundText.text.trim();
+  if (boundText) {
+    return readTextContent(boundText);
   }
   return el.type;
 }
@@ -99,7 +114,7 @@ export function resolveTarget(
   }
 
   if (query.kind === "by_name" && query.name) {
-    const needle = query.name.toLowerCase().trim();
+    const needle = normalizeLabel(query.name).toLowerCase();
     // Exclude bound text child when its parent shape is already in `visible`
     const candidates = visible.filter((el) => {
       if (el.type === "text" && "containerId" in el && el.containerId) return false;
@@ -111,10 +126,11 @@ export function resolveTarget(
     // Exact match disambiguation
     const exact = candidates.filter((c) => getElementDisplayLabel(c, visible).toLowerCase() === needle);
     if (exact.length === 1) return { status: "resolved", elements: exact };
+    const finalPool = exact.length > 1 ? exact : candidates;
     return {
       status: "ambiguous",
       queryLabel: query.name,
-      candidates: candidates.map((c) => ({
+      candidates: finalPool.map((c) => ({
         id: c.id,
         label: getElementDisplayLabel(c, visible),
         type: c.type,

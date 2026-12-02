@@ -196,15 +196,24 @@ export class CanvasCommandExecutor {
     if (res.status === "ambiguous") {
       // If user has an active diagram selected, scope ambiguous matches to that diagram
       const selectedGroups = new Set<string>();
+      const selectedDiagrams = new Set<string>();
       for (const el of elements) {
-        if (selectedIds[el.id] && el.groupIds?.length) {
+        if (!selectedIds[el.id]) continue;
+        if (el.groupIds?.length) {
           for (const g of el.groupIds) selectedGroups.add(g);
         }
+        const did = (el.customData as { diagramId?: string } | undefined)?.diagramId;
+        if (did) selectedDiagrams.add(did);
       }
-      if (selectedGroups.size > 0) {
+      if (selectedGroups.size > 0 || selectedDiagrams.size > 0) {
         const scoped = res.candidates.filter((c) => {
           const el = elements.find((e) => e.id === c.id);
-          return el?.groupIds?.some((g) => selectedGroups.has(g));
+          if (!el) return false;
+          const did = (el.customData as { diagramId?: string } | undefined)?.diagramId;
+          return (
+            (did ? selectedDiagrams.has(did) : false) ||
+            Boolean(el.groupIds?.some((g) => selectedGroups.has(g)))
+          );
         });
         if (scoped.length === 1) {
           return { ids: [scoped[0]!.id] };

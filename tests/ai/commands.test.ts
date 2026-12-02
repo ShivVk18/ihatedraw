@@ -689,4 +689,99 @@ describe("CanvasCommandExecutor", () => {
     expect(h.getElements().find((e) => e.id === "err")?.opacity).toBe(50);
     expect(h.getElements().find((e) => e.id === "err_txt")?.opacity).toBe(50);
   });
+
+  it("resolves all Authentication Flow nodes (including wrapped Validate\\nCredentials diamond) across selection states and multiple diagrams", async () => {
+    const authEls = [
+      ...makeBox("u", "User", 100, 60, 140, 56, ["diag_auth"]),
+      ...makeBox("lp", "Login Page", 100, 160, 160, 60, ["diag_auth"]),
+      ...makeBox("as", "Authentication Service", 80, 270, 200, 60, ["diag_auth"]),
+      // Simulate Excalidraw's wrapped diamond label ("Validate\nCredentials")
+      {
+        ...makeBox("vc", "Validate\nCredentials", 90, 380, 180, 72, ["diag_auth"])[0],
+        type: "diamond" as const,
+      },
+      makeBox("vc", "Validate\nCredentials", 90, 380, 180, 72, ["diag_auth"])[1],
+      ...makeBox("db", "Dashboard", 20, 520, 150, 60, ["diag_auth"]),
+      ...makeBox("err", "Error Message", 210, 520, 160, 60, ["diag_auth"]),
+      makeArrow("e1", "u", "lp"),
+      makeArrow("e2", "lp", "as"),
+      makeArrow("e3", "as", "vc"),
+      makeArrow("e4", "vc", "db"),
+      makeArrow("e5", "vc", "err"),
+      makeArrow("e6", "err", "lp"),
+    ];
+
+    const expectedIds: Array<[string, string]> = [
+      ["User", "u"],
+      ["Login Page", "lp"],
+      ["Authentication Service", "as"],
+      ["Validate Credentials", "vc"],
+      ["  validate   credentials ", "vc"],
+      ["Dashboard", "db"],
+      ["Error Message", "err"],
+    ];
+
+    // 1. Entire diagram selected, 2. Individual node selected, 3. Nothing selected
+    const selectionStates: Array<Record<string, boolean>> = [
+      Object.fromEntries(authEls.map((e) => [e.id, true])),
+      { db: true },
+      {},
+    ];
+
+    for (const sel of selectionStates) {
+      const h = createHarness(authEls, sel);
+      for (const [label, expectedId] of expectedIds) {
+        const cmd = parseDeterministicCommand(`Make ${label} 50% opacity`, Object.keys(sel).length > 0);
+        expect(cmd?.type).toBe("style_elements");
+        const res = await h.executor.execute(cmd!);
+        expect(res.status).toBe("executed");
+        expect(res.affectedIds).toEqual([expectedId]);
+      }
+      // All 6 connectors remain untouched
+      expect(h.getElements().filter((e) => e.type === "arrow")).toHaveLength(6);
+    }
+
+    // Explicit named commands with entire diagram selected
+    const fullSel = Object.fromEntries(authEls.map((e) => [e.id, true]));
+    const hGroup = createHarness(authEls, fullSel);
+    for (const prompt of [
+      "Make Validate Credentials 50% opacity",
+      "Change fill of Dashboard to blue",
+      "Change border of Error Message to red",
+      "Rename Login Page to Sign In",
+    ]) {
+      const cmd = parseDeterministicCommand(prompt, true);
+      expect(cmd).not.toBeNull();
+      const res = await hGroup.executor.execute(cmd!);
+      expect(res.status).toBe("executed");
+    }
+    expect(hGroup.getElements().find((e) => e.id === "vc")?.opacity).toBe(50);
+    expect(hGroup.getElements().find((e) => e.id === "vc_txt")?.opacity).toBe(50);
+    expect(hGroup.getElements().find((e) => e.id === "db")?.backgroundColor).toBe("#E6EEF5");
+    expect(hGroup.getElements().find((e) => e.id === "err")?.strokeColor).toBe("#C94F36");
+    expect((hGroup.getElements().find((e) => e.id === "lp_txt") as unknown as { text: string }).text).toBe(
+      "Sign In",
+    );
+    expect(hGroup.getElements().filter((e) => e.type === "arrow")).toHaveLength(6);
+
+    // 4. Multiple diagram groups on the same canvas
+    const secondDiag = [
+      ...makeBox("vc2", "Validate\nCredentials", 600, 380, 180, 72, ["diag_other"]),
+    ];
+    // With diag_auth selected, resolves cleanly to "vc"
+    const hMultiScoped = createHarness([...authEls, ...secondDiag], fullSel);
+    const scopedRes = await hMultiScoped.executor.execute(
+      parseDeterministicCommand("Make Validate Credentials 50% opacity", true)!,
+    );
+    expect(scopedRes.status).toBe("executed");
+    expect(scopedRes.affectedIds).toEqual(["vc"]);
+    expect(hMultiScoped.getElements().find((e) => e.id === "vc2")?.opacity).toBe(100);
+
+    // With nothing selected across two diagrams with identical names, asks user to clarify
+    const hMultiAmbig = createHarness([...authEls, ...secondDiag], {});
+    const ambigRes = await hMultiAmbig.executor.execute(
+      parseDeterministicCommand("Make Validate Credentials 50% opacity", false)!,
+    );
+    expect(ambigRes.status).toBe("ambiguous");
+  });
 });
