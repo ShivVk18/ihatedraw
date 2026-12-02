@@ -3,26 +3,39 @@ import { db } from "@/server/db";
 import type { SettingsDTO } from "@/lib/contracts";
 
 /**
- * Personal, single-user app: every request acts as the local user. This is the
- * one place to swap in real authentication later.
+ * Per-browser / per-device user isolation: each device receives a unique
+ * `sketchai_uid` cookie so workspaces, folders, and drawings are never shared
+ * across different users or devices.
  */
 export const LOCAL_USER_ID = "local-user";
 
-let ensured: Promise<string> | null = null;
+const ensuredUsers = new Map<string, Promise<string>>();
 
-export function getCurrentUserId(): Promise<string> {
-  ensured ??= db.user
+export function ensureUser(userId: string): Promise<string> {
+  const existing = ensuredUsers.get(userId);
+  if (existing) return existing;
+
+  const pending = db.user
     .upsert({
-      where: { id: LOCAL_USER_ID },
-      create: { id: LOCAL_USER_ID, name: "Me" },
+      where: { id: userId },
+      create: { id: userId, name: "Me" },
       update: {},
     })
     .then((u) => u.id)
     .catch((err: unknown) => {
-      ensured = null; // retry on next request
+      ensuredUsers.delete(userId);
       throw err;
     });
-  return ensured;
+
+  if (ensuredUsers.size > 500) {
+    ensuredUsers.clear();
+  }
+  ensuredUsers.set(userId, pending);
+  return pending;
+}
+
+export function getCurrentUserId(userId = LOCAL_USER_ID): Promise<string> {
+  return ensureUser(userId);
 }
 
 export async function getSettings(userId: string): Promise<SettingsDTO> {

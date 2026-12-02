@@ -1,8 +1,38 @@
 import "server-only";
+import crypto from "node:crypto";
 import { z } from "zod";
 import { AppError, badRequest } from "@/server/errors";
-import { getCurrentUserId } from "@/server/services/user";
+import { ensureUser } from "@/server/services/user";
 import type { ApiErrorBody } from "@/lib/contracts";
+
+const UID_COOKIE_NAME = "sketchai_uid";
+const UID_RE = /^[A-Za-z0-9_-]{12,64}$/;
+
+function parseUserIdCookie(req: Request): string | null {
+  const header = req.headers.get("cookie");
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    const name = part.slice(0, eq).trim();
+    if (name !== UID_COOKIE_NAME) continue;
+    const val = decodeURIComponent(part.slice(eq + 1).trim());
+    if (UID_RE.test(val)) return val;
+  }
+  return null;
+}
+
+function attachUserCookie(res: Response, userId: string): Response {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  const cookie = `${UID_COOKIE_NAME}=${encodeURIComponent(userId)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`;
+  const headers = new Headers(res.headers);
+  headers.append("Set-Cookie", cookie);
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
 
 function errorResponse(err: unknown): Response {
   if (err instanceof AppError) {
@@ -17,16 +47,20 @@ function errorResponse(err: unknown): Response {
 }
 
 /**
- * Wraps a route handler: resolves the current user and maps thrown errors to a
- * consistent JSON error shape.
+ * Wraps a route handler: resolves the per-device user from the `sketchai_uid`
+ * cookie (issuing a new isolated user ID on first visit) and maps thrown errors
+ * to a consistent JSON error shape.
  */
 export function handler<Ctx>(
   fn: (args: { req: Request; ctx: Ctx; userId: string }) => Promise<Response>,
 ): (req: Request, ctx: Ctx) => Promise<Response> {
   return async (req, ctx) => {
     try {
-      const userId = await getCurrentUserId();
-      return await fn({ req, ctx, userId });
+      const existingUid = parseUserIdCookie(req);
+      const userId = existingUid ?? `u_${crypto.randomUUID().replace(/-/g, "")}`;
+      await ensureUser(userId);
+      const res = await fn({ req, ctx, userId });
+      return existingUid ? res : attachUserCookie(res, userId);
     } catch (err) {
       return errorResponse(err);
     }
