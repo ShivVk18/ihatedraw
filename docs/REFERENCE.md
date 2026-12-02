@@ -222,8 +222,10 @@ flowchart TB
 - [x] **Core Drawing Engine**: `ExcalidrawCanvas`, `DrawingEditor`, `SaveQueue` (debounced autosave + `409 VERSION_CONFLICT` handling), PNG/SVG/JSON export & import.
 - [x] **Baseline Tests**: `typecheck`, `lint`, and 35 Vitest unit/integration tests passing.
 
+- [x] **Design System & Editor Layout Refinement**: Rebranded to SketchAI, added `Private`/`Shared` visibility indicator and collaborator slot, moved tools to compact `LeftToolbar`, added `CanvasControls` (zoom + minimap), `SelectionBar`, `LayersPanel`, and dotted canvas background.
+
 ### In Progress
-- [ ] **Design System & Editor Layout Refinement**: Rebrand to SketchAI, add `Private`/`Shared` indicator, move tools to compact left vertical toolbar, add zoom/minimap controls, and dotted canvas polish.
+- [ ] **Local-First Persistence (Dexie / IndexedDB)**: Private documents, snapshots, offline queue.
 
 ### Pending
 - [ ] **Local-First Persistence (Dexie / IndexedDB)**: Private documents, snapshots, offline queue.

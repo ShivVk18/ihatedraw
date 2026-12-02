@@ -13,6 +13,7 @@ import {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import type {
   AppState,
@@ -29,9 +30,13 @@ import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
 import { ExcalidrawCanvas } from "./ExcalidrawCanvas";
+import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
+import { CanvasControls } from "./CanvasControls";
+import { SelectionBar, type AiContextAction } from "./SelectionBar";
+import { LayersPanel } from "./LayersPanel";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
-const DEFAULT_CANVAS_BACKGROUND = "#fdf8f6";
+const DEFAULT_CANVAS_BACKGROUND = "transparent";
 const THUMBNAIL_DELAY_MS = 2000;
 
 interface Snapshot {
@@ -45,12 +50,19 @@ export interface DrawingEditorHandle {
   retry(): Promise<void>;
   hasUnsavedChanges(): boolean;
   exportAs(format: "png" | "svg" | "json"): Promise<void>;
+  getSceneElements(): readonly ExcalidrawElement[];
+  getSelectedElements(): readonly ExcalidrawElement[];
+  applyElements(newElements: ExcalidrawElement[], mode?: "append" | "replace_selected"): void;
 }
 
 export interface DrawingEditorProps {
   drawing: DrawingDTO;
-  initialFiles: BinaryFileData[];
+  initialFiles: BinaryFiles | BinaryFileData[];
   theme: "light" | "dark";
+  readOnly?: boolean;
+  aiOpen?: boolean;
+  onToggleAi?: () => void;
+  onAiContextAction?: (action: AiContextAction, selected: readonly ExcalidrawElement[]) => void;
   onStatusChange: (status: SaveStatus, error?: unknown) => void;
   /** Called after a successful save or thumbnail update with fresh metadata. */
   onMetaChange: (patch: Partial<DrawingMetaDTO> & { id: string }) => void;
@@ -59,7 +71,21 @@ export interface DrawingEditorProps {
 }
 
 export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>(
-  function DrawingEditor({ drawing, initialFiles, theme, onStatusChange, onMetaChange, onEmptyChange }, ref) {
+  function DrawingEditor(
+    {
+      drawing,
+      initialFiles,
+      theme,
+      readOnly = false,
+      aiOpen = false,
+      onToggleAi,
+      onAiContextAction,
+      onStatusChange,
+      onMetaChange,
+      onEmptyChange,
+    },
+    ref,
+  ) {
     const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
     const lastFingerprint = useRef<string | null>(null);
     const uploadedFiles = useRef(new Set(drawing.fileIds));
@@ -73,6 +99,14 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const callbacks = useRef({ onStatusChange, onMetaChange, onEmptyChange });
     callbacks.current = { onStatusChange, onMetaChange, onEmptyChange };
     const wasEmpty = useRef<boolean | null>(null);
+
+    const [activeTool, setActiveTool] = useState<string>("selection");
+    const [zoom, setZoom] = useState<number>(1);
+    const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
+    const [layersOpen, setLayersOpen] = useState(false);
+    const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
+      () => drawing.sceneData.elements as unknown as ExcalidrawElement[],
+    );
 
     const drawingId = drawing.id;
 
@@ -202,6 +236,29 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           else if (format === "svg") await exportSvg(scene, drawing.title);
           else await exportJson(scene, drawing.title);
         },
+        getSceneElements: () => apiRef.current?.getSceneElements() ?? [],
+        getSelectedElements: () => {
+          const ex = apiRef.current;
+          if (!ex) return [];
+          const sel = ex.getAppState().selectedElementIds ?? {};
+          return ex.getSceneElements().filter((el) => !el.isDeleted && sel[el.id]);
+        },
+        applyElements: (newElements, mode = "append") => {
+          const ex = apiRef.current;
+          if (!ex) return;
+          const existing = ex.getSceneElements();
+          const sel = ex.getAppState().selectedElementIds ?? {};
+          const merged =
+            mode === "replace_selected"
+              ? [...existing.filter((el) => !sel[el.id]), ...newElements]
+              : [...existing, ...newElements];
+          const nextSelected = Object.fromEntries(newElements.map((el) => [el.id, true as const]));
+          ex.updateScene({
+            elements: merged,
+            appState: { selectedElementIds: nextSelected },
+          });
+          ex.scrollToContent(newElements, { fitToContent: true, animate: true });
+        },
       }),
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [captureSnapshot, currentScene, drawing.title],
@@ -210,10 +267,11 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const initialData = useMemo<ExcalidrawInitialDataState>(
       () => ({
         elements: drawing.sceneData.elements as unknown as ExcalidrawElement[],
-        // New drawings start on a warm off-white sheet (one of Excalidraw's own
-        // background presets); stored drawings keep whatever they saved.
+        // New drawings start on a transparent/dotted warm sheet; stored drawings keep whatever they saved.
         appState: { viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND, ...(drawing.sceneData.appState as Partial<AppState>) },
-        files: Object.fromEntries(initialFiles.map((f) => [f.id, f])),
+        files: Array.isArray(initialFiles)
+          ? Object.fromEntries(initialFiles.map((f) => [f.id, f]))
+          : initialFiles,
         scrollToContent: drawing.sceneData.appState.scrollX === undefined,
       }),
       // Initial data is read once per drawing.
@@ -224,6 +282,21 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const handleChange = useCallback(
       (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
         lastScene.current = { elements, appState, files };
+
+        const toolType = appState.activeTool?.type ?? "selection";
+        setActiveTool((prev) => (prev === toolType ? prev : toolType));
+
+        const nextZoom = appState.zoom?.value ?? 1;
+        setZoom((prev) => (Math.abs(prev - nextZoom) < 0.005 ? prev : nextZoom));
+
+        const nextSel = appState.selectedElementIds ?? {};
+        setSelectedIds((prev) => {
+          const prevKeys = Object.keys(prev).filter((k) => prev[k]);
+          const nextKeys = Object.keys(nextSel).filter((k) => nextSel[k]);
+          if (prevKeys.length === nextKeys.length && prevKeys.every((k, i) => k === nextKeys[i])) return prev;
+          return { ...nextSel };
+        });
+
         const empty = !elements.some((el) => !el.isDeleted);
         if (empty !== wasEmpty.current) {
           wasEmpty.current = empty;
@@ -233,28 +306,119 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         if (lastFingerprint.current === null) {
           // First onChange reflects the loaded scene, not a user edit.
           lastFingerprint.current = fp;
+          setCanvasElements(elements);
           // Backfill a missing thumbnail (e.g. the tab closed before it rendered).
           if (!hasThumbnail.current && elements.some((el) => !el.isDeleted)) scheduleThumbnail();
           return;
         }
         if (fp === lastFingerprint.current) return;
         lastFingerprint.current = fp;
+        setCanvasElements(elements);
         getQueue().schedule({ sceneData: toSceneData(elements, appState), files });
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps
       [],
     );
 
+    const handleSelectTool = useCallback((tool: CanvasToolType) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      ex.setActiveTool({ type: tool as never });
+    }, []);
+
+    const handleZoomDelta = useCallback((delta: number) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const current = ex.getAppState().zoom.value;
+      const next = Math.min(4, Math.max(0.1, Number((current + delta).toFixed(2))));
+      ex.updateScene({ appState: { zoom: { value: next as never } } });
+    }, []);
+
+    const handleZoomReset = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      ex.updateScene({ appState: { zoom: { value: 1 as never } } });
+    }, []);
+
+    const handleFitToContent = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const els = ex.getSceneElements().filter((e) => !e.isDeleted);
+      if (els.length > 0) ex.scrollToContent(els, { fitToContent: true, animate: true });
+    }, []);
+
+    const handleDeleteSelected = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const updated = ex.getSceneElements().map((el) => (sel[el.id] ? { ...el, isDeleted: true } : el));
+      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
+    }, []);
+
+    const handleSelectLayerElement = useCallback((id: string) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const target = ex.getSceneElements().find((el) => el.id === id && !el.isDeleted);
+      ex.updateScene({ appState: { selectedElementIds: { [id]: true } } });
+      if (target) ex.scrollToContent([target], { fitToContent: false, animate: true });
+    }, []);
+
+    const selectedCount = Object.values(selectedIds).filter(Boolean).length;
+
     return (
-      <ExcalidrawCanvas
-        excalidrawAPI={(a) => {
-          apiRef.current = a;
-        }}
-        initialData={initialData}
-        onChange={handleChange}
-        theme={theme}
-        name={drawing.title}
-      />
+      <div className="relative h-full w-full">
+        <ExcalidrawCanvas
+          excalidrawAPI={(a) => {
+            apiRef.current = a;
+          }}
+          initialData={initialData}
+          onChange={handleChange}
+          theme={theme}
+          name={drawing.title}
+          viewModeEnabled={readOnly}
+        />
+
+        <LeftToolbar
+          activeTool={activeTool}
+          onSelectTool={handleSelectTool}
+          aiOpen={aiOpen}
+          onToggleAi={() => onToggleAi?.()}
+          layersOpen={layersOpen}
+          onToggleLayers={() => setLayersOpen((v) => !v)}
+          readOnly={readOnly}
+        />
+
+        <LayersPanel
+          open={layersOpen}
+          elements={canvasElements}
+          selectedIds={selectedIds}
+          onSelectElement={handleSelectLayerElement}
+          onClose={() => setLayersOpen(false)}
+        />
+
+        <SelectionBar
+          selectedCount={selectedCount}
+          readOnly={readOnly}
+          onDeleteSelected={handleDeleteSelected}
+          onAiAction={(action) => {
+            const ex = apiRef.current;
+            if (!ex) return;
+            const sel = ex.getAppState().selectedElementIds ?? {};
+            const selected = ex.getSceneElements().filter((el) => !el.isDeleted && sel[el.id]);
+            onAiContextAction?.(action, selected);
+          }}
+        />
+
+        <CanvasControls
+          zoom={zoom}
+          elements={canvasElements}
+          onZoomIn={() => handleZoomDelta(0.15)}
+          onZoomOut={() => handleZoomDelta(-0.15)}
+          onZoomReset={handleZoomReset}
+          onFitToContent={handleFitToContent}
+          readOnly={readOnly}
+        />
+      </div>
     );
   },
 );

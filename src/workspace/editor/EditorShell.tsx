@@ -24,6 +24,7 @@ import {
   Image as ImageIcon,
   Link2,
   Loader2,
+  Lock,
   Maximize2,
   Minimize2,
   Moon,
@@ -36,6 +37,7 @@ import {
   Star,
   Sun,
   Trash2,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -157,6 +159,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [empty, setEmpty] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -215,6 +218,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         e.stopPropagation();
         setFocusMode(false);
         setExportOpen(true);
+      } else if (!e.shiftKey && key === "j") {
+        e.preventDefault();
+        e.stopPropagation();
+        setAiOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey, { capture: true });
@@ -228,7 +235,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const isFavorite = meta?.isFavorite ?? false;
 
   useEffect(() => {
-    if (title) document.title = `${title} · ihatedraw`;
+    if (title) document.title = `${title} · SketchAI`;
   }, [title]);
 
   const doExport = async (format: "png" | "svg" | "json") => {
@@ -320,6 +327,29 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
           {ready && (
             <div className="flex shrink-0 items-center gap-1">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    data-testid="visibility-badge"
+                    className="hidden items-center gap-1 rounded-full border border-hairline bg-sunken/70 px-2 py-0.5 text-[11.5px] font-medium text-muted-foreground sm:inline-flex"
+                  >
+                    <Lock className="size-3" />
+                    Private
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Private to your local workspace</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    aria-label="Collaborators"
+                    className="hidden size-6 items-center justify-center rounded-full border border-hairline bg-sunken text-[10.5px] font-semibold text-foreground/80 md:inline-flex"
+                  >
+                    <Users className="size-3 text-muted-foreground" />
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>Only you</TooltipContent>
+              </Tooltip>
               <SaveIndicator status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
               <span aria-hidden className="mx-1 hidden h-4 w-px bg-hairline sm:block" />
               <Tooltip>
@@ -456,6 +486,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             drawing={{ ...load.drawing, title }}
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
+            aiOpen={aiOpen}
+            onToggleAi={() => setAiOpen((v) => !v)}
+            onAiContextAction={() => setAiOpen(true)}
             onStatusChange={onStatusChange}
             onMetaChange={patchDrawing}
             onEmptyChange={setEmpty}
@@ -468,8 +501,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             <div className="max-w-sm text-center">
               <div className="font-display text-[15px] font-semibold text-foreground/80">A blank canvas</div>
               <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                Pick a tool above, or press <Kbd>R</Kbd> rectangle, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text. Drop images straight in.
-                Everything saves as you go.
+                Pick a tool on the left, or press <Kbd>R</Kbd> rectangle, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> for AI Create.
               </p>
             </div>
           </div>

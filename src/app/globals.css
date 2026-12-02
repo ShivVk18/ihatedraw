@@ -289,3 +289,26 @@
 .ihd-canvas .excalidraw .ToolIcon__icon:hover {
   border-radius: 6px;
 }
+
+/* SketchAI layout refinements: hide Excalidraw's default horizontal top toolbar
+   and bottom-left zoom island in favor of our left vertical toolbar and canvas controls. */
+.ihd-canvas .excalidraw .App-toolbar-container {
+  display: none !important;
+}
+
+.ihd-canvas .excalidraw .App-bottom-bar .zoom-actions,
+.ihd-canvas .excalidraw .App-bottom-bar .undo-redo-buttons {
+  display: none !important;
+}
+
+/* Offset Excalidraw's left properties panel so it clears our left vertical toolbar. */
+.ihd-canvas .excalidraw .App-menu__left {
+  margin-left: 56px;
+  margin-top: 4px;
+}
+
+/* Subtle dotted canvas texture behind Excalidraw's transparent/warm canvas. */
+.ihd-canvas .excalidraw .excalidraw__canvas-wrapper {
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}

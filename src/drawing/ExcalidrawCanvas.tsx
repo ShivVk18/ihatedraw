@@ -44,7 +44,10 @@ const Excalidraw = dynamic(
   { ssr: false, loading: () => <div className="paper-dots h-full w-full animate-pulse" /> },
 );
 
-export type ExcalidrawCanvasProps = Pick<ExcalidrawProps, "initialData" | "onChange" | "excalidrawAPI" | "name"> & {
+export type ExcalidrawCanvasProps = Pick<
+  ExcalidrawProps,
+  "initialData" | "onChange" | "excalidrawAPI" | "name" | "viewModeEnabled"
+> & {
   theme: "light" | "dark";
 };
 

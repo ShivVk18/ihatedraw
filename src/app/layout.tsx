@@ -12,8 +12,8 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "ihatedraw", template: "%s · ihatedraw" },
-  description: "A calm, folder-based workspace for your diagrams and sketches",
+  title: { default: "SketchAI", template: "%s · SketchAI" },
+  description: "An infinite, AI-native, collaborative visual workspace",
 };
 
 export const viewport: Viewport = {
