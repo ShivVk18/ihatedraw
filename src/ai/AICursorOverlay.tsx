@@ -78,7 +78,7 @@ export function AICursorOverlay({ cursor, viewport }: AICursorOverlayProps) {
         >
           <path
             d="M2.5 2L15 7.2L9.4 9.4L7.2 15L2.5 2Z"
-            fill="#C94832"
+            fill="#C94F36"
             stroke="#FFFFFF"
             strokeWidth="1.5"
             strokeLinejoin="round"

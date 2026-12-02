@@ -20,7 +20,6 @@ import {
   IncrementalLayoutCoordinator,
   type PositionedAINode,
 } from "./incremental-layout";
-import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";
 import type { GenerationQualityMode } from "./key-store";
 import type { GenerationMetricsTracker } from "./perf-metrics";
 import type { AIEdge, AIGenerationMode } from "./schema";
@@ -28,6 +27,7 @@ import type { AIStreamEvent } from "./stream-protocol";
 
 export interface StreamingSessionCallbacks {
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
+  onCommitElements?: (elements: ExcalidrawElement[]) => void;
   onRemoveElements: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onStatusChange: (status: ConstructionStatus, actionLabel?: string) => void;
@@ -52,7 +52,10 @@ export class StreamingConstructionSession {
   private readonly elementMap = new Map<string, ExcalidrawElement>();
   private status: ConstructionStatus = "running";
   private streamDone = false;
+  private layoutReconciled = false;
   private processing = false;
+  private finalEdgeRoutes = new Map<string, Array<{ x: number; y: number }>>();
+  private finalEdgeLabels = new Map<string, { x: number; y: number; width: number; height: number }>();
   private rafId: number | null = null;
   private lastAwarenessAt = 0;
   private cursorX = 160;
@@ -105,20 +108,16 @@ export class StreamingConstructionSession {
         (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
       );
       if (!added) return;
+      // Phase A: progressively render nodes only; edges wait for Phase B final layout.
       this.queue.push({ kind: "node", node: added.positioned });
-      for (const re of added.readyEdges) {
-        this.queue.push({ kind: "edge", edge: re });
-      }
       this.options?.metrics?.recordQueueDepth(this.queue.length);
       this.pump();
       return;
     }
 
     if (event.type === "edge_created") {
-      if (this.layout.addEdge(event.edge)) {
-        this.queue.push({ kind: "edge", edge: event.edge });
-        this.pump();
-      }
+      // Buffer edges until Phase B computes final validated routes.
+      this.layout.addEdge(event.edge);
       return;
     }
 
@@ -157,7 +156,11 @@ export class StreamingConstructionSession {
       const item = this.queue.shift()!;
       this.applyWorkImmediately(item);
     }
-    this.reconcileAndFinish();
+    if (!this.layoutReconciled) {
+      this.reconcileAndStartPhaseC(true);
+    } else {
+      this.finishSession();
+    }
   }
 
   cancel(): void {
@@ -176,7 +179,11 @@ export class StreamingConstructionSession {
 
     if (this.queue.length === 0) {
       if (this.streamDone) {
-        this.reconcileAndFinish();
+        if (!this.layoutReconciled) {
+          this.reconcileAndStartPhaseC();
+        } else {
+          this.finishSession();
+        }
       }
       return;
     }
@@ -185,7 +192,13 @@ export class StreamingConstructionSession {
       while (this.queue.length > 0) {
         this.applyWorkImmediately(this.queue.shift()!);
       }
-      if (this.streamDone) this.reconcileAndFinish();
+      if (this.streamDone) {
+        if (!this.layoutReconciled) {
+          this.reconcileAndStartPhaseC(true);
+        } else {
+          this.finishSession();
+        }
+      }
       return;
     }
 
@@ -206,14 +219,21 @@ export class StreamingConstructionSession {
       const to = this.layout.getNode(item.edge.to);
       if (!from || !to) return;
       const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
+      const rk = item.edge.id ?? `${item.edge.from}->${item.edge.to}:${Math.max(0, edgeIdx)}`;
+      const routedPts = this.finalEdgeRoutes.get(rk);
       const { arrowEl, labelEl } = compileEdgeElements(
         item.edge,
         from,
         to,
         this.layout.getAllNodes(),
-        undefined,
+        routedPts,
         Math.max(0, edgeIdx),
       );
+      const elkLbl = this.finalEdgeLabels.get(rk);
+      if (labelEl && elkLbl) {
+        (labelEl as { x: number; y: number }).x = elkLbl.x;
+        (labelEl as { x: number; y: number }).y = elkLbl.y;
+      }
       this.elementMap.set(arrowEl.id, arrowEl);
       if (labelEl) this.elementMap.set(labelEl.id, labelEl);
       this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
@@ -311,7 +331,11 @@ export class StreamingConstructionSession {
         this.pump();
         return;
       }
-      const absPts = computeBoundaryOrthogonalRoute(from, to, this.layout.getAllNodes());
+      const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
+      const rk = item.edge.id ?? `${item.edge.from}->${item.edge.to}:${Math.max(0, edgeIdx)}`;
+      const absPts =
+        this.finalEdgeRoutes.get(rk) ??
+        computeBoundaryOrthogonalRoute(from, to, this.layout.getAllNodes());
       const endArrowhead = item.edge.endArrowhead === "none" ? null : "arrow";
       const connectorPath = buildConnectorConstructionPath(absPts, endArrowhead);
       const startPt = connectorPath.sourcePoint;
@@ -319,7 +343,6 @@ export class StreamingConstructionSession {
       const moveFactor = Math.min(1, Math.hypot(startPt.x - this.cursorX, startPt.y - this.cursorY) / 700);
       const pathFactor = Math.min(1, Math.max(0, (connectorPath.totalLength - 60) / 540));
 
-      const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
       const { arrowEl, labelEl } = compileEdgeElements(
         item.edge,
         from,
@@ -328,6 +351,11 @@ export class StreamingConstructionSession {
         absPts,
         Math.max(0, edgeIdx),
       );
+      const elkLbl = this.finalEdgeLabels.get(rk);
+      if (labelEl && elkLbl) {
+        (labelEl as { x: number; y: number }).x = elkLbl.x;
+        (labelEl as { x: number; y: number }).y = elkLbl.y;
+      }
 
       if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
         phases.push({
@@ -499,8 +527,28 @@ export class StreamingConstructionSession {
     }
   }
 
-  private reconcileAndFinish(): void {
-    if (this.status === "cancelled" || this.status === "completed") return;
+  private reconcileAndStartPhaseC(immediate = false): void {
+    if (this.status === "cancelled" || this.status === "completed" || this.layoutReconciled) return;
+    this.layoutReconciled = true;
+
+    const enqueueOrApplyEdges = () => {
+      const edges = this.layout.getAllEdges();
+      if (immediate || this.prefs.style === "instant" || this.reducedMotion || !this.prefs.connectorAnimation) {
+        for (const e of edges) {
+          this.applyWorkImmediately({ kind: "edge", edge: e });
+        }
+        this.finishSession();
+        return;
+      }
+      for (const e of edges) {
+        this.queue.push({ kind: "edge", edge: e });
+      }
+      if (this.queue.length === 0) {
+        this.finishSession();
+      } else {
+        this.pump();
+      }
+    };
 
     if (this.prefs.autoLayout && this.layout.getAllNodes().length > 1) {
       const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -509,6 +557,8 @@ export class StreamingConstructionSession {
         .reconcileFinalLayoutWithElk(this.mode)
         .then(({ nodeUpdates, groupBoxes, edgeRoutes, edgeLabels }) => {
           if (this.status === "cancelled") return;
+          this.finalEdgeRoutes = edgeRoutes;
+          this.finalEdgeLabels = edgeLabels;
 
           // Prepend group containers so they render behind nodes
           const groupElements: ExcalidrawElement[] = [];
@@ -522,11 +572,9 @@ export class StreamingConstructionSession {
             for (const [k, v] of existing) this.elementMap.set(k, v);
           }
 
-          const nodeBoxes: RectBox[] = [];
           for (const node of this.layout.getAllNodes()) {
             const next = nodeUpdates.get(node.id);
             if (!next) continue;
-            nodeBoxes.push({ id: node.id, ...next });
             const shapeEl = this.elementMap.get(node.exShapeId);
             if (shapeEl) {
               this.elementMap.set(node.exShapeId, {
@@ -551,77 +599,30 @@ export class StreamingConstructionSession {
             }
           }
 
-          // Apply ELK boundary-attached orthogonal routes and reposition edge labels
-          const placedLabels: RectBox[] = [];
-          for (const el of this.elementMap.values()) {
-            const rk = (el.customData as { routeKey?: string } | undefined)?.routeKey;
-            if (!rk) continue;
-            const absPts = edgeRoutes.get(rk);
-            if (!absPts || absPts.length < 2) continue;
-
-            if (el.type === "arrow") {
-              const originPt = absPts[0]!;
-              const relPts = absPts.map((p) => [
-                Math.round(p.x - originPt.x),
-                Math.round(p.y - originPt.y),
-              ]);
-              let minRx = 0;
-              let minRy = 0;
-              let maxRx = 0;
-              let maxRy = 0;
-              for (const [rx, ry] of relPts) {
-                minRx = Math.min(minRx, rx);
-                minRy = Math.min(minRy, ry);
-                maxRx = Math.max(maxRx, rx);
-                maxRy = Math.max(maxRy, ry);
-              }
-              this.elementMap.set(el.id, {
-                ...el,
-                x: originPt.x,
-                y: originPt.y,
-                width: Math.max(1, maxRx - minRx),
-                height: Math.max(1, maxRy - minRy),
-                points: relPts,
-                elbowed: relPts.length > 2,
-              } as unknown as ExcalidrawElement);
-            } else if (el.type === "text") {
-              const elkLbl = edgeLabels.get(rk);
-              const pos = elkLbl
-                ? { x: elkLbl.x, y: elkLbl.y }
-                : placeEdgeLabelSafely(absPts, el.width, el.height, nodeBoxes, placedLabels);
-              placedLabels.push({ id: el.id, x: pos.x, y: pos.y, width: el.width, height: el.height });
-              this.elementMap.set(el.id, {
-                ...el,
-                x: pos.x,
-                y: pos.y,
-              } as ExcalidrawElement);
-            }
-          }
-
           this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
           this.options?.metrics?.addLayoutTime(
             (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
           );
+          enqueueOrApplyEdges();
         })
         .catch(() => {
-          // Keep valid incremental positions if ELK fails
-        })
-        .finally(() => {
-          if (this.status === "cancelled") return;
-          this.options?.metrics?.finish();
-          this.callbacks.onCursorUpdate({ visible: false, x: this.cursorX, y: this.cursorY, action: "" });
-          this.callbacks.onAwarenessBroadcast?.(null);
-          this.status = "completed";
-          this.callbacks.onStatusChange("completed", "Finalizing…");
+          if (this.status !== "cancelled") enqueueOrApplyEdges();
         });
       return;
     }
 
+    enqueueOrApplyEdges();
+  }
+
+  private finishSession(): void {
+    if (this.status === "cancelled" || this.status === "completed") return;
     this.options?.metrics?.finish();
     this.callbacks.onCursorUpdate({ visible: false, x: this.cursorX, y: this.cursorY, action: "" });
     this.callbacks.onAwarenessBroadcast?.(null);
+    const finalElements = Array.from(this.elementMap.values());
+    this.callbacks.onCommitElements?.(finalElements);
     this.status = "completed";
-    this.callbacks.onStatusChange("completed", "Finalizing…");
+    this.callbacks.onStatusChange("completed", "Done");
   }
 
   private clearTimer(): void {

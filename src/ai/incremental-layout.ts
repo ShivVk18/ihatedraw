@@ -1,5 +1,6 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { layoutDiagramNodes } from "./compiler";
+import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import {
   computeBoundaryOrthogonalRoute,
   edgeKey,
@@ -283,7 +284,7 @@ function baseProps(id: string, type: string, x: number, y: number, width: number
     width,
     height,
     angle: 0,
-    strokeColor: "#2B2A28",
+    strokeColor: type === "arrow" ? SKETCH_PALETTE.connector : SKETCH_PALETTE.nodeBorder,
     backgroundColor: "transparent",
     fillStyle: "solid",
     strokeWidth: 2,
@@ -326,10 +327,11 @@ export function compileNodeElements(node: PositionedAINode): {
     return { shapeEl: null, labelEl };
   }
 
+  const colors = resolveNodeColors(node);
   const shapeEl = {
     ...baseProps(node.exShapeId, node.shape, node.x, node.y, node.width, node.height),
-    strokeColor: node.strokeColor ?? "#2B2A28",
-    backgroundColor: node.backgroundColor ?? "#FFFFFF",
+    strokeColor: colors.strokeColor,
+    backgroundColor: colors.backgroundColor,
     fillStyle: node.fillStyle ?? "solid",
     boundElements: node.exLabelId ? [{ id: node.exLabelId, type: "text" as const }] : [],
   } as unknown as ExcalidrawElement;
@@ -353,7 +355,7 @@ export function compileNodeElements(node: PositionedAINode): {
       Math.max(40, node.width - measured.paddingX * 2),
       textHeight,
     ),
-    strokeColor: node.strokeColor ?? "#2B2A28",
+    strokeColor: colors.textColor,
     text: fullText,
     originalText: fullText,
     fontSize: measured.titleFontSize,
@@ -461,6 +463,7 @@ export function compileEdgeElements(
     edge.label && lblId && lblSize && labelPos
       ? ({
           ...baseProps(lblId, "text", labelPos.x, labelPos.y, lblSize.width, lblSize.height),
+          strokeColor: SKETCH_PALETTE.secondaryLabel,
           text: lblSize.lines.join("\n"),
           originalText: lblSize.lines.join("\n"),
           fontSize: 13,

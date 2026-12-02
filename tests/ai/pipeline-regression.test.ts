@@ -383,4 +383,55 @@ describe("StreamingConstructionSession reconciliation", () => {
     expect(arrow).toBeDefined();
     expect(edgeLbl).toBeDefined();
   });
+
+  it("8. Authentication Flowchart benchmark (palette, retry loop, Phase A/B/C commit)", async () => {
+    const authNodes: AINode[] = [
+      { id: "u", label: "User", shape: "ellipse", layer: "client" },
+      { id: "lp", label: "Login Page", shape: "rectangle", layer: "client" },
+      { id: "as", label: "Authentication Service", shape: "rectangle", layer: "application" },
+      { id: "vc", label: "Validate Credentials", shape: "diamond", layer: "business" },
+      { id: "db", label: "Dashboard", shape: "rectangle", layer: "data" },
+      { id: "err", label: "Error Message", shape: "rectangle", layer: "data" },
+    ];
+    const authEdges: AIEdge[] = [
+      { id: "e1", from: "u", to: "lp" },
+      { id: "e2", from: "lp", to: "as" },
+      { id: "e3", from: "as", to: "vc" },
+      { id: "e4", from: "vc", to: "db", label: "Success" },
+      { id: "e5", from: "vc", to: "err", label: "Failure" },
+      { id: "e6", from: "err", to: "lp", label: "Retry" },
+    ];
+
+    await verifyFixture("08-auth-flowchart", authNodes, authEdges);
+
+    // Verify Phase A -> Phase B -> Phase C streaming + onCommitElements + semantic colors
+    let committed: ExcalidrawElement[] = [];
+    const session = new StreamingConstructionSession(
+      "flowchart",
+      { ...DEFAULT_CONSTRUCTION_PREFS, style: "instant" },
+      true,
+      {
+        onUpsertElements: () => {},
+        onCommitElements: (els) => {
+          committed = els;
+        },
+        onRemoveElements: () => {},
+        onCursorUpdate: () => {},
+        onStatusChange: () => {},
+      },
+    );
+    for (const n of authNodes) session.enqueueEvent({ type: "node_created", node: n });
+    for (const e of authEdges) session.enqueueEvent({ type: "edge_created", edge: e });
+    session.enqueueEvent({ type: "generation_completed" });
+
+    await new Promise((r) => setTimeout(r, 80));
+
+    expect(committed.length).toBeGreaterThanOrEqual(authNodes.length * 2 + authEdges.length);
+    const decisionEl = committed.find((e) => e.type === "diamond");
+    expect(decisionEl?.backgroundColor).toBe("#FFF1D6");
+    const successEl = committed.find((e) => e.backgroundColor === "#E5F1EC");
+    const errorEl = committed.find((e) => e.backgroundColor === "#FCE9E5");
+    expect(successEl).toBeDefined();
+    expect(errorEl).toBeDefined();
+  });
 });

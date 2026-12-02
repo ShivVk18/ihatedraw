@@ -233,6 +233,8 @@ flowchart TB
 - **Streaming Reconciliation (`src/ai/incremental-layout.ts`, `src/ai/streaming-session.ts`)**: Renders progressive nodes/edges with measured dimensions and reconciles group containers, node bounds, orthogonal arrow routes, and edge labels together upon `generation_completed`.
 - **AI Construction Timing (`src/ai/construction-controller.ts`, `src/ai/connector-path.ts`, `src/ai/AICursorOverlay.tsx`)**: Single-source-of-truth `ConnectorConstructionPath` (`sampleConnectorAtProgress`) synchronizes progressive orthogonal connector rendering with the cursor tip in the same `requestAnimationFrame` (`400–600ms` approach, `200ms` source pause, `900–1400ms` connector draw, `150–250ms` arrowhead reveal, `250–350ms` completion pause), paired with `allocateConnectorLanesAndPorts` and collinear-overlap/stacked-arrowhead validation.
 
+- **Visual Design & Viewport Fit (`src/ai/design-tokens.ts`, `src/drawing/DrawingEditor.tsx`)**: Intentional high-contrast palette (`#FAF9F6` canvas, `#252824` primary text, `#FFFFFF` nodes, `#B8B5AD` borders, `#68665F` connectors, `#FFF1D6` decisions, `#E5F1EC` success, `#FCE9E5` error, `#C94F36` active AI accent), Phase A → B → C live construction (nodes stream progressively, ELK computes final routes before connector animation begins), and automatic `fitToViewport` (`viewportZoomFactor: 0.78`) + `captureUpdate: "IMMEDIATELY"` on completion.
+
 ### Pending
 - [ ] Multi-user authentication & session provider (replacing `local-user` in `src/server/services/user.ts`).
 - [ ] External object storage (S3/GCS) adapter for `BlobStore`.

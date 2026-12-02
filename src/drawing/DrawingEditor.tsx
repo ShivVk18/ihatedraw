@@ -631,6 +631,36 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       }
     }, []);
 
+    const handleCommitAiElements = useCallback((batch: ExcalidrawElement[]) => {
+      const ex = apiRef.current;
+      if (!ex || batch.length === 0) return;
+      const byId = new Map(batch.map((el) => [el.id, el]));
+      const existing = ex.getSceneElements();
+      const seen = new Set<string>();
+      const updated = existing.map((el) => {
+        const next = byId.get(el.id);
+        if (next) {
+          seen.add(el.id);
+          return next;
+        }
+        return el;
+      });
+      const added = batch.filter((el) => !seen.has(el.id));
+      lastAiElementIdsRef.current = batch.map((el) => el.id);
+      ex.updateScene({
+        elements: [...updated, ...added],
+        captureUpdate: "IMMEDIATELY",
+      });
+      ex.scrollToContent(batch, {
+        fitToViewport: true,
+        viewportZoomFactor: 0.78,
+        minZoom: 0.45,
+        maxZoom: 1.35,
+        animate: true,
+        canvasOffsets: { left: 56, right: 300, top: 56, bottom: 80 },
+      });
+    }, []);
+
     const handleSelectGenerated = useCallback((ids: string[]) => {
       const ex = apiRef.current;
       if (!ex || ids.length === 0) return;
@@ -903,6 +933,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onClose={() => onToggleAi?.()}
             onApplyElements={handleApplyAiElements}
             onUpsertElements={handleUpsertAiElements}
+            onCommitElements={handleCommitAiElements}
             onRemoveElementsById={handleRemoveElementsById}
             onCursorUpdate={setAiCursor}
             onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}

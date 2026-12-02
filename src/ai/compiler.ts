@@ -1,4 +1,5 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";
 import { validateAndNormalizeGraph } from "./graph-validator";
@@ -49,12 +50,12 @@ function baseProps(id: string, type: string, x: number, y: number, width: number
     width,
     height,
     angle: 0,
-    strokeColor: "#1f1d1a",
+    strokeColor: type === "arrow" ? SKETCH_PALETTE.connector : SKETCH_PALETTE.nodeBorder,
     backgroundColor: "transparent",
     fillStyle: "solid",
     strokeWidth: 2,
     strokeStyle: "solid",
-    roughness: 1,
+    roughness: 0,
     opacity: 100,
     groupIds: [] as string[],
     frameId: null,
@@ -252,10 +253,11 @@ export function compileStructuredDiagram(
       continue;
     }
 
+    const colors = resolveNodeColors(node);
     const shapeEl: Record<string, unknown> = {
       ...baseProps(shapeId, node.shape, node.x, node.y, node.width, node.height),
-      strokeColor: node.strokeColor ?? "#1f1d1a",
-      backgroundColor: node.backgroundColor ?? "#f7e6de",
+      strokeColor: colors.strokeColor,
+      backgroundColor: colors.backgroundColor,
       fillStyle: node.fillStyle ?? "solid",
     };
 
@@ -286,7 +288,7 @@ export function compileStructuredDiagram(
         Math.max(40, node.width - measured.paddingX * 2),
         textHeight,
       ),
-      strokeColor: node.strokeColor ?? "#1f1d1a",
+      strokeColor: colors.textColor,
       text: fullText,
       originalText: fullText,
       fontSize: measured.titleFontSize,
@@ -401,6 +403,7 @@ export function compileStructuredDiagram(
       });
       labelElements.push({
         ...baseProps(lblId, "text", pos.x, pos.y, lblSize.width, lblSize.height),
+        strokeColor: SKETCH_PALETTE.secondaryLabel,
         text: lblSize.lines.join("\n"),
         originalText: lblSize.lines.join("\n"),
         fontSize: 13,

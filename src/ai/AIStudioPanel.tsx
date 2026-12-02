@@ -77,6 +77,7 @@ export interface AIStudioPanelProps {
   onClose: () => void;
   onApplyElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
   onUpsertElements: (elements: ExcalidrawElement[]) => void;
+  onCommitElements?: (elements: ExcalidrawElement[]) => void;
   onRemoveElementsById: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onAwarenessBroadcast?: (cursor: { x: number; y: number; action: string } | null) => void;
@@ -90,6 +91,7 @@ export function AIStudioPanel({
   selectedElements,
   onClose,
   onUpsertElements,
+  onCommitElements,
   onRemoveElementsById,
   onCursorUpdate,
   onAwarenessBroadcast,
@@ -185,6 +187,9 @@ export function AIStudioPanel({
       {
         onUpsertElements: (batch) => {
           onUpsertElements(batch);
+        },
+        onCommitElements: (finalBatch) => {
+          onCommitElements?.(finalBatch);
         },
         onRemoveElements: onRemoveElementsById,
         onCursorUpdate,
