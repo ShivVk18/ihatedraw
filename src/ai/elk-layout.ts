@@ -288,10 +288,9 @@ export async function layoutAndRouteWithElk(
   }
 
   const hasGroups = groups.length > 0 && nodes.some((n) => n.groupId);
-  const usePartitioning =
-    !isHorizontal &&
-    mode !== "flowchart" &&
-    nodes.some((n) => inferArchitectureLayer(n) !== undefined);
+  // Let ELK's layered algorithm compute topological layers naturally from edges
+  // without forcing nodes with matching layer tags onto the same horizontal row.
+  const usePartitioning = false;
 
   const makeElkNode = (n: LayoutNodeInput) => {
     const sz = sizeMap.get(n.id)!;

@@ -395,7 +395,14 @@ export function placeEdgeLabelSafely(
       width,
       height,
     };
-    const hitsNode = nodes.some((n) => rectsOverlap(candidate, n, 0));
+    const paddedCandidate: RectBox = {
+      ...candidate,
+      x: candidate.x - 8,
+      y: candidate.y - 8,
+      width: candidate.width + 16,
+      height: candidate.height + 16,
+    };
+    const hitsNode = nodes.some((n) => rectsOverlap(paddedCandidate, n, 0));
     const hitsLbl = existingLabels.some((l) => rectsOverlap(candidate, l, 0));
     if (!hitsNode && !hitsLbl) {
       return { x: candidate.x, y: candidate.y };

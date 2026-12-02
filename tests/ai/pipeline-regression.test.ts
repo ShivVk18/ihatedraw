@@ -532,6 +532,17 @@ describe("StreamingConstructionSession reconciliation", () => {
     expect(fcOut.nodes.get("as")!.y).toBeLessThan(fcOut.nodes.get("vc")!.y);
     expect(fcOut.nodes.get("vc")!.y).toBeLessThan(fcOut.nodes.get("db")!.y);
     expect(fcOut.nodes.get("vc")!.y).toBeLessThan(fcOut.nodes.get("err")!.y);
+
+    // Verify Diagram mode ALSO ignores same-partition squashing when edges connect nodes
+    const diagSameLayer = await layoutAndRouteWithElk(
+      misleadingLayers.map((n, i) => ({ ...n, layer: i < 3 ? "client" : n.layer })),
+      authEdges,
+      "diagram",
+      { x: 120, y: 120 },
+    );
+    expect(diagSameLayer.nodes.get("u")!.y).toBeLessThan(diagSameLayer.nodes.get("lp")!.y);
+    expect(diagSameLayer.nodes.get("lp")!.y).toBeLessThan(diagSameLayer.nodes.get("as")!.y);
+    expect(diagSameLayer.nodes.get("as")!.y).toBeLessThan(diagSameLayer.nodes.get("vc")!.y);
     expect(
       committed
         .filter((e) => e.type === "arrow")
