@@ -67,7 +67,7 @@ export function SelectionBar({
       role="toolbar"
       aria-label="Selection actions"
       data-testid="selection-bar"
-      className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-lg border border-hairline bg-surface px-1 py-1 shadow-card"
+      className="pointer-events-auto absolute bottom-16 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-xl border border-hairline bg-surface px-1.5 py-1 shadow-card"
     >
       <span className="px-2 font-mono text-[11px] tabular-nums text-muted-foreground">
         {selectedElements.length}

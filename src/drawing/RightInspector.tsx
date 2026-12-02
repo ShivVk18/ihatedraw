@@ -4,16 +4,19 @@ import { useState } from "react";
 import {
   AlignCenter,
   AlignHorizontalJustifyCenter,
-  AlignHorizontalSpaceAround,
   AlignLeft,
   AlignRight,
   AlignVerticalJustifyCenter,
-  AlignVerticalSpaceAround,
   ArrowDown,
   ArrowUp,
+  ChevronDown,
+  ChevronRight,
   Layers,
   Loader2,
+  Minus,
+  Plus,
   SlidersHorizontal,
+  Square,
   Wand2,
   X,
 } from "lucide-react";
@@ -29,27 +32,8 @@ import { ReferenceAttachments } from "./ReferenceAttachments";
 
 export type InspectorTab = "properties" | "layers" | "ai";
 
-const STROKE_SWATCHES = [
-  "#181614",
-  "#6b655c",
-  "#d44627",
-  "#b5771c",
-  "#3b7a4b",
-  "#2f8a86",
-  "#5d7189",
-  "#94566f",
-];
-
-const FILL_SWATCHES = [
-  "transparent",
-  "#ffffff",
-  "#ece8e0",
-  "#fae9e4",
-  "#fef3c7",
-  "#e3f1e8",
-  "#e6eef5",
-  "#f4e8ee",
-];
+const STROKE_PRESETS = ["#2B2A28", "#77756F", "#C94832", "#B5771C", "#3B7A4B", "#2F8A86", "#5D7189"];
+const FILL_PRESETS = ["transparent", "#FFFFFF", "#F8F6F2", "#FCE8E1", "#FEF3C7", "#E3F1E8", "#E6EEF5"];
 
 export interface RightInspectorProps {
   selectedElements: readonly ExcalidrawElement[];
@@ -74,27 +58,57 @@ function elementLabel(el: ExcalidrawElement): string {
   return el.type.charAt(0).toUpperCase() + el.type.slice(1);
 }
 
-function NumericField({
-  label,
+function InspectorSection({
+  title,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border-b border-hairline/70 py-2.5 last:border-b-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between text-[12px] font-semibold text-foreground"
+      >
+        <span>{title}</span>
+        {open ? <ChevronDown className="size-3.5 text-muted-foreground" /> : <ChevronRight className="size-3.5 text-muted-foreground" />}
+      </button>
+      {open && <div className="mt-2.5 space-y-2.5">{children}</div>}
+    </div>
+  );
+}
+
+function NumericBox({
+  prefix,
   value,
+  suffix,
   onCommit,
 }: {
-  label: string;
+  prefix: string;
   value: number;
+  suffix?: string;
   onCommit: (next: number) => void;
 }) {
   return (
-    <label className="flex items-center justify-between rounded border border-hairline bg-sunken/40 px-1.5 py-1 text-[11px]">
-      <span className="font-mono text-[10px] text-faint">{label}</span>
-      <input
-        type="number"
-        value={Math.round(value)}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          if (Number.isFinite(n)) onCommit(n);
-        }}
-        className="w-12 bg-transparent text-right font-mono text-[11px] tabular-nums text-foreground outline-none"
-      />
+    <label className="flex h-7 items-center justify-between rounded-md border border-hairline bg-background px-2 text-[11.5px]">
+      <span className="type-meta text-muted-foreground">{prefix}</span>
+      <span className="flex items-center gap-0.5">
+        <input
+          type="number"
+          value={Math.round(value)}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            if (Number.isFinite(n)) onCommit(n);
+          }}
+          className="type-meta w-12 bg-transparent text-right text-foreground outline-none"
+        />
+        {suffix && <span className="type-meta text-muted-foreground">{suffix}</span>}
+      </span>
     </label>
   );
 }
@@ -109,7 +123,6 @@ export function RightInspector({
   onUpdateSelected,
   onReorderSelected,
   onAlignSelected,
-  onDistributeSelected,
   onSelectElement,
   onApplyAiElements,
   readOnly = false,
@@ -126,15 +139,14 @@ export function RightInspector({
   const visible = hasSelection || layersOpen;
   if (!visible) return null;
 
-  const effectiveTab: InspectorTab =
-    !hasSelection ? "layers" : activeTab;
+  const effectiveTab: InspectorTab = !hasSelection ? "layers" : activeTab;
 
   const first = selectedElements[0];
   const types = new Set(selectedElements.map((e) => e.type));
   const hasClosedShape = types.has("rectangle") || types.has("ellipse") || types.has("diamond");
   const hasStrokeShape =
     hasClosedShape || types.has("arrow") || types.has("line") || types.has("freedraw");
-  const hasRoundable = types.has("rectangle") || types.has("diamond") || types.has("arrow") || types.has("line");
+  const hasRoundable = types.has("rectangle") || types.has("diamond");
   const hasText = types.has("text");
   const hasImage = types.has("image");
   const hasConnector = types.has("arrow") || types.has("line");
@@ -180,23 +192,23 @@ export function RightInspector({
     <aside
       aria-label="Inspector"
       data-testid="right-inspector"
-      className="z-10 flex h-full w-[264px] shrink-0 flex-col overflow-hidden border-l border-hairline bg-surface select-none"
+      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-10rem)] w-[272px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card select-none"
     >
-      {/* Header / Contextual Tabs */}
-      <div className="flex items-center justify-between border-b border-hairline px-2 py-1.5">
-        <div className="flex items-center gap-0.5">
+      {/* Tabs */}
+      <div className="flex items-center justify-between border-b border-hairline px-2 pt-1.5">
+        <div className="flex flex-1 items-center gap-1">
           {hasSelection && (
             <button
               type="button"
               onClick={() => onTabChange("properties")}
               className={cn(
-                "flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition-colors",
+                "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
                 effectiveTab === "properties"
-                  ? "bg-sunken text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-brand text-brand-ink"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              <SlidersHorizontal className="size-3" />
+              <SlidersHorizontal className="size-3.5" />
               Properties
             </button>
           )}
@@ -204,13 +216,13 @@ export function RightInspector({
             type="button"
             onClick={() => onTabChange("layers")}
             className={cn(
-              "flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition-colors",
+              "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
               effectiveTab === "layers"
-                ? "bg-sunken text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                ? "border-brand text-brand-ink"
+                : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
-            <Layers className="size-3" />
+            <Layers className="size-3.5" />
             Layers
           </button>
           {hasSelection && (
@@ -218,13 +230,13 @@ export function RightInspector({
               type="button"
               onClick={() => onTabChange("ai")}
               className={cn(
-                "flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition-colors",
+                "flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-2 text-[12px] font-medium transition-colors",
                 effectiveTab === "ai"
-                  ? "bg-brand-soft text-brand-ink"
-                  : "text-muted-foreground hover:text-foreground",
+                  ? "border-brand text-brand-ink"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              <Wand2 className="size-3" />
+              <Wand2 className="size-3.5" />
               AI
             </button>
           )}
@@ -235,503 +247,216 @@ export function RightInspector({
             type="button"
             aria-label="Close inspector"
             onClick={onCloseLayers}
-            className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+            className="mb-1.5 grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>
         )}
       </div>
 
-      {/* Properties Tab (Object selected) */}
+      {/* Properties Tab */}
       {effectiveTab === "properties" && hasSelection && first && (
         <ScrollArea className="flex-1">
-          <div className="space-y-3.5 p-3 text-[12px]">
-            {/* Position, Dimensions & Rotation */}
-            <div>
-              <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                Transform
+          <div className="px-3.5 py-2 text-[12px]">
+            {/* Selected Object Header */}
+            <div className="flex items-center justify-between border-b border-hairline/70 pb-2">
+              <div className="flex items-center gap-2 font-medium text-foreground">
+                <Square className="size-3.5 text-muted-foreground" />
+                <span className="capitalize">
+                  {selectedElements.length > 1 ? `${selectedElements.length} objects` : first.type}
+                </span>
               </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <NumericField label="X" value={first.x} onCommit={(x) => onUpdateSelected({ x })} />
-                <NumericField label="Y" value={first.y} onCommit={(y) => onUpdateSelected({ y })} />
-                <NumericField
-                  label="W"
-                  value={first.width}
-                  onCommit={(width) => onUpdateSelected({ width: Math.max(12, width) })}
-                />
-                <NumericField
-                  label="H"
-                  value={first.height}
-                  onCommit={(height) => onUpdateSelected({ height: Math.max(12, height) })}
-                />
-                <NumericField
-                  label="°"
-                  value={(first.angle * 180) / Math.PI}
-                  onCommit={(deg) => onUpdateSelected({ angle: (deg * Math.PI) / 180 })}
-                />
-              </div>
+              <span className="type-meta text-muted-foreground">{first.locked ? "Locked" : ""}</span>
             </div>
 
-            {/* Alignment & Distribution (when 2+ selected) */}
-            {selectedElements.length > 1 && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  Align &amp; Distribute
+            {/* Appearance */}
+            <InspectorSection title="Appearance">
+              {hasClosedShape && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-12 text-muted-foreground">Fill</span>
+                  <div className="flex flex-1 items-center gap-1.5 rounded-md border border-hairline bg-background px-2 py-1">
+                    <input
+                      type="color"
+                      aria-label="Fill color picker"
+                      value={first.backgroundColor === "transparent" ? "#ffffff" : first.backgroundColor}
+                      onChange={(e) => onUpdateSelected({ backgroundColor: e.target.value, fillStyle: "solid" })}
+                      className="size-4 cursor-pointer rounded border-0 bg-transparent p-0"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Fill hex"
+                      value={first.backgroundColor.toUpperCase()}
+                      onChange={(e) => onUpdateSelected({ backgroundColor: e.target.value, fillStyle: "solid" })}
+                      className="type-meta w-full bg-transparent text-foreground outline-none"
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1">
-                  <button
-                    type="button"
-                    aria-label="Align left"
-                    onClick={() => onAlignSelected("left")}
-                    className="grid h-7 place-items-center rounded border border-hairline text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignLeft className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Align horizontal center"
-                    onClick={() => onAlignSelected("center-h")}
-                    className="grid h-7 place-items-center rounded border border-hairline text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignHorizontalJustifyCenter className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Align right"
-                    onClick={() => onAlignSelected("right")}
-                    className="grid h-7 place-items-center rounded border border-hairline text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignRight className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Align vertical center"
-                    onClick={() => onAlignSelected("center-v")}
-                    className="grid h-7 place-items-center rounded border border-hairline text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignVerticalJustifyCenter className="size-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Distribute horizontally"
-                    onClick={() => onDistributeSelected("horizontal")}
-                    className="grid h-7 place-items-center rounded border border-hairline text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignHorizontalSpaceAround className="size-3.5" />
-                  </button>
-                </div>
-                {selectedElements.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => onDistributeSelected("vertical")}
-                    className="mt-1 flex h-7 w-full items-center justify-center gap-1.5 rounded border border-hairline text-[11px] text-muted-foreground hover:bg-sunken hover:text-foreground"
-                  >
-                    <AlignVerticalSpaceAround className="size-3.5" /> Distribute vertically
-                  </button>
-                )}
-              </div>
-            )}
+              )}
 
-            {/* Stroke / Text Color */}
-            {!hasImage && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  {hasText && !hasStrokeShape ? "Color" : "Stroke"}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {STROKE_SWATCHES.map((color) => (
+              {hasClosedShape && (
+                <div className="flex items-center justify-end gap-1">
+                  {FILL_PRESETS.map((c) => (
                     <button
-                      key={color}
+                      key={c}
                       type="button"
-                      aria-label={`Stroke ${color}`}
-                      onClick={() => onUpdateSelected({ strokeColor: color })}
-                      style={{ backgroundColor: color }}
+                      aria-label={`Fill preset ${c}`}
+                      onClick={() => onUpdateSelected({ backgroundColor: c, fillStyle: "solid" })}
+                      style={{ backgroundColor: c === "transparent" ? "transparent" : c }}
                       className={cn(
-                        "size-5 rounded border border-hairline transition-transform hover:scale-105",
-                        first.strokeColor === color && "ring-2 ring-brand ring-offset-1 ring-offset-surface",
+                        "size-4 rounded border border-hairline",
+                        first.backgroundColor === c && "ring-1 ring-brand ring-offset-1",
                       )}
                     />
                   ))}
                 </div>
-              </div>
-            )}
+              )}
 
-            {/* Fill Color */}
-            {hasClosedShape && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  Fill
+              {!hasImage && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-12 text-muted-foreground">Stroke</span>
+                  <div className="flex flex-1 items-center gap-1.5">
+                    <div className="flex flex-1 items-center gap-1.5 rounded-md border border-hairline bg-background px-2 py-1">
+                      <input
+                        type="color"
+                        aria-label="Stroke color picker"
+                        value={first.strokeColor}
+                        onChange={(e) => onUpdateSelected({ strokeColor: e.target.value })}
+                        className="size-4 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Stroke hex"
+                        value={first.strokeColor.toUpperCase()}
+                        onChange={(e) => onUpdateSelected({ strokeColor: e.target.value })}
+                        className="type-meta w-full bg-transparent text-foreground outline-none"
+                      />
+                    </div>
+                    {hasStrokeShape && (
+                      <select
+                        aria-label="Stroke width"
+                        value={first.strokeWidth}
+                        onChange={(e) => onUpdateSelected({ strokeWidth: Number(e.target.value) })}
+                        className="type-meta h-7 rounded-md border border-hairline bg-background px-1.5 text-foreground outline-none"
+                      >
+                        <option value={1}>1 px</option>
+                        <option value={2}>2 px</option>
+                        <option value={4}>4 px</option>
+                      </select>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {FILL_SWATCHES.map((color) => (
+              )}
+
+              {!hasImage && (
+                <div className="flex items-center justify-end gap-1">
+                  {STROKE_PRESETS.map((c) => (
                     <button
-                      key={color}
+                      key={c}
                       type="button"
-                      aria-label={`Fill ${color}`}
-                      onClick={() => onUpdateSelected({ backgroundColor: color, fillStyle: "solid" })}
-                      style={{
-                        backgroundColor: color === "transparent" ? "transparent" : color,
-                        backgroundImage:
-                          color === "transparent"
-                            ? "linear-gradient(45deg, var(--hairline) 25%, transparent 25%, transparent 75%, var(--hairline) 75%)"
-                            : undefined,
-                        backgroundSize: color === "transparent" ? "6px 6px" : undefined,
-                      }}
+                      aria-label={`Stroke preset ${c}`}
+                      onClick={() => onUpdateSelected({ strokeColor: c })}
+                      style={{ backgroundColor: c }}
                       className={cn(
-                        "size-5 rounded border border-hairline transition-transform hover:scale-105",
-                        first.backgroundColor === color && "ring-2 ring-brand ring-offset-1 ring-offset-surface",
+                        "size-4 rounded border border-hairline",
+                        first.strokeColor.toLowerCase() === c.toLowerCase() && "ring-1 ring-brand ring-offset-1",
                       )}
                     />
                   ))}
                 </div>
+              )}
+
+              {hasRoundable && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-12 text-muted-foreground">Radius</span>
+                  <input
+                    type="range"
+                    aria-label="Corner radius"
+                    min={0}
+                    max={1}
+                    step={1}
+                    value={first.roundness ? 1 : 0}
+                    onChange={(e) =>
+                      onUpdateSelected({ roundness: Number(e.target.value) === 1 ? { type: 3 } : null })
+                    }
+                    className="flex-1 accent-[var(--brand)]"
+                  />
+                  <span className="type-meta w-10 text-right text-muted-foreground">
+                    {first.roundness ? "12 px" : "0 px"}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="w-12 text-muted-foreground">Opacity</span>
+                <input
+                  type="range"
+                  aria-label="Opacity"
+                  min={10}
+                  max={100}
+                  step={5}
+                  value={first.opacity}
+                  onChange={(e) => onUpdateSelected({ opacity: Number(e.target.value) })}
+                  className="flex-1 accent-[var(--brand)]"
+                />
+                <span className="type-meta w-10 text-right text-muted-foreground">{first.opacity}%</span>
               </div>
-            )}
+            </InspectorSection>
 
-            {/* Stroke Width & Style */}
-            {hasStrokeShape && (
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Width
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {[1, 2, 4].map((w) => (
-                      <button
-                        key={w}
-                        type="button"
-                        onClick={() => onUpdateSelected({ strokeWidth: w })}
-                        className={cn(
-                          "h-7 rounded border text-[11px] font-medium",
-                          first.strokeWidth === w
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {w}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Style
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(["solid", "dashed", "dotted"] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => onUpdateSelected({ strokeStyle: st })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          first.strokeStyle === st
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {st === "solid" ? "—" : st === "dashed" ? "--" : "··"}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Connector Routing, Arrowheads & Connection Points */}
-            {hasConnector && "endArrowhead" in first && (
-              <div className="space-y-2.5">
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Routing
-                  </div>
-                  <div className="grid grid-cols-2 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateSelected({ elbowed: false })}
-                      className={cn(
-                        "h-7 rounded border text-[11px]",
-                        !("elbowed" in first && first.elbowed)
-                          ? "border-brand bg-brand-soft text-brand-ink"
-                          : "border-hairline text-muted-foreground",
-                      )}
-                    >
-                      Straight
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateSelected({ elbowed: true })}
-                      className={cn(
-                        "h-7 rounded border text-[11px]",
-                        "elbowed" in first && first.elbowed
-                          ? "border-brand bg-brand-soft text-brand-ink"
-                          : "border-hairline text-muted-foreground",
-                      )}
-                    >
-                      Elbowed
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                      Start
-                    </div>
-                    <div className="grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateSelected({ startArrowhead: null })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          first.startArrowhead === null
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground",
-                        )}
-                      >
-                        None
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onUpdateSelected({ startArrowhead: "arrow" })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          first.startArrowhead === "arrow"
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground",
-                        )}
-                      >
-                        Arrow
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                      End
-                    </div>
-                    <div className="grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onUpdateSelected({ endArrowhead: "arrow" })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          first.endArrowhead === "arrow"
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground",
-                        )}
-                      >
-                        Arrow
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onUpdateSelected({ endArrowhead: null })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          first.endArrowhead === null
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground",
-                        )}
-                      >
-                        None
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between rounded border border-hairline bg-sunken/40 px-2 py-1 font-mono text-[10px] text-muted-foreground">
-                  <span>Start: {first.startBinding ? "Bound" : "Free"}</span>
-                  <span>End: {first.endBinding ? "Bound" : "Free"}</span>
-                </div>
-              </div>
-            )}
-
-            {/* Corner Radius */}
-            {hasRoundable && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  Corners
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSelected({ roundness: null })}
-                    className={cn(
-                      "h-7 rounded border text-[11px]",
-                      first.roundness === null
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Sharp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSelected({ roundness: { type: 3 } })}
-                    className={cn(
-                      "h-7 rounded border text-[11px]",
-                      first.roundness !== null
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    Rounded
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Typography */}
+            {/* Text */}
             {hasText && "fontSize" in first && (
-              <div className="space-y-2.5">
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Font
-                  </div>
-                  <div className="grid grid-cols-4 gap-1">
-                    {[
-                      { label: "Sans", family: 2 },
-                      { label: "Round", family: 6 },
-                      { label: "Mono", family: 3 },
-                      { label: "Sketch", family: 5 },
-                    ].map((f) => (
-                      <button
-                        key={f.label}
-                        type="button"
-                        onClick={() => onUpdateSelected({ fontFamily: f.family })}
-                        className={cn(
-                          "h-7 rounded border text-[10.5px]",
-                          "fontFamily" in first && first.fontFamily === f.family
-                            ? "border-brand bg-brand-soft text-brand-ink"
-                            : "border-hairline text-muted-foreground hover:text-foreground",
-                        )}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
+              <InspectorSection title="Text">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    aria-label="Font family"
+                    value={"fontFamily" in first ? first.fontFamily : 2}
+                    onChange={(e) => onUpdateSelected({ fontFamily: Number(e.target.value) })}
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value={2}>Sans</option>
+                    <option value={6}>Display</option>
+                    <option value={3}>Mono</option>
+                    <option value={5}>Sketch</option>
+                  </select>
+                  <select
+                    aria-label="Font weight"
+                    value={
+                      ((first.customData as Record<string, unknown> | undefined)?.fontWeight as string | undefined) ??
+                      "medium"
+                    }
+                    onChange={(e) =>
+                      onUpdateSelected({ customData: { ...(first.customData ?? {}), fontWeight: e.target.value } })
+                    }
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value="regular">Regular</option>
+                    <option value="medium">Medium</option>
+                    <option value="bold">Bold</option>
+                  </select>
                 </div>
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Tracking
+
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center rounded-md border border-hairline bg-background">
+                    <span className="type-meta px-2 text-foreground">{Math.round(first.fontSize)} px</span>
+                    <button
+                      type="button"
+                      aria-label="Decrease font size"
+                      onClick={() => onUpdateSelected({ fontSize: Math.max(10, first.fontSize - 2) })}
+                      className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
+                    >
+                      <Minus className="size-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Increase font size"
+                      onClick={() => onUpdateSelected({ fontSize: Math.min(64, first.fontSize + 2) })}
+                      className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
+                    >
+                      <Plus className="size-3" />
+                    </button>
                   </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {[
-                      { label: "Tight", value: -0.02 },
-                      { label: "Normal", value: 0 },
-                      { label: "Wide", value: 0.04 },
-                    ].map((ls) => {
-                      const currentLs =
-                        ((first.customData as Record<string, unknown> | undefined)?.letterSpacing as number | undefined) ??
-                        0;
-                      return (
-                        <button
-                          key={ls.label}
-                          type="button"
-                          onClick={() =>
-                            onUpdateSelected({
-                              customData: { ...(first.customData ?? {}), letterSpacing: ls.value },
-                            })
-                          }
-                          className={cn(
-                            "h-7 rounded border text-[10.5px]",
-                            currentLs === ls.value
-                              ? "border-brand bg-brand-soft text-brand-ink"
-                              : "border-hairline text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {ls.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                    Weight
-                  </div>
-                  <div className="grid grid-cols-3 gap-1">
-                    {(["regular", "medium", "bold"] as const).map((w) => {
-                      const currentWeight =
-                        ((first.customData as Record<string, unknown> | undefined)?.fontWeight as string | undefined) ??
-                        "regular";
-                      return (
-                        <button
-                          key={w}
-                          type="button"
-                          onClick={() =>
-                            onUpdateSelected({
-                              customData: { ...(first.customData ?? {}), fontWeight: w },
-                            })
-                          }
-                          className={cn(
-                            "h-7 rounded border text-[11px] capitalize",
-                            currentWeight === w
-                              ? "border-brand bg-brand-soft text-brand-ink"
-                              : "border-hairline text-muted-foreground hover:text-foreground",
-                          )}
-                        >
-                          {w}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                      Size
-                    </div>
-                    <div className="grid grid-cols-4 gap-0.5">
-                      {[
-                        { label: "S", size: 14 },
-                        { label: "M", size: 18 },
-                        { label: "L", size: 24 },
-                        { label: "XL", size: 32 },
-                      ].map((opt) => (
-                        <button
-                          key={opt.label}
-                          type="button"
-                          onClick={() => onUpdateSelected({ fontSize: opt.size })}
-                          className={cn(
-                            "h-7 rounded border text-[10.5px] font-medium",
-                            first.fontSize === opt.size
-                              ? "border-brand bg-brand-soft text-brand-ink"
-                              : "border-hairline text-muted-foreground",
-                          )}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                      Line
-                    </div>
-                    <div className="grid grid-cols-3 gap-0.5">
-                      {[1.15, 1.25, 1.5].map((lh) => (
-                        <button
-                          key={lh}
-                          type="button"
-                          onClick={() => onUpdateSelected({ lineHeight: lh })}
-                          className={cn(
-                            "h-7 rounded border text-[10px] tabular-nums",
-                            "lineHeight" in first && first.lineHeight === lh
-                              ? "border-brand bg-brand-soft text-brand-ink"
-                              : "border-hairline text-muted-foreground",
-                          )}
-                        >
-                          {lh}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                {"textAlign" in first && (
-                  <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                      Align
-                    </div>
-                    <div className="grid grid-cols-3 gap-1">
+
+                  {"textAlign" in first && (
+                    <div className="flex items-center rounded-md border border-hairline bg-background p-0.5">
                       {[
                         { id: "left", icon: AlignLeft },
                         { id: "center", icon: AlignCenter },
@@ -745,10 +470,10 @@ export function RightInspector({
                             aria-label={`Align ${al.id}`}
                             onClick={() => onUpdateSelected({ textAlign: al.id })}
                             className={cn(
-                              "grid h-7 place-items-center rounded border",
+                              "grid size-6 place-items-center rounded",
                               first.textAlign === al.id
-                                ? "border-brand bg-brand-soft text-brand-ink"
-                                : "border-hairline text-muted-foreground",
+                                ? "bg-brand-soft text-brand-ink"
+                                : "text-muted-foreground hover:text-foreground",
                             )}
                           >
                             <Icon className="size-3.5" />
@@ -756,78 +481,198 @@ export function RightInspector({
                         );
                       })}
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    aria-label="Line height"
+                    value={"lineHeight" in first ? first.lineHeight : 1.25}
+                    onChange={(e) => onUpdateSelected({ lineHeight: Number(e.target.value) })}
+                    className="type-meta h-7 rounded-md border border-hairline bg-background px-2 text-foreground outline-none"
+                  >
+                    <option value={1.15}>LH 1.15</option>
+                    <option value={1.25}>LH 1.25</option>
+                    <option value={1.5}>LH 1.50</option>
+                  </select>
+                  <select
+                    aria-label="Letter spacing"
+                    value={
+                      ((first.customData as Record<string, unknown> | undefined)?.letterSpacing as number | undefined) ??
+                      0
+                    }
+                    onChange={(e) =>
+                      onUpdateSelected({
+                        customData: { ...(first.customData ?? {}), letterSpacing: Number(e.target.value) },
+                      })
+                    }
+                    className="type-meta h-7 rounded-md border border-hairline bg-background px-2 text-foreground outline-none"
+                  >
+                    <option value={-0.02}>Tight</option>
+                    <option value={0}>Normal</option>
+                    <option value={0.04}>Wide</option>
+                  </select>
+                </div>
+              </InspectorSection>
             )}
 
-            {/* Image Fit */}
-            {hasImage && (
-              <div>
-                <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                  Image
+            {/* Connector */}
+            {hasConnector && "endArrowhead" in first && (
+              <InspectorSection title="Connector">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    aria-label="Connector routing"
+                    value={"elbowed" in first && first.elbowed ? "elbow" : "straight"}
+                    onChange={(e) => onUpdateSelected({ elbowed: e.target.value === "elbow" })}
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value="straight">Straight</option>
+                    <option value="elbow">Elbowed</option>
+                  </select>
+                  <select
+                    aria-label="Line style"
+                    value={first.strokeStyle}
+                    onChange={(e) => onUpdateSelected({ strokeStyle: e.target.value })}
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
                 </div>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-2 gap-1.5">
+                  <select
+                    aria-label="Start arrowhead"
+                    value={first.startArrowhead ?? "none"}
+                    onChange={(e) =>
+                      onUpdateSelected({ startArrowhead: e.target.value === "none" ? null : e.target.value })
+                    }
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value="none">Start: None</option>
+                    <option value="arrow">Start: Arrow</option>
+                  </select>
+                  <select
+                    aria-label="End arrowhead"
+                    value={first.endArrowhead ?? "none"}
+                    onChange={(e) =>
+                      onUpdateSelected({ endArrowhead: e.target.value === "none" ? null : e.target.value })
+                    }
+                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                  >
+                    <option value="arrow">End: Arrow</option>
+                    <option value="none">End: None</option>
+                  </select>
+                </div>
+                <div className="type-meta flex items-center justify-between rounded border border-hairline bg-background px-2 py-1 text-muted-foreground">
+                  <span>Start: {first.startBinding ? "Bound" : "Free"}</span>
+                  <span>End: {first.endBinding ? "Bound" : "Free"}</span>
+                </div>
+              </InspectorSection>
+            )}
+
+            {/* Image */}
+            {hasImage && (
+              <InspectorSection title="Image">
+                <div className="grid grid-cols-2 gap-1.5">
                   <button
                     type="button"
                     onClick={() => onUpdateSelected({ crop: null })}
-                    className="h-7 rounded border border-hairline text-[11px] text-muted-foreground hover:bg-sunken hover:text-foreground"
+                    className="h-7 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
                   >
                     Reset crop
                   </button>
                   <button
                     type="button"
                     onClick={() => onUpdateSelected({ scale: [1, 1] })}
-                    className="h-7 rounded border border-hairline text-[11px] text-muted-foreground hover:bg-sunken hover:text-foreground"
+                    className="h-7 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
                   >
-                    Reset scale
+                    Fit 1:1
                   </button>
                 </div>
-              </div>
+              </InspectorSection>
             )}
 
-            {/* Opacity */}
-            <div>
-              <div className="mb-1 flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                <span>Opacity</span>
-                <span className="font-mono tabular-nums text-foreground">{first.opacity}%</span>
+            {/* Position & Size */}
+            <InspectorSection title="Position & Size">
+              <div className="grid grid-cols-2 gap-1.5">
+                <NumericBox prefix="X" value={first.x} onCommit={(x) => onUpdateSelected({ x })} />
+                <NumericBox prefix="Y" value={first.y} onCommit={(y) => onUpdateSelected({ y })} />
+                <NumericBox
+                  prefix="W"
+                  value={first.width}
+                  onCommit={(width) => onUpdateSelected({ width: Math.max(12, width) })}
+                />
+                <NumericBox
+                  prefix="H"
+                  value={first.height}
+                  onCommit={(height) => onUpdateSelected({ height: Math.max(12, height) })}
+                />
+                <NumericBox
+                  prefix="↻"
+                  suffix="°"
+                  value={(first.angle * 180) / Math.PI}
+                  onCommit={(deg) => onUpdateSelected({ angle: (deg * Math.PI) / 180 })}
+                />
               </div>
-              <input
-                type="range"
-                aria-label="Opacity"
-                min={10}
-                max={100}
-                step={5}
-                value={first.opacity}
-                onChange={(e) => onUpdateSelected({ opacity: Number(e.target.value) })}
-                className="w-full accent-[var(--brand)]"
-              />
-            </div>
+            </InspectorSection>
 
-            {/* Layer Order */}
-            <div>
-              <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-faint uppercase">
-                Layer Order
-              </div>
-              <div className="grid grid-cols-2 gap-1">
+            {/* Arrange */}
+            <InspectorSection title="Arrange">
+              {selectedElements.length > 1 && (
+                <div className="grid grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    aria-label="Align left"
+                    onClick={() => onAlignSelected("left")}
+                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                  >
+                    <AlignLeft className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Align horizontal center"
+                    onClick={() => onAlignSelected("center-h")}
+                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                  >
+                    <AlignHorizontalJustifyCenter className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Align right"
+                    onClick={() => onAlignSelected("right")}
+                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                  >
+                    <AlignRight className="size-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Align vertical center"
+                    onClick={() => onAlignSelected("center-v")}
+                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                  >
+                    <AlignVerticalJustifyCenter className="size-3.5" />
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => onReorderSelected("forward")}
-                  className="flex h-7 items-center justify-center gap-1 rounded border border-hairline text-[11px] text-foreground/80 hover:bg-sunken"
+                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
                 >
                   <ArrowUp className="size-3" /> Forward
                 </button>
                 <button
                   type="button"
                   onClick={() => onReorderSelected("backward")}
-                  className="flex h-7 items-center justify-center gap-1 rounded border border-hairline text-[11px] text-foreground/80 hover:bg-sunken"
+                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
                 >
                   <ArrowDown className="size-3" /> Backward
                 </button>
               </div>
-            </div>
+            </InspectorSection>
 
-            {/* Reference Attachments */}
             <ReferenceAttachments
               element={first}
               onUpdateCustomData={(customData) => onUpdateSelected({ customData })}
@@ -836,9 +681,9 @@ export function RightInspector({
         </ScrollArea>
       )}
 
-      {/* AI Edit Tab */}
+      {/* AI Tab */}
       {effectiveTab === "ai" && hasSelection && (
-        <div className="space-y-2.5 p-3 text-[12px]">
+        <div className="space-y-2.5 p-3.5 text-[12px]">
           <div className="grid grid-cols-4 gap-1">
             {(["edit", "expand", "restyle", "explain"] as const).map((act) => (
               <button
@@ -846,7 +691,7 @@ export function RightInspector({
                 type="button"
                 onClick={() => setAiAction(act)}
                 className={cn(
-                  "h-7 rounded border text-[11px] font-medium capitalize",
+                  "h-7 rounded-md border text-[11px] font-medium capitalize",
                   aiAction === act
                     ? "border-brand bg-brand-soft text-brand-ink"
                     : "border-hairline text-muted-foreground hover:text-foreground",
@@ -865,7 +710,7 @@ export function RightInspector({
           />
           {aiError && <div className="text-[11px] text-destructive">{aiError}</div>}
           {aiExplanation && (
-            <div className="max-h-32 overflow-y-auto rounded border border-hairline bg-sunken/70 p-2 text-[11.5px] leading-relaxed">
+            <div className="max-h-32 overflow-y-auto rounded-md border border-hairline bg-background p-2 text-[11.5px] leading-relaxed">
               {aiExplanation}
             </div>
           )}
@@ -889,7 +734,7 @@ export function RightInspector({
           {visibleObjects.length === 0 ? (
             <div className="px-3 py-8 text-center text-[12px] text-muted-foreground">No objects on canvas</div>
           ) : (
-            <div className="flex flex-col divide-y divide-hairline/60">
+            <div className="divide-y divide-hairline/60">
               {visibleObjects.map((el) => {
                 const isSel = selectedElements.some((s) => s.id === el.id);
                 return (
@@ -898,12 +743,12 @@ export function RightInspector({
                     type="button"
                     onClick={() => onSelectElement(el.id)}
                     className={cn(
-                      "flex items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-sunken/60",
+                      "flex w-full items-center justify-between px-3 py-2 text-left text-[12px] transition-colors hover:bg-sunken/60",
                       isSel && "bg-brand-soft font-medium text-brand-ink hover:bg-brand-soft",
                     )}
                   >
                     <span className="truncate">{elementLabel(el)}</span>
-                    <span className="ml-2 shrink-0 font-mono text-[10px] text-muted-foreground">{el.type}</span>
+                    <span className="type-meta ml-2 shrink-0 text-muted-foreground">{el.type}</span>
                   </button>
                 );
               })}
