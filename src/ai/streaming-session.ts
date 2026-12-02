@@ -186,7 +186,15 @@ export class StreamingConstructionSession {
       const from = this.layout.getNode(item.edge.from);
       const to = this.layout.getNode(item.edge.to);
       if (!from || !to) return;
-      const { arrowEl, labelEl } = compileEdgeElements(item.edge, from, to);
+      const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
+      const { arrowEl, labelEl } = compileEdgeElements(
+        item.edge,
+        from,
+        to,
+        this.layout.getAllNodes(),
+        undefined,
+        Math.max(0, edgeIdx),
+      );
       this.elementMap.set(arrowEl.id, arrowEl);
       if (labelEl) this.elementMap.set(labelEl.id, labelEl);
       this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
@@ -280,62 +288,83 @@ export class StreamingConstructionSession {
     if (this.prefs.autoLayout && this.layout.getAllNodes().length > 1) {
       const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
       this.callbacks.onStatusChange("running", "Organizing layout…");
-      const updates = this.layout.reconcileFinalLayout(this.mode);
-      for (const node of this.layout.getAllNodes()) {
-        const next = updates.get(node.id);
-        if (!next) continue;
-        const shapeEl = this.elementMap.get(node.exShapeId);
-        if (shapeEl) {
-          this.elementMap.set(node.exShapeId, {
-            ...shapeEl,
-            x: next.x,
-            y: next.y,
-            width: next.width,
-            height: next.height,
-          } as ExcalidrawElement);
-        }
-        if (node.exLabelId) {
-          const lblEl = this.elementMap.get(node.exLabelId);
-          if (lblEl) {
-            this.elementMap.set(node.exLabelId, {
-              ...lblEl,
-              x: next.x + 12,
-              y: next.y + Math.max(8, (next.height - 24) / 2),
-              width: Math.max(40, next.width - 24),
-            } as ExcalidrawElement);
+      void this.layout
+        .reconcileFinalLayoutWithElk(this.mode)
+        .then(({ nodeUpdates, edgeRoutes }) => {
+          if (this.status === "cancelled") return;
+          for (const node of this.layout.getAllNodes()) {
+            const next = nodeUpdates.get(node.id);
+            if (!next) continue;
+            const shapeEl = this.elementMap.get(node.exShapeId);
+            if (shapeEl) {
+              this.elementMap.set(node.exShapeId, {
+                ...shapeEl,
+                x: next.x,
+                y: next.y,
+                width: next.width,
+                height: next.height,
+              } as ExcalidrawElement);
+            }
+            if (node.exLabelId) {
+              const lblEl = this.elementMap.get(node.exLabelId);
+              if (lblEl) {
+                this.elementMap.set(node.exLabelId, {
+                  ...lblEl,
+                  x: next.x + 12,
+                  y: next.y + Math.max(8, (next.height - 24) / 2),
+                  width: Math.max(40, next.width - 24),
+                } as ExcalidrawElement);
+              }
+            }
           }
-        }
-      }
-      // Re-route edges to reconciled node centers
-      for (const el of this.elementMap.values()) {
-        if (el.type === "arrow" && "startBinding" in el && "endBinding" in el) {
-          const startId = (el.startBinding as { elementId?: string } | null)?.elementId;
-          const endId = (el.endBinding as { elementId?: string } | null)?.elementId;
-          const fromShape = startId ? this.elementMap.get(startId) : undefined;
-          const toShape = endId ? this.elementMap.get(endId) : undefined;
-          if (fromShape && toShape) {
-            const sx = fromShape.x + fromShape.width / 2;
-            const sy = fromShape.y + fromShape.height / 2;
-            const dx = toShape.x + toShape.width / 2 - sx;
-            const dy = toShape.y + toShape.height / 2 - sy;
-            this.elementMap.set(el.id, {
-              ...el,
-              x: sx,
-              y: sy,
-              width: Math.abs(dx) || 1,
-              height: Math.abs(dy) || 1,
-              points: [
-                [0, 0],
-                [dx, dy],
-              ],
-            } as unknown as ExcalidrawElement);
+
+          // Apply ELK boundary-attached orthogonal routes to all connectors
+          for (const el of this.elementMap.values()) {
+            if (el.type === "arrow") {
+              const rk = (el.customData as { routeKey?: string } | undefined)?.routeKey;
+              const absPts = rk ? edgeRoutes.get(rk) : undefined;
+              if (absPts && absPts.length >= 2) {
+                const originPt = absPts[0];
+                const relPts = absPts.map((p) => [
+                  Math.round(p.x - originPt.x),
+                  Math.round(p.y - originPt.y),
+                ]);
+                let maxRx = 1;
+                let maxRy = 1;
+                for (const [rx, ry] of relPts) {
+                  maxRx = Math.max(maxRx, Math.abs(rx));
+                  maxRy = Math.max(maxRy, Math.abs(ry));
+                }
+                this.elementMap.set(el.id, {
+                  ...el,
+                  x: originPt.x,
+                  y: originPt.y,
+                  width: maxRx,
+                  height: maxRy,
+                  points: relPts,
+                  elbowed: relPts.length > 2,
+                } as unknown as ExcalidrawElement);
+              }
+            }
           }
-        }
-      }
-      this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
-      this.options?.metrics?.addLayoutTime(
-        (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
-      );
+
+          this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+          this.options?.metrics?.addLayoutTime(
+            (typeof performance !== "undefined" ? performance.now() : Date.now()) - t0,
+          );
+        })
+        .catch(() => {
+          // Keep valid incremental positions if ELK fails
+        })
+        .finally(() => {
+          if (this.status === "cancelled") return;
+          this.options?.metrics?.finish();
+          this.callbacks.onCursorUpdate({ visible: false, x: this.cursorX, y: this.cursorY, action: "" });
+          this.callbacks.onAwarenessBroadcast?.(null);
+          this.status = "completed";
+          this.callbacks.onStatusChange("completed", "Finalizing…");
+        });
+      return;
     }
 
     this.options?.metrics?.finish();

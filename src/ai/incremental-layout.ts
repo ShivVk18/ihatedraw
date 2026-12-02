@@ -1,5 +1,10 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import { layoutDiagramNodes } from "./compiler";
+import {
+  computeBoundaryOrthogonalRoute,
+  edgeKey,
+  layoutAndRouteWithElk,
+} from "./elk-layout";
 import type { AIEdge, AIGenerationMode, AINode } from "./schema";
 
 export interface PositionedAINode extends AINode {
@@ -163,6 +168,35 @@ export class IncrementalLayoutCoordinator {
     }
     return updates;
   }
+
+  /**
+   * Runs ELK.js layered layout + orthogonal edge routing and returns both
+   * updated node positions and exact multi-segment boundary-attached edge routes.
+   */
+  async reconcileFinalLayoutWithElk(mode: AIGenerationMode): Promise<{
+    nodeUpdates: Map<string, { x: number; y: number; width: number; height: number }>;
+    edgeRoutes: Map<string, Array<{ x: number; y: number }>>;
+  }> {
+    const nodeList = this.getAllNodes().map((n) => ({
+      ...n,
+      x: undefined,
+      y: undefined,
+    }));
+    const elkOut = await layoutAndRouteWithElk(nodeList, this.edges, mode, this.origin);
+
+    const nodeUpdates = new Map<string, { x: number; y: number; width: number; height: number }>();
+    for (const [id, pos] of elkOut.nodes.entries()) {
+      const existing = this.nodes.get(id);
+      if (existing) {
+        existing.x = pos.x;
+        existing.y = pos.y;
+        existing.width = pos.width;
+        existing.height = pos.height;
+      }
+      nodeUpdates.set(id, { x: pos.x, y: pos.y, width: pos.width, height: pos.height });
+    }
+    return { nodeUpdates, edgeRoutes: elkOut.edgeRoutes };
+  }
 }
 
 function baseProps(id: string, type: string, x: number, y: number, width: number, height: number) {
@@ -254,37 +288,64 @@ export function compileEdgeElements(
   edge: AIEdge,
   fromNode: PositionedAINode,
   toNode: PositionedAINode,
-): { arrowEl: ExcalidrawElement; labelEl: ExcalidrawElement | null } {
+  obstacles: PositionedAINode[] = [],
+  routedPoints?: Array<{ x: number; y: number }>,
+  edgeIndex = 0,
+): { arrowEl: ExcalidrawElement; labelEl: ExcalidrawElement | null; routeKey: string } {
+  const routeKey = edgeKey(edge, edgeIndex);
   const arrowId = `ai_edge_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}`;
-  const sx = fromNode.x + fromNode.width / 2;
-  const sy = fromNode.y + fromNode.height / 2;
-  const tx = toNode.x + toNode.width / 2;
-  const ty = toNode.y + toNode.height / 2;
-  const dx = tx - sx;
-  const dy = ty - sy;
+
+  const absPts =
+    routedPoints && routedPoints.length >= 2
+      ? routedPoints
+      : computeBoundaryOrthogonalRoute(fromNode, toNode, obstacles);
+
+  const originPt = absPts[0];
+  const relPts = absPts.map((p) => [Math.round(p.x - originPt.x), Math.round(p.y - originPt.y)]);
+  let minRx = 0;
+  let minRy = 0;
+  let maxRx = 0;
+  let maxRy = 0;
+  for (const [rx, ry] of relPts) {
+    minRx = Math.min(minRx, rx);
+    minRy = Math.min(minRy, ry);
+    maxRx = Math.max(maxRx, rx);
+    maxRy = Math.max(maxRy, ry);
+  }
 
   const lblId = edge.label ? `ai_elbl_${edge.from}_${edge.to}_${Math.random().toString(36).slice(2, 6)}` : null;
 
   const arrowEl = {
-    ...baseProps(arrowId, "arrow", sx, sy, Math.abs(dx) || 1, Math.abs(dy) || 1),
+    ...baseProps(
+      arrowId,
+      "arrow",
+      originPt.x,
+      originPt.y,
+      Math.max(1, maxRx - minRx),
+      Math.max(1, maxRy - minRy),
+    ),
     strokeStyle: edge.style ?? "solid",
-    points: [
-      [0, 0],
-      [dx, dy],
-    ],
+    points: relPts,
     lastCommittedPoint: null,
-    startBinding: { elementId: fromNode.exShapeId, focus: 0, gap: 6 },
-    endBinding: { elementId: toNode.exShapeId, focus: 0, gap: 6 },
+    startBinding: { elementId: fromNode.exShapeId, focus: 0, gap: 4 },
+    endBinding: { elementId: toNode.exShapeId, focus: 0, gap: 4 },
     startArrowhead: null,
     endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
-    elbowed: false,
+    elbowed: relPts.length > 2,
     boundElements: lblId ? [{ id: lblId, type: "text" as const }] : [],
+    customData: { routeKey },
   } as unknown as ExcalidrawElement;
+
+  const midIdx = Math.floor(absPts.length / 2);
+  const mp1 = absPts[Math.max(0, midIdx - 1)];
+  const mp2 = absPts[Math.min(absPts.length - 1, midIdx)];
+  const midX = (mp1.x + mp2.x) / 2;
+  const midY = (mp1.y + mp2.y) / 2;
 
   const labelEl =
     edge.label && lblId
       ? ({
-          ...baseProps(lblId, "text", sx + dx / 2 - 36, sy + dy / 2 - 12, 72, 22),
+          ...baseProps(lblId, "text", midX - 36, midY - 12, 72, 22),
           text: edge.label,
           originalText: edge.label,
           fontSize: 13,
@@ -297,5 +358,5 @@ export function compileEdgeElements(
         } as unknown as ExcalidrawElement)
       : null;
 
-  return { arrowEl, labelEl };
+  return { arrowEl, labelEl, routeKey };
 }

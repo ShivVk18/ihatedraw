@@ -65,7 +65,7 @@ describe("IncrementalLayoutCoordinator", () => {
 });
 
 describe("StreamingConstructionSession", () => {
-  it("renders first node immediately, buffers on pause, and resumes cleanly", () => {
+  it("renders first node immediately, buffers on pause, and resumes cleanly", async () => {
     const onUpsert = vi.fn();
     const onStatus = vi.fn();
 
@@ -102,7 +102,7 @@ describe("StreamingConstructionSession", () => {
     // Resume flushes buffered events
     session.resume();
     session.markStreamCompleted();
-    expect(session.getStatus()).toBe("completed");
+    await vi.waitFor(() => expect(session.getStatus()).toBe("completed"));
     expect(onUpsert.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 

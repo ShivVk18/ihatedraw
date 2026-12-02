@@ -27,7 +27,7 @@ describe("GenerationMetricsTracker & latency optimization", () => {
     });
   });
 
-  it("tracks queue depth and first visible node during streaming", () => {
+  it("tracks queue depth and first visible node during streaming", async () => {
     const metrics = new GenerationMetricsTracker();
     const session = new StreamingConstructionSession(
       "diagram",
@@ -58,6 +58,7 @@ describe("GenerationMetricsTracker & latency optimization", () => {
     session.resume();
     session.markStreamCompleted();
 
+    await vi.waitFor(() => expect(session.getStatus()).toBe("completed"));
     const snap = metrics.snapshot();
     expect(snap.time_to_first_visible_node).not.toBeNull();
     expect(snap.event_queue_depth).toBeGreaterThanOrEqual(2);

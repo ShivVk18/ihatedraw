@@ -1,4 +1,5 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import type { AIGenerationMode, AINode, StructuredDiagram } from "./schema";
 
 export type AIStage =
@@ -268,6 +269,14 @@ export function compileStructuredDiagram(
     labelElements.push(textEl);
   }
 
+  const allObstacles = positioned.map((n) => ({
+    id: n.id,
+    x: n.x,
+    y: n.y,
+    width: n.width,
+    height: n.height,
+  }));
+
   for (const edge of diagram.edges) {
     const fromNode = nodeMap.get(edge.from);
     const toNode = nodeMap.get(edge.to);
@@ -276,27 +285,35 @@ export function compileStructuredDiagram(
     if (!fromNode || !toNode || !fromExId || !toExId) continue;
 
     const arrowId = makeId("edge");
-    const sx = fromNode.x + fromNode.width / 2;
-    const sy = fromNode.y + fromNode.height / 2;
-    const tx = toNode.x + toNode.width / 2;
-    const ty = toNode.y + toNode.height / 2;
-    const dx = tx - sx;
-    const dy = ty - sy;
+    const absPts = computeBoundaryOrthogonalRoute(fromNode, toNode, allObstacles);
+    const originPt = absPts[0];
+    const relPts = absPts.map((p) => [Math.round(p.x - originPt.x), Math.round(p.y - originPt.y)]);
+    let maxRx = 1;
+    let maxRy = 1;
+    for (const [rx, ry] of relPts) {
+      maxRx = Math.max(maxRx, Math.abs(rx));
+      maxRy = Math.max(maxRy, Math.abs(ry));
+    }
 
     const arrowEl: Record<string, unknown> = {
-      ...baseProps(arrowId, "arrow", sx, sy, Math.abs(dx) || 1, Math.abs(dy) || 1),
+      ...baseProps(arrowId, "arrow", originPt.x, originPt.y, maxRx, maxRy),
       strokeStyle: edge.style ?? "solid",
-      points: [
-        [0, 0],
-        [dx, dy],
-      ],
+      points: relPts,
       lastCommittedPoint: null,
-      startBinding: { elementId: fromExId, focus: 0, gap: 6 },
-      endBinding: { elementId: toExId, focus: 0, gap: 6 },
+      startBinding: { elementId: fromExId, focus: 0, gap: 4 },
+      endBinding: { elementId: toExId, focus: 0, gap: 4 },
       startArrowhead: null,
       endArrowhead: edge.endArrowhead === "none" ? null : "arrow",
-      elbowed: false,
+      elbowed: relPts.length > 2,
     };
+
+    const midIdx = Math.floor(absPts.length / 2);
+    const mp1 = absPts[Math.max(0, midIdx - 1)];
+    const mp2 = absPts[Math.min(absPts.length - 1, midIdx)];
+    const sx = mp1.x;
+    const sy = mp1.y;
+    const dx = mp2.x - mp1.x;
+    const dy = mp2.y - mp1.y;
 
     const fromShape = shapeByExId.get(fromExId);
     const toShape = shapeByExId.get(toExId);
