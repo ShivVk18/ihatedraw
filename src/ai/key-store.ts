@@ -77,7 +77,12 @@ export const useBYOKStore = create<BYOKState>((set) => ({
   customBaseUrl: "https://api.openai.com/v1",
   setActiveProvider: (activeProvider) => set({ activeProvider }),
   setKey: (provider, key) =>
-    set((s) => ({ keys: { ...s.keys, [provider]: key.trim() } })),
+    set((s) => ({
+      keys: {
+        ...s.keys,
+        [provider]: key.trim().replace(/^["']|["']$/g, "").trim(),
+      },
+    })),
   setModel: (provider, model) =>
     set((s) => ({ models: { ...s.models, [provider]: model.trim() } })),
   setCustomBaseUrl: (customBaseUrl) => set({ customBaseUrl: customBaseUrl.trim() }),

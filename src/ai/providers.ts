@@ -95,10 +95,13 @@ export async function generateStructuredDiagram(req: GenerateDiagramRequest): Pr
       const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
       rawText = data.choices?.[0]?.message?.content ?? "";
     } else if (req.provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:generateContent?key=${encodeURIComponent(req.apiKey)}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(req.model)}:generateContent`;
       const res = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": req.apiKey,
+        },
         signal: req.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
