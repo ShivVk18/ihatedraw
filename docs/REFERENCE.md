@@ -30,30 +30,27 @@ SketchAI is an infinite, AI-native, collaborative visual workspace where users c
 
 ## B. UI & UX Reference
 
-### Application Layout
-1. **Top Navigation Bar (`h-12`)**:
-   - Back to workspace/folder + SketchAI LogoMark.
-   - Breadcrumbs + inline-editable Document Name + Favorite star.
-   - Document Visibility Indicator (`Private` / `Shared` badge).
-   - Live Collaborator Avatars (when in a shared room).
-   - Save status indicator (`Saved`, `Unsaved`, `Saving…`, `Offline`, `Conflict`).
-   - Search (`⌘K`), Share button, Export menu, Focus Mode (`⌘.`), and Theme toggle.
-2. **Left Vertical Toolbar**:
-   - Named, logically grouped vertical tool rail on the left edge with subtle keyboard shortcut hints:
-     - **Navigation**: `Select` (`V`), `Hand` (`H`)
-     - **Create**: `Draw` (`P`), `Shape` (`R` Rectangle / `O` Circle / `D` Diamond / `L` Line), `Text` (`T`), `Connector` (`A`), `Image` (`9`)
-     - **Assist & Structure**: `AI Create` (`⌘J`, independent canvas tool opening a compact floating prompt), `Layers`
-3. **Right Contextual Inspector**:
-   - Appears contextually when objects are selected or when `Layers` is toggled—never shows a permanent AI generation form.
-   - **Style tab**: Adapts by selected object type (Stroke, Fill, Width, Style, Corner radius, Font size, Alignment, Opacity, Layer order).
-   - **AI tab**: Contextual AI-assisted editing (`Edit`, `Expand`, `Restyle`, `Explain`) for selected elements.
-   - **Layers tab**: Object stack and selection navigation.
-4. **Center Infinite Canvas**:
-   - Dotted paper background (`paper-dots`), smooth wheel/trackpad pan & zoom.
-   - Contextual floating selection bar (`AI Edit`, `Expand`, `Restyle`, `Explain`, `Delete`).
-   - Bottom-right compact Zoom Controls + collapsible Minimap.
-5. **AI Create Interface**:
-   - **Hidden by default**—triggered as an independent tool (`AI Create` / `⌘J`), opening a compact floating prompt popover.
+### Application Layout (*Drafting Studio*)
+1. **Top Navigation Bar (`h-11`)**:
+   - SketchAI LogoMark, Workspace Breadcrumb, inline-editable Document Title, Favorite toggle.
+   - Center mode switcher: `Canvas | Board | Slides`.
+   - Right controls: Save status, `Private` / `Shared` badge, Collaborator Avatars, Visual History (`Clock`), `Share`, `Export`, `More`.
+2. **Docked Left Tool Rail (Compact `48px` ↔ Expanded `172px`)**:
+   - Organized into 4 groups with hairline dividers and subtle shortcut hints:
+     - **Navigate**: `Select` (`V`), `Hand` (`H`)
+     - **Create**: `Draw` (`P`), `Shapes` (`R`/`O`/`D`/`L` submenu), `Connector` (`A`), `Text` (`T`), `Image` (`9`)
+     - **Intelligence**: `AI Create` (`⌘J`, opens compact floating prompt)
+     - **Organize**: `Layers`, `Assets` (reusable diagram primitives)
+3. **Docked Right Contextual Inspector (`264px`)**:
+   - Collapses when idle unless `Layers` is opened (shows **Canvas Settings**: paper grid `Dots / Lines / None`, snap-to-grid).
+   - When objects are selected, shows **Properties | Layers | AI**:
+     - **Properties**: Numeric `X, Y, W, H, Rotation`, `Align & Distribute`, type-specific controls (Fill/Stroke/Width/Style/Corners for shapes; Font/Size/Line height/Align for text; Crop/Scale reset for images; Arrowhead for connectors), Opacity, Layer Order, and **Reference Attachments**.
+     - **AI**: Contextual `Edit`, `Expand`, `Restyle`, `Explain`.
+4. **Center Infinite Canvas & AI Entry Points**:
+   - Warm drafting paper (`#f6f4ef`) with vermilion (`#d44627`) accent and configurable grid.
+   - Contextual `SelectionBar` (`Edit`, `Duplicate`, `Arrange`, `Lock`, context-sensitive `AI Edit`, `Delete`).
+   - In-editor `⌘K` `AICommandPalette` (Diagram, Mindmap, Illustration, Explain/Expand/Simplify selection, Flowchart, Turn canvas into slides).
+   - `VisualHistoryDrawer` for local checkpoint snapshots and restore.
 
 ### Private vs. Shared Document Experience
 - **Private**: Local-first IndexedDB + optional cloud sync to `local-user` / authenticated owner. Badge reads `Private`. No WebSocket connection opened.
