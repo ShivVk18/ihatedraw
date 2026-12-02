@@ -62,13 +62,13 @@ export function inferArchitectureLayer(node: LayoutNodeInput): AIArchitectureLay
   if (node.layer) return node.layer;
   const text = `${node.label} ${node.description ?? ""}`.toLowerCase();
 
-  if (/\b(client|browser|web\s*app|mobile|ios|android|user|frontend|spa|ui)\b/.test(text)) {
+  if (/\b(client|browser|web\s*app|mobile|ios|android|user|frontend|spa|ui|login\s*page|sign\s*in|signup)\b/.test(text)) {
     return "client";
   }
   if (/\b(gateway|cdn|load\s*balancer|proxy|nginx|ingress|waf|cloudflare|edge)\b/.test(text)) {
     return "gateway";
   }
-  if (/\b(redis|cache|postgres|mysql|mongo|dynamo|s3|storage|database|db|warehouse|elastic|bucket|sql)\b/.test(text)) {
+  if (/\b(redis|cache|postgres|mysql|mongo|dynamo|s3|storage|database|db|warehouse|elastic|bucket|sql|dashboard|error|failure|success|result)\b/.test(text)) {
     return "data";
   }
   if (/\b(worker|queue|kafka|rabbit|sqs|sns|pubsub|event|consumer|cron|job|async|broker)\b/.test(text)) {
@@ -77,7 +77,7 @@ export function inferArchitectureLayer(node: LayoutNodeInput): AIArchitectureLay
   if (/\b(auth|bff|api\s*server|graphql|rest|controller|router)\b/.test(text)) {
     return "application";
   }
-  if (/\b(service|engine|processor|billing|payment|order|inventory|notification|catalog)\b/.test(text)) {
+  if (node.shape === "diamond" || /\b(service|engine|processor|billing|payment|order|inventory|notification|catalog|validate|check)\b/.test(text)) {
     return "business";
   }
   return undefined;
@@ -287,9 +287,8 @@ export async function layoutAndRouteWithElk(
     });
   }
 
-  // Only activate layer partitioning when no compound groups are present (ELK partitioning + hierarchy can conflict)
   const hasGroups = groups.length > 0 && nodes.some((n) => n.groupId);
-  const usePartitioning = !isHorizontal && !hasGroups && nodes.some((n) => inferArchitectureLayer(n) !== undefined);
+  const usePartitioning = !isHorizontal && nodes.some((n) => inferArchitectureLayer(n) !== undefined);
 
   const makeElkNode = (n: LayoutNodeInput) => {
     const sz = sizeMap.get(n.id)!;
@@ -308,7 +307,9 @@ export async function layoutAndRouteWithElk(
     };
   };
 
-  // Build hierarchical children if groups exist
+  // Build hierarchical children if multiple groups or mixed grouped/ungrouped nodes exist.
+  // If a single outer group wraps all nodes, lay out flat with full partitioning + MODEL_ORDER
+  // and compute the outer group's padded bounding box around the laid-out nodes.
   const groupMap = new Map(groups.map((g) => [g.id, g]));
   const groupedNodes = new Map<string, LayoutNodeInput[]>();
   const topLevelNodes: LayoutNodeInput[] = [];
@@ -323,19 +324,33 @@ export async function layoutAndRouteWithElk(
     }
   }
 
-  const elkChildren: Array<Record<string, unknown>> = topLevelNodes.map(makeElkNode);
-  for (const [gid, members] of groupedNodes.entries()) {
-    const grp = groupMap.get(gid)!;
-    elkChildren.push({
-      id: `__grp__${gid}`,
-      layoutOptions: {
-        "elk.padding": "[top=44,left=24,bottom=24,right=24]",
-        "elk.spacing.nodeNode": "40",
-        "elk.layered.spacing.nodeNodeBetweenLayers": "64",
-      },
-      labels: [{ text: grp.label, width: Math.max(80, grp.label.length * 8), height: 22 }],
-      children: members.map(makeElkNode),
-    });
+  const singleOuterGroup =
+    groupedNodes.size === 1 && topLevelNodes.length === 0
+      ? groupMap.get(groupedNodes.keys().next().value!)
+      : undefined;
+  const useCompoundHierarchy = hasGroups && !singleOuterGroup;
+
+  const elkChildren: Array<Record<string, unknown>> = singleOuterGroup
+    ? nodes.map(makeElkNode)
+    : topLevelNodes.map(makeElkNode);
+
+  if (useCompoundHierarchy) {
+    for (const [gid, members] of groupedNodes.entries()) {
+      const grp = groupMap.get(gid)!;
+      elkChildren.push({
+        id: `__grp__${gid}`,
+        layoutOptions: {
+          "elk.algorithm": "layered",
+          "elk.direction": isHorizontal ? "RIGHT" : "DOWN",
+          "elk.padding": "[top=44,left=24,bottom=24,right=24]",
+          "elk.spacing.nodeNode": "40",
+          "elk.layered.spacing.nodeNodeBetweenLayers": "64",
+          ...(usePartitioning ? { "elk.partitioning.activate": "true" } : {}),
+        },
+        labels: [{ text: grp.label, width: Math.max(80, grp.label.length * 8), height: 22 }],
+        children: members.map(makeElkNode),
+      });
+    }
   }
 
   const elkEdges = validEdges.map((e, idx) => {
@@ -369,7 +384,7 @@ export async function layoutAndRouteWithElk(
       "elk.algorithm": "layered",
       "elk.direction": isHorizontal ? "RIGHT" : "DOWN",
       "elk.edgeRouting": "ORTHOGONAL",
-      "elk.hierarchyHandling": hasGroups ? "INCLUDE_CHILDREN" : "SEPARATE_CHILDREN",
+      "elk.hierarchyHandling": useCompoundHierarchy ? "INCLUDE_CHILDREN" : "SEPARATE_CHILDREN",
       "elk.spacing.nodeNode": "56",
       "elk.spacing.edgeNode": "32",
       "elk.spacing.edgeEdge": "20",
@@ -378,7 +393,12 @@ export async function layoutAndRouteWithElk(
       "elk.layered.spacing.edgeEdgeBetweenLayers": "22",
       "elk.layered.crossingMinimization.strategy": "LAYER_SWEEP",
       "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
-      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+      ...(!useCompoundHierarchy
+        ? {
+            "elk.layered.cycleBreaking.strategy": "MODEL_ORDER",
+            "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+          }
+        : {}),
       ...(usePartitioning ? { "elk.partitioning.activate": "true" } : {}),
     },
     children: elkChildren,
@@ -490,6 +510,27 @@ export async function layoutAndRouteWithElk(
   }
 
   allocateConnectorLanesAndPorts(nodeMap, validEdges, edgeRoutes);
+
+  if (singleOuterGroup && nodeMap.size > 0) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const n of nodeMap.values()) {
+      minX = Math.min(minX, n.x);
+      minY = Math.min(minY, n.y);
+      maxX = Math.max(maxX, n.x + n.width);
+      maxY = Math.max(maxY, n.y + n.height);
+    }
+    groupBoxes.set(singleOuterGroup.id, {
+      id: singleOuterGroup.id,
+      label: singleOuterGroup.label,
+      x: Math.round(minX - 28),
+      y: Math.round(minY - 46),
+      width: Math.round(maxX - minX + 56),
+      height: Math.round(maxY - minY + 74),
+    });
+  }
 
   return { nodes: nodeMap, groups: groupBoxes, edgeRoutes, edgeLabels };
 }

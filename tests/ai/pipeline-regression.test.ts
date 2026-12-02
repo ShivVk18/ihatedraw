@@ -445,6 +445,57 @@ describe("StreamingConstructionSession reconciliation", () => {
     const errorEl = committed.find((e) => e.backgroundColor === "#FCE9E5");
     expect(successEl).toBeDefined();
     expect(errorEl).toBeDefined();
+    expect(committed.every((e) => e.opacity === 100)).toBe(true);
+
+    // Also verify grouped Authentication Flow preserves top-to-bottom hierarchy & transparent group behind nodes
+    const groupedAuth: AINode[] = [
+      { id: "u", label: "User", shape: "ellipse", groupId: "auth" },
+      { id: "lp", label: "Login Page", shape: "rectangle", groupId: "auth" },
+      { id: "as", label: "Authentication Service", shape: "rectangle", groupId: "auth" },
+      { id: "vc", label: "Validate Credentials", shape: "diamond", groupId: "auth" },
+      { id: "db", label: "Dashboard", shape: "rectangle", groupId: "auth" },
+      { id: "err", label: "Error Message", shape: "rectangle", groupId: "auth" },
+    ];
+    let groupedCommitted: ExcalidrawElement[] = [];
+    const groupedSession = new StreamingConstructionSession(
+      "flowchart",
+      { ...DEFAULT_CONSTRUCTION_PREFS, style: "instant" },
+      true,
+      {
+        onUpsertElements: () => {},
+        onCommitElements: (els) => {
+          groupedCommitted = els;
+        },
+        onRemoveElements: () => {},
+        onCursorUpdate: () => {},
+        onStatusChange: () => {},
+      },
+    );
+    groupedSession.enqueueEvent({
+      type: "group_created",
+      id: "auth",
+      label: "Authentication Flow",
+      nodeIds: groupedAuth.map((n) => n.id),
+    });
+    for (const n of groupedAuth) groupedSession.enqueueEvent({ type: "node_created", node: n });
+    for (const e of authEdges) groupedSession.enqueueEvent({ type: "edge_created", edge: e });
+    groupedSession.enqueueEvent({ type: "generation_completed" });
+    await new Promise((r) => setTimeout(r, 80));
+
+    const grpBoxIdx = groupedCommitted.findIndex((e) => e.id.includes("_grp_auth"));
+    const firstNodeIdx = groupedCommitted.findIndex((e) => e.id.includes("_node_"));
+    expect(grpBoxIdx).toBe(0);
+    expect(firstNodeIdx).toBeGreaterThan(grpBoxIdx);
+    expect(groupedCommitted[grpBoxIdx]!.backgroundColor).toBe("transparent");
+    expect(groupedCommitted.every((e) => e.opacity === 100)).toBe(true);
+
+    const lpEl = groupedCommitted.find((e) => e.id.includes("_node_lp_"))!;
+    const asEl = groupedCommitted.find((e) => e.id.includes("_node_as_"))!;
+    const vcEl = groupedCommitted.find((e) => e.id.includes("_node_vc_"))!;
+    const dbEl = groupedCommitted.find((e) => e.id.includes("_node_db_"))!;
+    expect(lpEl.y).toBeLessThan(asEl.y);
+    expect(asEl.y).toBeLessThan(vcEl.y);
+    expect(vcEl.y).toBeLessThan(dbEl.y);
   });
 
   it("9. Multiple independent diagrams on one canvas (Auth + Order Processing + 3rd diagram)", async () => {

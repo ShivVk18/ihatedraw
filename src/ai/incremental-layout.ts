@@ -404,11 +404,11 @@ export function compileGroupContainerElements(
     groupIds,
     customData,
     strokeColor: SKETCH_PALETTE.groupBorder,
-    backgroundColor: SKETCH_PALETTE.groupBg,
+    backgroundColor: "transparent",
     fillStyle: "solid",
     strokeStyle: "dashed",
     strokeWidth: 1,
-    opacity: 80,
+    opacity: 100,
   } as unknown as ExcalidrawElement;
 
   const title = {

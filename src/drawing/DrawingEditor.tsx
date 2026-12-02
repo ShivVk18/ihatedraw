@@ -625,7 +625,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         return el;
       });
       const added = batch.filter((el) => !seen.has(el.id));
-      ex.updateScene({ elements: [...updated, ...added], captureUpdate: "NEVER" });
+      const addedGroups = added.filter((el) => el.id.includes("_grp_") || el.id.includes("_grplbl_"));
+      const addedForeground = added.filter((el) => !el.id.includes("_grp_") && !el.id.includes("_grplbl_"));
+      ex.updateScene({
+        elements: [...addedGroups, ...updated, ...addedForeground],
+        captureUpdate: "NEVER",
+      });
       if (added.length > 0) {
         ex.scrollToContent(added, { fitToContent: false, animate: true });
       }
@@ -646,9 +651,11 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         return el;
       });
       const added = batch.filter((el) => !seen.has(el.id));
+      const addedGroups = added.filter((el) => el.id.includes("_grp_") || el.id.includes("_grplbl_"));
+      const addedForeground = added.filter((el) => !el.id.includes("_grp_") && !el.id.includes("_grplbl_"));
       lastAiElementIdsRef.current = batch.map((el) => el.id);
       ex.updateScene({
-        elements: [...updated, ...added],
+        elements: [...addedGroups, ...updated, ...addedForeground],
         captureUpdate: "IMMEDIATELY",
       });
       ex.scrollToContent(batch, {

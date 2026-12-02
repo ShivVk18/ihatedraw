@@ -628,7 +628,10 @@ export class StreamingConstructionSession {
     this.options?.metrics?.finish();
     this.callbacks.onCursorUpdate({ visible: false, x: this.cursorX, y: this.cursorY, action: "" });
     this.callbacks.onAwarenessBroadcast?.(null);
-    const finalElements = Array.from(this.elementMap.values());
+    const finalElements = Array.from(this.elementMap.values()).map((el) => ({
+      ...el,
+      opacity: 100,
+    })) as ExcalidrawElement[];
     this.callbacks.onCommitElements?.(finalElements);
     this.status = "completed";
     this.callbacks.onStatusChange("completed", "Done");
