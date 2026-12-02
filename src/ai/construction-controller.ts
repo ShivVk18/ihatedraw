@@ -24,30 +24,95 @@ export type TimelineStepKind =
   | "move-cursor"
   | "draw-node"
   | "reveal-label"
+  | "node-pause"
   | "section-pause"
   | "draw-connector"
-  | "reveal-arrowhead";
+  | "reveal-arrowhead"
+  | "final-layout";
 
 export interface TimelineStep {
   kind: TimelineStepKind;
   durationMs: number;
   targetX: number;
   targetY: number;
+  pathPoints?: Array<{ x: number; y: number }>;
   elementId?: string;
   actionLabel: string;
 }
 
-const SPEED_MULTIPLIER: Record<ConstructionSpeed, number> = {
-  slow: 1.6,
+export const DEFAULT_TIMING_RANGES = {
+  cursorMove: [700, 1100] as const,
+  nodeOutline: [700, 1000] as const,
+  textReveal: [350, 500] as const,
+  connectorDraw: [600, 900] as const,
+  nodePause: [300, 500] as const,
+  sectionPause: [800, 1200] as const,
+  finalLayout: [900, 1300] as const,
+};
+
+export const SPEED_MULTIPLIER: Record<ConstructionSpeed, number> = {
+  slow: 1.5,
   normal: 1.0,
   fast: 0.45,
 };
 
-function adaptiveMs(baseMin: number, baseMax: number, index: number, speed: ConstructionSpeed): number {
-  // Deterministic slight variation so movement feels natural rather than uniform/robotic.
-  const t = ((index * 37) % 100) / 100;
-  const raw = baseMin + (baseMax - baseMin) * t;
+export function adaptiveMs(
+  range: readonly [number, number],
+  geometryFactor01: number,
+  index: number,
+  speed: ConstructionSpeed,
+): number {
+  const [baseMin, baseMax] = range;
+  const clamped = Math.max(0, Math.min(1, geometryFactor01));
+  // Blend geometry-driven scaling (75%) with subtle organic variation (25%)
+  const jitter = ((index * 37) % 100) / 100;
+  const blend = clamped * 0.75 + jitter * 0.25;
+  const raw = baseMin + (baseMax - baseMin) * blend;
   return Math.round(raw * SPEED_MULTIPLIER[speed]);
+}
+
+export function samplePolyline(
+  pts: Array<{ x: number; y: number }>,
+  progress01: number,
+): { x: number; y: number } {
+  if (pts.length === 0) return { x: 0, y: 0 };
+  if (pts.length === 1 || progress01 <= 0) return pts[0]!;
+  if (progress01 >= 1) return pts[pts.length - 1]!;
+
+  const segLengths: number[] = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const len = Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
+    segLengths.push(len);
+    total += len;
+  }
+  if (total <= 0) return pts[pts.length - 1]!;
+
+  let remaining = total * progress01;
+  for (let i = 0; i < segLengths.length; i++) {
+    const segLen = segLengths[i]!;
+    if (remaining <= segLen || i === segLengths.length - 1) {
+      const t = segLen > 0 ? Math.min(1, remaining / segLen) : 1;
+      const a = pts[i]!;
+      const b = pts[i + 1]!;
+      return {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+      };
+    }
+    remaining -= segLen;
+  }
+  return pts[pts.length - 1]!;
+}
+
+function polylineLength(pts: number[][]): number {
+  let len = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const dx = (pts[i]?.[0] ?? 0) - (pts[i - 1]?.[0] ?? 0);
+    const dy = (pts[i]?.[1] ?? 0) - (pts[i - 1]?.[1] ?? 0);
+    len += Math.hypot(dx, dy);
+  }
+  return len;
 }
 
 /**
@@ -78,13 +143,16 @@ export function buildConstructionTimeline(
   );
 
   let lastSectionY: number | null = null;
+  let prevCursorX = 160;
+  let prevCursorY = 140;
+
   sortedNodes.forEach((node, idx) => {
     if (prefs.pauseBetweenSections && lastSectionY !== null && Math.abs(node.y - lastSectionY) > 60) {
       steps.push({
         kind: "section-pause",
-        durationMs: adaptiveMs(350, 500, idx, speed),
-        targetX: node.x + node.width + 14,
-        targetY: node.y + 8,
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.sectionPause, 0.5, idx, speed),
+        targetX: prevCursorX,
+        targetY: prevCursorY,
         actionLabel: "Next section",
       });
     }
@@ -93,11 +161,13 @@ export function buildConstructionTimeline(
     // Offset cursor slightly to top-right edge so it never covers the node label.
     const anchorX = node.x + node.width + 10;
     const anchorY = node.y + 8;
+    const distFactor = Math.min(1, Math.hypot(anchorX - prevCursorX, anchorY - prevCursorY) / 700);
+    const perimeterFactor = Math.min(1, Math.max(0, (2 * (node.width + node.height) - 260) / 640));
 
     if (prefs.style === "cursor" && prefs.cursorVisible) {
       steps.push({
         kind: "move-cursor",
-        durationMs: adaptiveMs(350, 650, idx, speed),
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, distFactor, idx, speed),
         targetX: anchorX,
         targetY: anchorY,
         actionLabel: "Positioning",
@@ -106,7 +176,7 @@ export function buildConstructionTimeline(
 
     steps.push({
       kind: "draw-node",
-      durationMs: adaptiveMs(300, 450, idx, speed),
+      durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.nodeOutline, perimeterFactor, idx, speed),
       targetX: anchorX,
       targetY: anchorY,
       elementId: node.id,
@@ -117,20 +187,37 @@ export function buildConstructionTimeline(
     if (boundLbl) {
       steps.push({
         kind: "reveal-label",
-        durationMs: prefs.textReveal ? adaptiveMs(150, 250, idx, speed) : 0,
+        durationMs: prefs.textReveal
+          ? adaptiveMs(DEFAULT_TIMING_RANGES.textReveal, 0.4, idx, speed)
+          : 0,
         targetX: anchorX,
         targetY: anchorY,
         elementId: boundLbl.id,
         actionLabel: "Labeling",
       });
     }
+
+    if (idx < sortedNodes.length - 1) {
+      steps.push({
+        kind: "node-pause",
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.nodePause, 0.3, idx, speed),
+        targetX: anchorX,
+        targetY: anchorY,
+        actionLabel: "Reviewing",
+      });
+    }
+
+    prevCursorX = anchorX;
+    prevCursorY = anchorY;
   });
 
   // Free-standing text elements
   freeLabels.forEach((lbl, idx) => {
     steps.push({
       kind: "reveal-label",
-      durationMs: prefs.textReveal ? adaptiveMs(150, 250, idx, speed) : 0,
+      durationMs: prefs.textReveal
+        ? adaptiveMs(DEFAULT_TIMING_RANGES.textReveal, 0.4, idx, speed)
+        : 0,
       targetX: lbl.x + lbl.width + 10,
       targetY: lbl.y + 6,
       elementId: lbl.id,
@@ -142,15 +229,25 @@ export function buildConstructionTimeline(
   compiled.connectorElements.forEach((conn, idx) => {
     const startX = conn.x;
     const startY = conn.y;
-    const pts = "points" in conn && Array.isArray(conn.points) ? (conn.points as number[][]) : [[0, 0], [40, 40]];
-    const endPt = pts[pts.length - 1] ?? [0, 0];
-    const endX = startX + (endPt[0] ?? 0);
-    const endY = startY + (endPt[1] ?? 0);
+    const pts =
+      "points" in conn && Array.isArray(conn.points)
+        ? (conn.points as number[][])
+        : [
+            [0, 0],
+            [40, 40],
+          ];
+    const absPath = pts.map(([rx, ry]) => ({
+      x: startX + (rx ?? 0),
+      y: startY + (ry ?? 0),
+    }));
+    const endPt = absPath[absPath.length - 1] ?? { x: startX, y: startY };
+    const moveFactor = Math.min(1, Math.hypot(startX - prevCursorX, startY - prevCursorY) / 700);
+    const pathLenFactor = Math.min(1, Math.max(0, (polylineLength(pts) - 60) / 540));
 
     if (prefs.style === "cursor" && prefs.cursorVisible) {
       steps.push({
         kind: "move-cursor",
-        durationMs: adaptiveMs(350, 650, idx, speed),
+        durationMs: adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, moveFactor, idx, speed),
         targetX: startX + 8,
         targetY: startY + 8,
         actionLabel: "Routing",
@@ -159,9 +256,12 @@ export function buildConstructionTimeline(
 
     steps.push({
       kind: "draw-connector",
-      durationMs: prefs.connectorAnimation ? adaptiveMs(250, 400, idx, speed) : 0,
-      targetX: endX + 10,
-      targetY: endY + 10,
+      durationMs: prefs.connectorAnimation
+        ? adaptiveMs(DEFAULT_TIMING_RANGES.connectorDraw, pathLenFactor, idx, speed)
+        : 0,
+      targetX: endPt.x + 10,
+      targetY: endPt.y + 10,
+      pathPoints: absPath,
       elementId: conn.id,
       actionLabel: "Connecting",
     });
@@ -169,12 +269,18 @@ export function buildConstructionTimeline(
     const edgeLbl = labelByContainer.get(conn.id);
     steps.push({
       kind: "reveal-arrowhead",
-      durationMs: prefs.textReveal && edgeLbl ? adaptiveMs(150, 250, idx, speed) : 40,
-      targetX: endX + 10,
-      targetY: endY + 10,
+      durationMs:
+        prefs.textReveal && edgeLbl
+          ? adaptiveMs(DEFAULT_TIMING_RANGES.textReveal, 0.35, idx, speed)
+          : 80,
+      targetX: endPt.x + 10,
+      targetY: endPt.y + 10,
       elementId: edgeLbl?.id ?? conn.id,
       actionLabel: "Finishing edge",
     });
+
+    prevCursorX = endPt.x + 10;
+    prevCursorY = endPt.y + 10;
   });
 
   return steps;
@@ -344,9 +450,17 @@ export class AIConstructionController {
   }
 
   private applyStepProgress(step: TimelineStep, progress: number, now: number): void {
-    // Ease-out cubic for smooth, non-robotic motion.
-    const eased = 1 - Math.pow(1 - progress, 3);
-    if (step.kind === "move-cursor" || step.kind === "draw-connector") {
+    // Ease-in-out cubic for natural collaborator motion
+    const eased =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    if (step.kind === "draw-connector" && step.pathPoints && step.pathPoints.length >= 2) {
+      const pt = samplePolyline(step.pathPoints, eased);
+      this.cursorX = pt.x;
+      this.cursorY = pt.y;
+    } else if (step.kind === "move-cursor" || step.kind === "draw-connector") {
       this.cursorX = this.startCursorX + (step.targetX - this.startCursorX) * eased;
       this.cursorY = this.startCursorY + (step.targetY - this.startCursorY) * eased;
     } else {

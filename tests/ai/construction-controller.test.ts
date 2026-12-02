@@ -2,8 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { compileStructuredDiagram } from "@/ai/compiler";
 import { parseStructuredDiagram } from "@/ai/schema";
 import {
+  adaptiveMs,
   AIConstructionController,
   buildConstructionTimeline,
+  DEFAULT_TIMING_RANGES,
+  samplePolyline,
 } from "@/ai/construction-controller";
 import { DEFAULT_CONSTRUCTION_PREFS } from "@/ai/construction-prefs";
 
@@ -97,5 +100,80 @@ describe("AIConstructionController & timeline", () => {
 
     ctrl.cancel();
     expect(ctrl.getStatus()).toBe("cancelled");
+  });
+
+  it("uses deliberate default timing ranges and scales adaptively", () => {
+    const compiled = makeSampleCompiled();
+    const steps = buildConstructionTimeline(compiled, DEFAULT_CONSTRUCTION_PREFS);
+
+    const moves = steps.filter((s) => s.kind === "move-cursor");
+    const draws = steps.filter((s) => s.kind === "draw-node");
+    const labels = steps.filter((s) => s.kind === "reveal-label");
+    const conns = steps.filter((s) => s.kind === "draw-connector");
+    const nodePauses = steps.filter((s) => s.kind === "node-pause");
+    const secPauses = steps.filter((s) => s.kind === "section-pause");
+
+    for (const m of moves) {
+      expect(m.durationMs).toBeGreaterThanOrEqual(700);
+      expect(m.durationMs).toBeLessThanOrEqual(1100);
+    }
+    for (const d of draws) {
+      expect(d.durationMs).toBeGreaterThanOrEqual(700);
+      expect(d.durationMs).toBeLessThanOrEqual(1000);
+    }
+    for (const l of labels) {
+      expect(l.durationMs).toBeGreaterThanOrEqual(350);
+      expect(l.durationMs).toBeLessThanOrEqual(500);
+    }
+    for (const c of conns) {
+      expect(c.durationMs).toBeGreaterThanOrEqual(600);
+      expect(c.durationMs).toBeLessThanOrEqual(900);
+      expect(c.pathPoints?.length).toBeGreaterThanOrEqual(2);
+    }
+    for (const p of nodePauses) {
+      expect(p.durationMs).toBeGreaterThanOrEqual(300);
+      expect(p.durationMs).toBeLessThanOrEqual(500);
+    }
+    for (const sp of secPauses) {
+      expect(sp.durationMs).toBeGreaterThanOrEqual(800);
+      expect(sp.durationMs).toBeLessThanOrEqual(1200);
+    }
+
+    // Geometry scaling & speed multipliers
+    const shortMove = adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, 0.1, 0, "normal");
+    const longMove = adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, 0.9, 0, "normal");
+    expect(longMove).toBeGreaterThan(shortMove);
+
+    const slowDraw = adaptiveMs(DEFAULT_TIMING_RANGES.nodeOutline, 0.5, 1, "slow");
+    const fastDraw = adaptiveMs(DEFAULT_TIMING_RANGES.nodeOutline, 0.5, 1, "fast");
+    expect(slowDraw).toBeGreaterThan(fastDraw);
+  });
+
+  it("samples orthogonal connector waypoints smoothly and scales to large diagrams", () => {
+    const mid = samplePolyline(
+      [
+        { x: 0, y: 0 },
+        { x: 0, y: 100 },
+        { x: 100, y: 100 },
+      ],
+      0.5,
+    );
+    expect(mid).toEqual({ x: 0, y: 100 });
+
+    for (const count of [2, 8, 24]) {
+      const nodes = Array.from({ length: count }, (_, i) => ({
+        id: `n${i}`,
+        label: `Service ${i}`,
+        shape: "rectangle" as const,
+      }));
+      const edges = Array.from({ length: count - 1 }, (_, i) => ({
+        from: `n${i}`,
+        to: `n${i + 1}`,
+      }));
+      const compiled = compileStructuredDiagram({ nodes, edges }, "diagram");
+      const steps = buildConstructionTimeline(compiled, DEFAULT_CONSTRUCTION_PREFS);
+      expect(steps.filter((s) => s.kind === "draw-node")).toHaveLength(count);
+      expect(steps.filter((s) => s.kind === "draw-connector")).toHaveLength(count - 1);
+    }
   });
 });

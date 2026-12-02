@@ -1,5 +1,12 @@
 import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
-import type { AICursorState, ConstructionStatus } from "./construction-controller";
+import {
+  adaptiveMs,
+  DEFAULT_TIMING_RANGES,
+  samplePolyline,
+  type AICursorState,
+  type ConstructionStatus,
+} from "./construction-controller";
+import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import type { AIConstructionPreferences } from "./construction-prefs";
 import {
   compileEdgeElements,
@@ -208,36 +215,150 @@ export class StreamingConstructionSession {
     }
   }
 
-  private animateItem(item: QueuedWork): void {
-    const speedMult = this.prefs.speed === "slow" ? 1.6 : this.prefs.speed === "fast" ? 0.45 : 1.0;
-    // Compress step duration dynamically as queue depth grows so animation never bottlenecks the stream.
-    const queueScale =
-      this.queue.length > 0 ? Math.max(0.25, 1 / (1 + this.queue.length * 0.3)) : 1;
-    const baseMs = item.kind === "node" ? 320 : 260;
-    const duration = Math.round(baseMs * speedMult * queueScale);
+  private itemCounter = 0;
 
-    let targetX = this.cursorX;
-    let targetY = this.cursorY;
-    let action = "Creating nodes…";
+  private animateItem(item: QueuedWork): void {
+    const idx = this.itemCounter++;
+    const speed = this.prefs.speed;
+    // Compress step duration gently as queue depth grows so animation never blocks streaming.
+    const queueScale =
+      this.queue.length > 0 ? Math.max(0.35, 1 / (1 + this.queue.length * 0.25)) : 1;
+
+    type SubPhase = {
+      action: string;
+      durationMs: number;
+      targetX: number;
+      targetY: number;
+      pathPoints?: Array<{ x: number; y: number }>;
+      onComplete?: () => void;
+    };
+
+    const phases: SubPhase[] = [];
 
     if (item.kind === "node") {
-      targetX = item.node.x + item.node.width + 10;
-      targetY = item.node.y + 8;
-      action = "Creating nodes…";
-    } else {
-      const to = this.layout.getNode(item.edge.to);
-      if (to) {
-        targetX = to.x + 10;
-        targetY = to.y + 10;
+      const anchorX = item.node.x + item.node.width + 10;
+      const anchorY = item.node.y + 8;
+      const distFactor = Math.min(1, Math.hypot(anchorX - this.cursorX, anchorY - this.cursorY) / 700);
+      const perimFactor = Math.min(
+        1,
+        Math.max(0, (2 * (item.node.width + item.node.height) - 260) / 640),
+      );
+      const { shapeEl, labelEl } = compileNodeElements(item.node);
+
+      if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
+        phases.push({
+          action: "Positioning",
+          durationMs: Math.round(
+            adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, distFactor, idx, speed) * queueScale,
+          ),
+          targetX: anchorX,
+          targetY: anchorY,
+        });
       }
-      action = "Drawing connections…";
+
+      phases.push({
+        action: "Drawing node",
+        durationMs: Math.round(
+          adaptiveMs(DEFAULT_TIMING_RANGES.nodeOutline, perimFactor, idx, speed) * queueScale,
+        ),
+        targetX: anchorX,
+        targetY: anchorY,
+        onComplete: () => {
+          if (shapeEl) {
+            this.elementMap.set(shapeEl.id, shapeEl);
+            this.options?.metrics?.markFirstVisibleNode();
+            this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+          }
+        },
+      });
+
+      phases.push({
+        action: "Labeling",
+        durationMs: this.prefs.textReveal
+          ? Math.round(adaptiveMs(DEFAULT_TIMING_RANGES.textReveal, 0.4, idx, speed) * queueScale)
+          : 0,
+        targetX: anchorX,
+        targetY: anchorY,
+        onComplete: () => {
+          this.elementMap.set(labelEl.id, labelEl);
+          this.options?.metrics?.markFirstVisibleNode();
+          this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+        },
+      });
+
+      if (this.queue.length <= 2) {
+        phases.push({
+          action: "Reviewing",
+          durationMs: Math.round(
+            adaptiveMs(DEFAULT_TIMING_RANGES.nodePause, 0.35, idx, speed) * queueScale,
+          ),
+          targetX: anchorX,
+          targetY: anchorY,
+        });
+      }
+    } else {
+      const from = this.layout.getNode(item.edge.from);
+      const to = this.layout.getNode(item.edge.to);
+      if (!from || !to) {
+        this.processing = false;
+        this.pump();
+        return;
+      }
+      const absPts = computeBoundaryOrthogonalRoute(from, to, this.layout.getAllNodes());
+      const startPt = absPts[0] ?? { x: from.x + from.width / 2, y: from.y + from.height };
+      const endPt = absPts[absPts.length - 1] ?? { x: to.x + to.width / 2, y: to.y };
+      const moveFactor = Math.min(1, Math.hypot(startPt.x - this.cursorX, startPt.y - this.cursorY) / 700);
+      let pathLen = 0;
+      for (let i = 1; i < absPts.length; i++) {
+        pathLen += Math.hypot(absPts[i]!.x - absPts[i - 1]!.x, absPts[i]!.y - absPts[i - 1]!.y);
+      }
+      const pathFactor = Math.min(1, Math.max(0, (pathLen - 60) / 540));
+
+      if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
+        phases.push({
+          action: "Routing",
+          durationMs: Math.round(
+            adaptiveMs(DEFAULT_TIMING_RANGES.cursorMove, moveFactor, idx, speed) * queueScale,
+          ),
+          targetX: startPt.x + 8,
+          targetY: startPt.y + 8,
+        });
+      }
+
+      phases.push({
+        action: "Connecting",
+        durationMs: this.prefs.connectorAnimation
+          ? Math.round(
+              adaptiveMs(DEFAULT_TIMING_RANGES.connectorDraw, pathFactor, idx, speed) * queueScale,
+            )
+          : 0,
+        targetX: endPt.x + 10,
+        targetY: endPt.y + 10,
+        pathPoints: absPts,
+        onComplete: () => {
+          const edgeIdx = this.layout.getAllEdges().indexOf(item.edge);
+          const { arrowEl, labelEl } = compileEdgeElements(
+            item.edge,
+            from,
+            to,
+            this.layout.getAllNodes(),
+            absPts,
+            Math.max(0, edgeIdx),
+          );
+          this.elementMap.set(arrowEl.id, arrowEl);
+          if (labelEl) this.elementMap.set(labelEl.id, labelEl);
+          this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
+        },
+      });
     }
 
-    this.callbacks.onStatusChange("running", action);
-
-    const startX = this.cursorX;
-    const startY = this.cursorY;
-    const startAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    let phaseIdx = 0;
+    let startX = this.cursorX;
+    let startY = this.cursorY;
+    let phaseStartAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (phases[0]) {
+      this.callbacks.onStatusChange("running", phases[0].action);
+    }
 
     const stepFrame = (now: number) => {
       if (this.status !== "running") {
@@ -246,26 +367,42 @@ export class StreamingConstructionSession {
         return;
       }
 
-      const elapsed = now - startAt;
-      const progress = Math.min(1, elapsed / Math.max(duration, 1));
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const phase = phases[phaseIdx];
+      if (!phase) {
+        this.processing = false;
+        this.pump();
+        return;
+      }
 
-      this.cursorX = startX + (targetX - startX) * eased;
-      this.cursorY = startY + (targetY - startY) * eased;
+      const elapsed = now - phaseStartAt;
+      const progress = phase.durationMs <= 0 ? 1 : Math.min(1, elapsed / phase.durationMs);
+      const eased =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      if (phase.pathPoints && phase.pathPoints.length >= 2) {
+        const pt = samplePolyline(phase.pathPoints, eased);
+        this.cursorX = pt.x;
+        this.cursorY = pt.y;
+      } else {
+        this.cursorX = startX + (phase.targetX - startX) * eased;
+        this.cursorY = startY + (phase.targetY - startY) * eased;
+      }
 
       if (this.prefs.style === "cursor" && this.prefs.cursorVisible) {
         this.callbacks.onCursorUpdate({
           visible: true,
           x: this.cursorX,
           y: this.cursorY,
-          action,
+          action: phase.action,
         });
         if (now - this.lastAwarenessAt >= 120) {
           this.lastAwarenessAt = now;
           this.callbacks.onAwarenessBroadcast?.({
             x: Math.round(this.cursorX),
             y: Math.round(this.cursorY),
-            action,
+            action: phase.action,
           });
         }
       }
@@ -275,7 +412,19 @@ export class StreamingConstructionSession {
         return;
       }
 
-      this.applyWorkImmediately(item);
+      phase.onComplete?.();
+      phaseIdx += 1;
+      if (phaseIdx < phases.length) {
+        startX = this.cursorX;
+        startY = this.cursorY;
+        phaseStartAt = now;
+        this.callbacks.onStatusChange("running", phases[phaseIdx]!.action);
+        if (typeof requestAnimationFrame === "function") {
+          this.rafId = requestAnimationFrame(stepFrame);
+          return;
+        }
+      }
+
       this.processing = false;
       this.pump();
     };
@@ -283,7 +432,7 @@ export class StreamingConstructionSession {
     if (typeof requestAnimationFrame === "function") {
       this.rafId = requestAnimationFrame(stepFrame);
     } else {
-      this.applyWorkImmediately(item);
+      for (const p of phases) p.onComplete?.();
       this.processing = false;
       this.pump();
     }

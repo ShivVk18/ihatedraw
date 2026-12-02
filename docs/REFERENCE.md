@@ -231,6 +231,7 @@ flowchart TB
 - **Text Measurement (`src/ai/text-measure.ts`)**: Cached font/size/weight/line-height word-wrapping and padding calculator (`measureNodeGeometry`, `measureEdgeLabelSize`) ensuring titles and secondary descriptions fit inside node boundaries.
 - **Hierarchical ELK Layout & Geometry Verification (`src/ai/elk-layout.ts`, `src/ai/geometry-check.ts`)**: Infers architectural layers (`client → gateway → application → business → worker → data`), builds ELK compound group containers, places edge labels, and validates node overlaps, edge-node/edge-label intersections, text overflow, and boundary path validity with automatic repair.
 - **Streaming Reconciliation (`src/ai/incremental-layout.ts`, `src/ai/streaming-session.ts`)**: Renders progressive nodes/edges with measured dimensions and reconciles group containers, node bounds, orthogonal arrow routes, and edge labels together upon `generation_completed`.
+- **AI Construction Timing (`src/ai/construction-controller.ts`, `src/ai/AICursorOverlay.tsx`)**: Deliberate collaborator pacing (`700–1100ms` move, `700–1000ms` outline, `350–500ms` label reveal, `600–900ms` connector along polyline waypoints, `300–500ms` node pause, `800–1200ms` section pause, `900–1300ms` final layout), adaptive geometry scaling, queue-depth catch-up so LLM streaming is never blocked, and a subtle pointer trail.
 
 ### Pending
 - [ ] Multi-user authentication & session provider (replacing `local-user` in `src/server/services/user.ts`).
