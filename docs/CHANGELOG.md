@@ -27,4 +27,8 @@ All notable milestones in SketchAI's development are recorded here alongside the
 | 2026-12-02 | `327751b` | Refined top header, compact icon-first left instrument rail, and bottom-left zoom pill + bottom-right minimap. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
 | 2026-12-02 | `8e7da6e` | Rebuilt `RightInspector` with collapsible sections, hex inputs, radius slider, text stepper, and contextual `SelectionBar`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
 | 2026-12-02 | `70307bc` | Added bottom `Ask SketchAI… ⌘K` command bar with quick action chips. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (8 files, 46 tests passed) |
-| 2026-12-02 | `e802bb2` | Implemented AI Cursor Construction experience (`AIConstructionController`, viewport-aware `AICursorOverlay`, Dexie preferences, Pause/Resume/Skip/Cancel/Replay/Undo/Edit, and throttled Yjs AI presence). | `pnpm typecheck`, `pnpm lint`, `pnpm test` (9 files, 50 tests passed) |
+| 2026-12-02 | `f1c032f` | Recorded AI Cursor Construction commit `e802bb2` in changelog. | Docs verified |
+| 2026-12-02 | `e3caa92` | Added structured NDJSON streaming protocol (`stream-protocol.ts`) and SSE provider adapters (`streamStructuredDiagram`). | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `c98374d` | Added `IncrementalLayoutCoordinator` and `StreamingConstructionSession` with collision avoidance and pause buffering. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | `7523176` | Wired real-time SSE streaming into `AIStudioPanel` with partial-failure preservation and recovery. | `pnpm typecheck`, `pnpm lint` |
+| 2026-12-02 | Streaming Tests | Added `tests/ai/streaming.test.ts` and updated `docs/REFERENCE.md`. | `pnpm typecheck`, `pnpm lint`, `pnpm test` (10 files, 55 tests passed) |
