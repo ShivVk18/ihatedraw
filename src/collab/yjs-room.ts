@@ -35,6 +35,7 @@ export function pickPeerColor(seed: string): string {
 export class YjsCollabRoom {
   readonly doc: Y.Doc;
   readonly elementsMap: Y.Map<ExcalidrawElement>;
+  readonly undoManager: Y.UndoManager;
   private readonly idb: IndexeddbPersistence | null;
   private readonly provider: HocuspocusProvider;
   private applyingRemote = false;
@@ -42,6 +43,9 @@ export class YjsCollabRoom {
   constructor(private readonly opts: CollabRoomOptions) {
     this.doc = new Y.Doc();
     this.elementsMap = this.doc.getMap<ExcalidrawElement>("elements");
+    this.undoManager = new Y.UndoManager(this.elementsMap, {
+      trackedOrigins: new Set(["local-canvas"]),
+    });
     this.idb =
       typeof indexedDB !== "undefined"
         ? new IndexeddbPersistence(`sketchai_yjs_${opts.drawingId}`, this.doc)
@@ -134,7 +138,22 @@ export class YjsCollabRoom {
     });
   }
 
+  undo(): boolean {
+    if (!this.undoManager.canUndo()) return false;
+    this.undoManager.undo();
+    this.opts.onRemoteElements(Array.from(this.elementsMap.values()));
+    return true;
+  }
+
+  redo(): boolean {
+    if (!this.undoManager.canRedo()) return false;
+    this.undoManager.redo();
+    this.opts.onRemoteElements(Array.from(this.elementsMap.values()));
+    return true;
+  }
+
   destroy(): void {
+    this.undoManager.destroy();
     this.provider.destroy();
     void this.idb?.destroy();
     this.doc.destroy();
