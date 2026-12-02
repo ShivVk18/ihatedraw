@@ -53,6 +53,7 @@ const CONTEXT_MODES: Array<{ id: AIGenerationMode; label: string }> = [
 export interface AIStudioPanelProps {
   open: boolean;
   initialMode?: AIGenerationMode;
+  initialPrompt?: string;
   selectedElements: readonly ExcalidrawElement[];
   onClose: () => void;
   onApplyElements: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
@@ -62,6 +63,7 @@ export interface AIStudioPanelProps {
 export function AIStudioPanel({
   open,
   initialMode,
+  initialPrompt,
   selectedElements,
   onClose,
   onApplyElements,
@@ -80,7 +82,7 @@ export function AIStudioPanel({
   } = useBYOKStore();
 
   const [mode, setMode] = useState<AIGenerationMode>(initialMode ?? "diagram");
-  const [prompt, setPrompt] = useState("");
+  const [prompt, setPrompt] = useState(initialPrompt ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [stage, setStage] = useState<AIStage>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

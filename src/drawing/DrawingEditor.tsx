@@ -37,6 +37,7 @@ import { RightInspector, type InspectorTab } from "./RightInspector";
 import { AssetsPopover } from "./AssetsPopover";
 import { markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
 import { AIStudioPanel } from "@/ai/AIStudioPanel";
+import { AICommandPalette } from "@/ai/AICommandPalette";
 import type { AIGenerationMode } from "@/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
 import { LiveCursors } from "@/collab/LiveCursors";
@@ -125,6 +126,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [snapToGrid, setSnapToGrid] = useState(true);
     const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
+    const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
+    const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
     const collabRef = useRef<YjsCollabRoom | null>(null);
     const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
@@ -570,12 +573,57 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [],
     );
 
+    // Capture Cmd/Ctrl+K inside the editor for the AI Command Palette.
+    useEffect(() => {
+      if (readOnly) return;
+      const onKey = (e: KeyboardEvent) => {
+        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          e.stopPropagation();
+          setAiPaletteOpen((v) => !v);
+        }
+      };
+      window.addEventListener("keydown", onKey, { capture: true });
+      return () => window.removeEventListener("keydown", onKey, { capture: true });
+    }, [readOnly]);
+
+    const handleDuplicateSelected = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const all = ex.getSceneElements();
+      const clones = all
+        .filter((el) => !el.isDeleted && sel[el.id])
+        .map((el) => ({
+          ...el,
+          id: `${el.id}_dup_${Math.random().toString(36).slice(2, 6)}`,
+          x: el.x + 24,
+          y: el.y + 24,
+          version: 1,
+          updated: Date.now(),
+        }));
+      if (clones.length === 0) return;
+      const nextSel = Object.fromEntries(clones.map((c) => [c.id, true as const]));
+      ex.updateScene({ elements: [...all, ...clones], appState: { selectedElementIds: nextSel } });
+    }, []);
+
+    const handleToggleLockSelected = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const all = ex.getSceneElements();
+      const selected = all.filter((el) => !el.isDeleted && sel[el.id]);
+      const nextLocked = !selected.every((el) => el.locked);
+      const updated = all.map((el) =>
+        sel[el.id] && !el.isDeleted ? ({ ...el, locked: nextLocked, version: el.version + 1 } as ExcalidrawElement) : el,
+      );
+      ex.updateScene({ elements: updated });
+    }, []);
+
     const selectedElements = useMemo(
       () => canvasElements.filter((el) => !el.isDeleted && selectedIds[el.id]),
       [canvasElements, selectedIds],
     );
-
-    const selectedCount = selectedElements.length;
 
     return (
       <div className="flex h-full w-full overflow-hidden bg-background">
@@ -632,24 +680,41 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           />
 
           <SelectionBar
-            selectedCount={selectedCount}
+            selectedElements={selectedElements}
             readOnly={readOnly}
+            onEditProperties={() => setInspectorTab("properties")}
+            onDuplicateSelected={handleDuplicateSelected}
+            onReorderSelected={handleReorderSelected}
+            onToggleLockSelected={handleToggleLockSelected}
             onDeleteSelected={handleDeleteSelected}
-            onAiAction={(action) => {
+            onAiAction={(action, presetPrompt) => {
               setAiInitialMode(action);
+              setAiInitialPrompt(presetPrompt);
               if (onAiContextAction) onAiContextAction(action, selectedElements);
               else if (!aiOpen) onToggleAi?.();
             }}
           />
 
           <AIStudioPanel
-            key={aiInitialMode ?? "default"}
+            key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
             open={aiOpen && !readOnly}
             initialMode={aiInitialMode}
+            initialPrompt={aiInitialPrompt}
             selectedElements={selectedElements}
             onClose={() => onToggleAi?.()}
             onApplyElements={handleApplyAiElements}
             onRemoveElementsById={handleRemoveElementsById}
+          />
+
+          <AICommandPalette
+            open={aiPaletteOpen && !readOnly}
+            hasSelection={selectedElements.length > 0}
+            onOpenChange={setAiPaletteOpen}
+            onRunCommand={(mode, presetPrompt) => {
+              setAiInitialMode(mode);
+              setAiInitialPrompt(presetPrompt);
+              if (!aiOpen) onToggleAi?.();
+            }}
           />
 
           <LiveCursors peers={peers} />
