@@ -121,8 +121,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [layersOpen, setLayersOpen] = useState(false);
     const [assetsOpen, setAssetsOpen] = useState(false);
     const [compactRail, setCompactRail] = useState(false);
-    const [gridStyle] = useState<"dots" | "lines" | "none">("dots");
-    const [inspectorTab, setInspectorTab] = useState<InspectorTab>("style");
+    const [gridStyle, setGridStyle] = useState<"dots" | "lines" | "none">("dots");
+    const [snapToGrid, setSnapToGrid] = useState(true);
+    const [inspectorTab, setInspectorTab] = useState<InspectorTab>("properties");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
     const collabRef = useRef<YjsCollabRoom | null>(null);
@@ -470,6 +471,77 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       ex.updateScene({ elements });
     }, []);
 
+    const handleAlignSelected = useCallback(
+      (axis: "left" | "center-h" | "right" | "top" | "center-v" | "bottom") => {
+        const ex = apiRef.current;
+        if (!ex) return;
+        const sel = ex.getAppState().selectedElementIds ?? {};
+        const all = ex.getSceneElements();
+        const selected = all.filter((el) => !el.isDeleted && sel[el.id]);
+        if (selected.length < 2) return;
+
+        const minX = Math.min(...selected.map((e) => e.x));
+        const maxX = Math.max(...selected.map((e) => e.x + e.width));
+        const minY = Math.min(...selected.map((e) => e.y));
+        const maxY = Math.max(...selected.map((e) => e.y + e.height));
+        const midX = (minX + maxX) / 2;
+        const midY = (minY + maxY) / 2;
+
+        const updated = all.map((el) => {
+          if (!sel[el.id] || el.isDeleted) return el;
+          let x = el.x;
+          let y = el.y;
+          if (axis === "left") x = minX;
+          else if (axis === "center-h") x = midX - el.width / 2;
+          else if (axis === "right") x = maxX - el.width;
+          else if (axis === "top") y = minY;
+          else if (axis === "center-v") y = midY - el.height / 2;
+          else if (axis === "bottom") y = maxY - el.height;
+          return { ...el, x, y, version: el.version + 1, updated: Date.now() } as ExcalidrawElement;
+        });
+        ex.updateScene({ elements: updated });
+      },
+      [],
+    );
+
+    const handleDistributeSelected = useCallback((axis: "horizontal" | "vertical") => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = ex.getAppState().selectedElementIds ?? {};
+      const all = ex.getSceneElements();
+      const selected = all.filter((el) => !el.isDeleted && sel[el.id]);
+      if (selected.length < 3) return;
+
+      const sorted = [...selected].sort((a, b) => (axis === "horizontal" ? a.x - b.x : a.y - b.y));
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+      const totalSpan =
+        axis === "horizontal"
+          ? last.x + last.width - first.x
+          : last.y + last.height - first.y;
+      const used = sorted.reduce((acc, e) => acc + (axis === "horizontal" ? e.width : e.height), 0);
+      const gap = (totalSpan - used) / (sorted.length - 1);
+
+      const posMap = new Map<string, number>();
+      let cursor = axis === "horizontal" ? first.x : first.y;
+      for (const el of sorted) {
+        posMap.set(el.id, cursor);
+        cursor += (axis === "horizontal" ? el.width : el.height) + gap;
+      }
+
+      const updated = all.map((el) => {
+        const pos = posMap.get(el.id);
+        if (pos === undefined) return el;
+        return {
+          ...el,
+          ...(axis === "horizontal" ? { x: Math.round(pos) } : { y: Math.round(pos) }),
+          version: el.version + 1,
+          updated: Date.now(),
+        } as ExcalidrawElement;
+      });
+      ex.updateScene({ elements: updated });
+    }, []);
+
     const handleRemoveElementsById = useCallback((ids: string[]) => {
       const ex = apiRef.current;
       if (!ex) return;
@@ -598,10 +670,19 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           allElements={canvasElements}
           layersOpen={layersOpen}
           activeTab={inspectorTab}
+          gridStyle={gridStyle}
+          snapToGrid={snapToGrid}
+          onGridStyleChange={setGridStyle}
+          onSnapToGridChange={(snap) => {
+            setSnapToGrid(snap);
+            apiRef.current?.updateScene({ appState: { objectsSnapModeEnabled: snap } });
+          }}
           onTabChange={setInspectorTab}
           onCloseLayers={() => setLayersOpen(false)}
           onUpdateSelected={handleUpdateSelected}
           onReorderSelected={handleReorderSelected}
+          onAlignSelected={handleAlignSelected}
+          onDistributeSelected={handleDistributeSelected}
           onSelectElement={handleSelectLayerElement}
           onApplyAiElements={handleApplyAiElements}
           readOnly={readOnly}
