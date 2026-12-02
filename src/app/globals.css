@@ -16,7 +16,7 @@
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-editorial: var(--font-instrument-serif), Georgia, serif;
   --font-display: var(--font-instrument-serif), var(--font-manrope), Georgia, serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
   --font-heading: var(--font-manrope);
 
   --color-background: var(--background);
@@ -87,20 +87,20 @@
 }
 
 :root {
-  /* Visual Workbench surfaces */
-  --canvas: #edeae2; /* recessed desk frame */
-  --background: #f5f2eb; /* warm rag drafting paper */
-  --surface: #faf8f4; /* instrument rails */
-  --sunken: #e7e3da; /* recessed wells, inputs */
-  --hairline: #ded9cf;
-  --faint: #948d82;
+  /* Swiss Editorial Workbench palette */
+  --canvas: #f2efe9; /* outer frame */
+  --background: #f8f6f2; /* Paper #F8F6F2 */
+  --surface: #ffffff; /* crisp instrument panels */
+  --sunken: #efece6; /* recessed wells, inputs */
+  --hairline: #d9d4c9; /* Stone #D9D4C9 */
+  --faint: #9a958c;
 
-  --foreground: #262421; /* neutral graphite ink */
-  --muted-foreground: #666057;
+  --foreground: #2b2a28; /* Graphite #2B2A28 */
+  --muted-foreground: #77756f; /* Grey #77756F */
 
-  --brand: #cf3f22; /* signature vermilion */
-  --brand-ink: #a83018;
-  --brand-soft: #f7e4df;
+  --brand: #c94832; /* Vermilion #C94832 */
+  --brand-ink: #a93724;
+  --brand-soft: #fce8e1; /* Restrained active tint #FCE8E1 */
   --success: #3b7a4b;
   --warning: #b5771c;
 
