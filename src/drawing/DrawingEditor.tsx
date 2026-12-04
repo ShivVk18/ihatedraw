@@ -507,19 +507,39 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       if (!ex) return;
       const sel = ex.getAppState().selectedElementIds ?? {};
       const updated = ex.getSceneElements().map((el) => (sel[el.id] ? { ...el, isDeleted: true } : el));
-      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
+      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} }, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleUpdateSelected = useCallback((patch: Record<string, unknown>) => {
       const ex = apiRef.current;
       if (!ex) return;
       const sel = ex.getAppState().selectedElementIds ?? {};
-      const updated = ex.getSceneElements().map((el) =>
-        sel[el.id] && !el.isDeleted
-          ? ({ ...el, ...patch, version: el.version + 1, updated: Date.now() } as ExcalidrawElement)
-          : el,
-      );
-      ex.updateScene({ elements: updated });
+      const updated = ex.getSceneElements().map((el) => {
+        if (!sel[el.id] || el.isDeleted) return el;
+        let nextPoints = el.points;
+        if ("elbowed" in patch && (el.type === "arrow" || el.type === "line") && el.points && el.points.length >= 2) {
+          const p0 = el.points[0]!;
+          const pLast = el.points[el.points.length - 1]!;
+          if (patch.elbowed) {
+            const dx = pLast[0] - p0[0];
+            const dy = pLast[1] - p0[1];
+            nextPoints =
+              Math.abs(dy) >= Math.abs(dx)
+                ? [p0, [p0[0], p0[1] + dy / 2], [pLast[0], p0[1] + dy / 2], pLast]
+                : [p0, [p0[0] + dx / 2, p0[1]], [p0[0] + dx / 2, pLast[1]], pLast];
+          } else {
+            nextPoints = [p0, pLast];
+          }
+        }
+        return {
+          ...el,
+          ...patch,
+          ...(nextPoints !== el.points ? { points: nextPoints } : {}),
+          version: el.version + 1,
+          updated: Date.now(),
+        } as ExcalidrawElement;
+      });
+      ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleReorderSelected = useCallback((direction: "forward" | "backward") => {
@@ -540,7 +560,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           }
         }
       }
-      ex.updateScene({ elements });
+      ex.updateScene({ elements, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleAlignSelected = useCallback(
@@ -571,7 +591,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           else if (axis === "bottom") y = maxY - el.height;
           return { ...el, x, y, version: el.version + 1, updated: Date.now() } as ExcalidrawElement;
         });
-        ex.updateScene({ elements: updated });
+        ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
       },
       [],
     );
@@ -611,7 +631,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           updated: Date.now(),
         } as ExcalidrawElement;
       });
-      ex.updateScene({ elements: updated });
+      ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleRemoveElementsById = useCallback((ids: string[]) => {
@@ -619,7 +639,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       if (!ex) return;
       const idSet = new Set(ids);
       const updated = ex.getSceneElements().map((el) => (idSet.has(el.id) ? { ...el, isDeleted: true } : el));
-      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} } });
+      ex.updateScene({ elements: updated, appState: { selectedElementIds: {} }, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleUpsertAiElements = useCallback((batch: ExcalidrawElement[]) => {
@@ -856,7 +876,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         }));
       if (clones.length === 0) return;
       const nextSel = Object.fromEntries(clones.map((c) => [c.id, true as const]));
-      ex.updateScene({ elements: [...all, ...clones], appState: { selectedElementIds: nextSel } });
+      ex.updateScene({ elements: [...all, ...clones], appState: { selectedElementIds: nextSel }, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const handleToggleLockSelected = useCallback(() => {
@@ -869,7 +889,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const updated = all.map((el) =>
         sel[el.id] && !el.isDeleted ? ({ ...el, locked: nextLocked, version: el.version + 1 } as ExcalidrawElement) : el,
       );
-      ex.updateScene({ elements: updated });
+      ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
 
     const selectedElements = useMemo(
@@ -920,7 +940,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           <SelectionBar
             selectedElements={selectedElements}
             readOnly={readOnly}
-            onEditProperties={() => {}}
+            onEditProperties={() => {
+              document
+                .querySelector<HTMLElement>(
+                  'aside[aria-label="Properties inspector"] input, aside[aria-label="Properties inspector"] button',
+                )
+                ?.focus();
+            }}
             onDuplicateSelected={handleDuplicateSelected}
             onReorderSelected={handleReorderSelected}
             onToggleLockSelected={handleToggleLockSelected}

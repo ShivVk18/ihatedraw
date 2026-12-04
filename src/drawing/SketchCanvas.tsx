@@ -336,6 +336,11 @@ export function SketchCanvas({
       setActiveTool: ({ type }) => {
         activeToolRef.current = type;
         setActiveToolState(type);
+        appStateRef.current = {
+          ...appStateRef.current,
+          activeTool: { type },
+        };
+        setAppState(appStateRef.current);
       },
       scrollToContent: (target, opts) => {
         const container = containerRef.current;
@@ -388,6 +393,7 @@ export function SketchCanvas({
           zoom: { value: zoomVal },
         };
         setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
       },
       undo,
       redo,
@@ -563,8 +569,31 @@ export function SketchCanvas({
     });
   }, [commitScene]);
 
+  const clipboardRef = useRef<CanvasElement[]>([]);
+
   // Keyboard shortcuts inside canvas
   useEffect(() => {
+    const TOOL_SHORTCUTS: Record<string, string> = {
+      v: "selection",
+      h: "hand",
+      p: "freedraw",
+      m: "marker",
+      e: "eraser",
+      r: "rectangle",
+      o: "ellipse",
+      d: "diamond",
+      "3": "triangle",
+      "6": "hexagon",
+      "5": "star",
+      s: "sticky",
+      f: "frame",
+      l: "line",
+      a: "arrow",
+      t: "text",
+      c: "connector",
+      k: "laser",
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (editingText) return;
       const target = e.target as HTMLElement | null;
@@ -575,6 +604,31 @@ export function SketchCanvas({
         spaceDownRef.current = true;
         setSpaceDown(true);
       }
+
+      if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        const nextZoom = Math.min(4, Number((appStateRef.current.zoom.value + 0.15).toFixed(2)));
+        appStateRef.current = { ...appStateRef.current, zoom: { value: nextZoom } };
+        setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "-") {
+        e.preventDefault();
+        const nextZoom = Math.max(0.1, Number((appStateRef.current.zoom.value - 0.15).toFixed(2)));
+        appStateRef.current = { ...appStateRef.current, zoom: { value: nextZoom } };
+        setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "0") {
+        e.preventDefault();
+        appStateRef.current = { ...appStateRef.current, zoom: { value: 1 } };
+        setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        return;
+      }
+
       if (viewModeEnabled) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -596,6 +650,45 @@ export function SketchCanvas({
         commitScene(elementsRef.current, { selectedElementIds: allSel }, false);
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "c") {
+        const sel = appStateRef.current.selectedElementIds;
+        const copied = elementsRef.current.filter((el) => !el.isDeleted && sel[el.id]);
+        if (copied.length > 0) {
+          clipboardRef.current = copied.map((el) => ({ ...el }));
+        }
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "v") {
+        if (clipboardRef.current.length === 0) return;
+        e.preventDefault();
+        const clones = clipboardRef.current.map((el) =>
+          createNewElement(el.type, el.x + 24, el.y + 24, {
+            ...el,
+            id: makeId(el.type.slice(0, 3)),
+            locked: false,
+          }),
+        );
+        clipboardRef.current = clones.map((el) => ({ ...el }));
+        const nextSel = Object.fromEntries(clones.map((c) => [c.id, true]));
+        commitScene([...elementsRef.current, ...clones], { selectedElementIds: nextSel }, true);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        const sel = appStateRef.current.selectedElementIds;
+        const selected = elementsRef.current.filter((el) => !el.isDeleted && sel[el.id]);
+        if (selected.length === 0) return;
+        const clones = selected.map((el) =>
+          createNewElement(el.type, el.x + 20, el.y + 20, {
+            ...el,
+            id: makeId(el.type.slice(0, 3)),
+            locked: false,
+          }),
+        );
+        const nextSel = Object.fromEntries(clones.map((c) => [c.id, true]));
+        commitScene([...elementsRef.current, ...clones], { selectedElementIds: nextSel }, true);
+        return;
+      }
       if (e.key === "Delete" || e.key === "Backspace") {
         const sel = appStateRef.current.selectedElementIds;
         if (!Object.values(sel).some(Boolean)) return;
@@ -612,10 +705,36 @@ export function SketchCanvas({
         commitScene(nextEls, { selectedElementIds: {} }, true);
         return;
       }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const sel = appStateRef.current.selectedElementIds;
+        if (!Object.values(sel).some(Boolean)) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        const nextEls = elementsRef.current.map((el) => {
+          const isChild = el.type === "text" && el.containerId && sel[el.containerId];
+          if ((!sel[el.id] && !isChild) || el.isDeleted || el.locked) return el;
+          return bumpEl({ ...el, x: el.x + dx, y: el.y + dy });
+        });
+        commitScene(nextEls, null, true);
+        return;
+      }
       if (e.key === "Escape") {
-        commitScene(elementsRef.current, { selectedElementIds: {} }, false);
+        commitScene(elementsRef.current, { selectedElementIds: {}, activeTool: { type: "selection" } }, false);
         activeToolRef.current = "selection";
         setActiveToolState("selection");
+        return;
+      }
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        const mapped = TOOL_SHORTCUTS[e.key.toLowerCase()];
+        if (mapped) {
+          activeToolRef.current = mapped;
+          setActiveToolState(mapped);
+          appStateRef.current = { ...appStateRef.current, activeTool: { type: mapped } };
+          setAppState(appStateRef.current);
+          onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        }
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -690,6 +809,7 @@ export function SketchCanvas({
         }
         appStateRef.current = { ...appStateRef.current, selectedElementIds: nextSel };
         setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
 
         // Prepare move for all selected elements + their bound text
         const moveIds = new Set(Object.keys(nextSel).filter((k) => nextSel[k]));
@@ -706,6 +826,7 @@ export function SketchCanvas({
       } else {
         appStateRef.current = { ...appStateRef.current, selectedElementIds: {} };
         setAppState(appStateRef.current);
+        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
         dragRef.current = { kind: "marquee", startX: pt.x, startY: pt.y };
         setMarquee({ x: pt.x, y: pt.y, w: 0, h: 0 });
       }
@@ -1045,7 +1166,37 @@ export function SketchCanvas({
       return;
     }
 
-    if (drag.kind === "draw_freedraw" || drag.kind === "erase" || drag.kind === "resize") {
+    if (drag.kind === "draw_freedraw") {
+      // Normalize freedraw origin so x, y is top-left and all points are >= 0
+      const normalized = elementsRef.current.map((el) => {
+        if (el.id !== drag.elementId || !el.points || el.points.length === 0) return el;
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const [px, py] of el.points) {
+          minX = Math.min(minX, px);
+          minY = Math.min(minY, py);
+          maxX = Math.max(maxX, px);
+          maxY = Math.max(maxY, py);
+        }
+        if (minX === 0 && minY === 0) return el;
+        return {
+          ...el,
+          x: el.x + minX,
+          y: el.y + minY,
+          width: Math.max(1, maxX - minX),
+          height: Math.max(1, maxY - minY),
+          points: el.points.map(([px, py]) => [px - minX, py - minY] as const),
+        };
+      });
+      elementsRef.current = normalized;
+      setElements(normalized);
+      onChangeRef.current?.(normalized, appStateRef.current, filesRef.current);
+      return;
+    }
+
+    if (drag.kind === "erase" || drag.kind === "resize" || drag.kind === "marquee" || drag.kind === "pan") {
       onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
     }
   };
@@ -1068,6 +1219,7 @@ export function SketchCanvas({
         scrollY: sy / nextZoom - wy,
       };
       setAppState(appStateRef.current);
+      onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
       return;
     }
     const z = appStateRef.current.zoom.value || 1;
@@ -1077,6 +1229,7 @@ export function SketchCanvas({
       scrollY: appStateRef.current.scrollY - e.deltaY / z,
     };
     setAppState(appStateRef.current);
+    onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
   };
 
   const handleDoubleClick = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -1114,11 +1267,53 @@ export function SketchCanvas({
         onDoubleClick={handleDoubleClick}
       >
         <g transform={`scale(${zoom}) translate(${appState.scrollX}, ${appState.scrollY})`}>
+          <defs>
+            {visibleElements
+              .filter(
+                (el) =>
+                  (el.fillStyle === "hachure" || el.fillStyle === "cross-hatch") &&
+                  el.backgroundColor &&
+                  el.backgroundColor !== "transparent",
+              )
+              .map((el) => (
+                <pattern
+                  key={`pat-${el.id}`}
+                  id={`fill-pat-${el.id}`}
+                  width={10}
+                  height={10}
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <line
+                    x1={0}
+                    y1={0}
+                    x2={0}
+                    y2={10}
+                    stroke={el.backgroundColor}
+                    strokeWidth={2}
+                    strokeOpacity={0.75}
+                  />
+                  {el.fillStyle === "cross-hatch" && (
+                    <line
+                      x1={0}
+                      y1={0}
+                      x2={10}
+                      y2={0}
+                      stroke={el.backgroundColor}
+                      strokeWidth={2}
+                      strokeOpacity={0.75}
+                    />
+                  )}
+                </pattern>
+              ))}
+          </defs>
           {visibleElements.map((el) => {
             const opacity = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100));
-            const fill =
-              el.backgroundColor === "transparent" || !el.backgroundColor
-                ? "none"
+            const hasBg = el.backgroundColor !== "transparent" && Boolean(el.backgroundColor);
+            const fill = !hasBg
+              ? "none"
+              : el.fillStyle === "hachure" || el.fillStyle === "cross-hatch"
+                ? `url(#fill-pat-${el.id})`
                 : el.backgroundColor;
             const stroke = el.strokeColor || "#2B2A28";
             const sw = el.strokeWidth || 2;
@@ -1357,7 +1552,7 @@ export function SketchCanvas({
                     className="cursor-pointer"
                     onPointerDown={(ev) => {
                       ev.stopPropagation();
-                      ev.currentTarget.setPointerCapture(ev.pointerId);
+                      ev.currentTarget.ownerSVGElement?.setPointerCapture(ev.pointerId);
                       const pt = screenToWorld(ev.clientX, ev.clientY);
                       const origMap = new Map<string, CanvasElement>();
                       for (const selEl of selectedList) {
