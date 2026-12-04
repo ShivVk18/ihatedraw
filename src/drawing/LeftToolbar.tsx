@@ -14,8 +14,10 @@ import {
   Minus,
   MousePointer2,
   Pencil,
+  RectangleHorizontal,
   Spline,
   Square,
+  Squircle,
   Star,
   StickyNote,
   Triangle,
@@ -40,6 +42,8 @@ export type CanvasToolType =
   | "marker"
   | "eraser"
   | "rectangle"
+  | "squircle"
+  | "pill"
   | "ellipse"
   | "diamond"
   | "triangle"
@@ -56,6 +60,8 @@ export type CanvasToolType =
 
 type GeometrySubTool =
   | "rectangle"
+  | "squircle"
+  | "pill"
   | "ellipse"
   | "diamond"
   | "triangle"
@@ -73,6 +79,8 @@ const GEOMETRY_TOOLS: Array<{
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
   { type: "rectangle", label: "Rectangle", shortcut: "R", icon: Square },
+  { type: "squircle", label: "Squircle", shortcut: "U", icon: Squircle },
+  { type: "pill", label: "Pill", shortcut: "B", icon: RectangleHorizontal },
   { type: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
   { type: "diamond", label: "Diamond", shortcut: "D", icon: Diamond },
   { type: "triangle", label: "Triangle", shortcut: "3", icon: Triangle },

@@ -253,6 +253,8 @@ export function SketchCanvas({
     height: number;
     value: string;
     fontSize: number;
+    fontFamily: number;
+    textAlign: "left" | "center" | "right";
     color: string;
     isBound: boolean;
   } | null>(null);
@@ -336,11 +338,16 @@ export function SketchCanvas({
       setActiveTool: ({ type }) => {
         activeToolRef.current = type;
         setActiveToolState(type);
+        const shouldClearSel = type !== "selection" && Object.values(appStateRef.current.selectedElementIds).some(Boolean);
         appStateRef.current = {
           ...appStateRef.current,
           activeTool: { type },
+          ...(shouldClearSel ? { selectedElementIds: {} } : {}),
         };
         setAppState(appStateRef.current);
+        if (shouldClearSel) {
+          onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        }
       },
       scrollToContent: (target, opts) => {
         const container = containerRef.current;
@@ -507,6 +514,8 @@ export function SketchCanvas({
         height: Math.max(36, el.height),
         value: el.text ?? "",
         fontSize: el.fontSize ?? 16,
+        fontFamily: el.fontFamily ?? 1,
+        textAlign: el.textAlign ?? "left",
         color: el.strokeColor,
         isBound: Boolean(el.containerId),
       });
@@ -515,24 +524,27 @@ export function SketchCanvas({
     if (bound) {
       setEditingText({
         elementId: bound.id,
-        x: el.x + 8,
-        y: el.y + 8,
-        width: Math.max(80, el.width - 16),
-        height: Math.max(32, el.height - 16),
+        x: el.x + 12,
+        y: el.y + 12,
+        width: Math.max(80, el.width - 24),
+        height: Math.max(32, el.height - 24),
         value: bound.text ?? "",
         fontSize: bound.fontSize ?? 16,
+        fontFamily: bound.fontFamily ?? (el.type === "sticky" ? 1 : 2),
+        textAlign: bound.textAlign ?? (el.type === "sticky" ? "left" : "center"),
         color: bound.strokeColor,
         isBound: true,
       });
       return;
     }
-    // Create a new bound text element centered inside this shape
+    // Create a new bound text element inside this shape
+    const isSticky = el.type === "sticky";
     const txtId = makeId("txt");
-    const newTxt = createNewElement("text", el.x + 8, el.y + 8, {
+    const newTxt = createNewElement("text", el.x + 12, el.y + 12, {
       id: txtId,
-      width: Math.max(60, el.width - 16),
-      height: Math.max(28, el.height - 16),
-      strokeColor: el.strokeColor || "#252824",
+      width: Math.max(60, el.width - 24),
+      height: Math.max(28, el.height - 24),
+      strokeColor: isSticky ? "#1F2937" : el.strokeColor || "#252824",
       strokeWidth: 1,
       opacity: el.opacity ?? 100,
       groupIds: [...el.groupIds],
@@ -540,11 +552,11 @@ export function SketchCanvas({
       text: "",
       originalText: "",
       fontSize: 16,
-      fontFamily: appStateRef.current.currentItemFontFamily || 2,
-      textAlign: "center",
-      verticalAlign: "middle",
+      fontFamily: isSticky ? 1 : appStateRef.current.currentItemFontFamily || 2,
+      textAlign: isSticky ? "left" : "center",
+      verticalAlign: isSticky ? "top" : "middle",
       containerId: el.id,
-      lineHeight: 1.25,
+      lineHeight: 1.3,
       autoResize: false,
     });
     const updatedParent = bumpEl({
@@ -564,6 +576,8 @@ export function SketchCanvas({
       height: newTxt.height,
       value: "",
       fontSize: 16,
+      fontFamily: newTxt.fontFamily ?? 2,
+      textAlign: newTxt.textAlign ?? "center",
       color: newTxt.strokeColor,
       isBound: true,
     });
@@ -580,6 +594,8 @@ export function SketchCanvas({
       m: "marker",
       e: "eraser",
       r: "rectangle",
+      u: "squircle",
+      b: "pill",
       o: "ellipse",
       d: "diamond",
       "3": "triangle",
@@ -731,7 +747,12 @@ export function SketchCanvas({
         if (mapped) {
           activeToolRef.current = mapped;
           setActiveToolState(mapped);
-          appStateRef.current = { ...appStateRef.current, activeTool: { type: mapped } };
+          const shouldClearSel = mapped !== "selection" && Object.values(appStateRef.current.selectedElementIds).some(Boolean);
+          appStateRef.current = {
+            ...appStateRef.current,
+            activeTool: { type: mapped },
+            ...(shouldClearSel ? { selectedElementIds: {} } : {}),
+          };
           setAppState(appStateRef.current);
           onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
         }
@@ -864,6 +885,8 @@ export function SketchCanvas({
         height: 40,
         value: "",
         fontSize: newEl.fontSize ?? 18,
+        fontFamily: newEl.fontFamily ?? 2,
+        textAlign: "left",
         color: newEl.strokeColor,
         isBound: false,
       });
@@ -913,15 +936,17 @@ export function SketchCanvas({
       return;
     }
 
-    // Shape creation (rectangle, ellipse, diamond, triangle, hexagon, star, sticky, frame)
+    // Shape creation (rectangle, squircle, pill, ellipse, diamond, triangle, hexagon, star, sticky, frame)
     const shapeType = tool as CanvasElementType;
     const s = appStateRef.current;
     const isSticky = shapeType === "sticky";
     const isFrame = shapeType === "frame";
+    const isGlassShape = shapeType === "squircle" || shapeType === "pill";
     const newEl = createNewElement(shapeType, pt.x, pt.y, {
-      strokeColor: isSticky ? "#D97706" : isFrame ? "#8E8B82" : s.currentItemStrokeColor,
-      backgroundColor: isSticky ? "#FEF3C7" : isFrame ? "transparent" : s.currentItemBackgroundColor,
-      strokeWidth: isFrame ? 1.25 : s.currentItemStrokeWidth,
+      strokeColor: isSticky ? "#D97706" : isFrame ? "#8E8B82" : isGlassShape ? "#60A5FA" : s.currentItemStrokeColor,
+      backgroundColor: isSticky ? "#FEF08A" : isFrame ? "transparent" : isGlassShape ? "#3B82F6" : s.currentItemBackgroundColor,
+      fillStyle: isGlassShape ? "glass" : s.currentItemFillStyle,
+      strokeWidth: isFrame ? 1.25 : isGlassShape ? 1.5 : s.currentItemStrokeWidth,
       strokeStyle: isFrame ? "dashed" : s.currentItemStrokeStyle,
       roundness: shapeType === "rectangle" ? { type: 3 } : null,
       opacity: s.currentItemOpacity,
@@ -1268,6 +1293,31 @@ export function SketchCanvas({
       >
         <g transform={`scale(${zoom}) translate(${appState.scrollX}, ${appState.scrollY})`}>
           <defs>
+            <filter id="glass-shadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#0F172A" floodOpacity="0.14" />
+            </filter>
+            {visibleElements
+              .filter((el) => el.fillStyle === "glass")
+              .map((el) => {
+                const base =
+                  el.backgroundColor && el.backgroundColor !== "transparent"
+                    ? el.backgroundColor
+                    : "#60A5FA";
+                return (
+                  <g key={`glass-defs-${el.id}`}>
+                    <linearGradient id={`glass-fill-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+                      <stop offset="45%" stopColor={base} stopOpacity="0.24" />
+                      <stop offset="100%" stopColor={base} stopOpacity="0.08" />
+                    </linearGradient>
+                    <linearGradient id={`glass-stroke-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                      <stop offset="50%" stopColor={el.strokeColor || base} stopOpacity="0.6" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.75" />
+                    </linearGradient>
+                  </g>
+                );
+              })}
             {visibleElements
               .filter(
                 (el) =>
@@ -1310,12 +1360,15 @@ export function SketchCanvas({
           {visibleElements.map((el) => {
             const opacity = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100));
             const hasBg = el.backgroundColor !== "transparent" && Boolean(el.backgroundColor);
-            const fill = !hasBg
-              ? "none"
-              : el.fillStyle === "hachure" || el.fillStyle === "cross-hatch"
-                ? `url(#fill-pat-${el.id})`
-                : el.backgroundColor;
-            const stroke = el.strokeColor || "#2B2A28";
+            const isGlass = el.fillStyle === "glass";
+            const fill = isGlass
+              ? `url(#glass-fill-${el.id})`
+              : !hasBg
+                ? "none"
+                : el.fillStyle === "hachure" || el.fillStyle === "cross-hatch"
+                  ? `url(#fill-pat-${el.id})`
+                  : el.backgroundColor;
+            const stroke = isGlass ? `url(#glass-stroke-${el.id})` : el.strokeColor || "#2B2A28";
             const sw = el.strokeWidth || 2;
             const dash = strokeDashArrayForStyle(el.strokeStyle, sw);
             const cx = el.x + el.width / 2;
@@ -1325,7 +1378,7 @@ export function SketchCanvas({
               : undefined;
 
             return (
-              <g key={el.id} opacity={opacity} transform={rot}>
+              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined}>
                 {el.type === "rectangle" && (
                   <rect
                     x={el.x}
@@ -1333,6 +1386,32 @@ export function SketchCanvas({
                     width={el.width}
                     height={el.height}
                     rx={el.roundness ? Math.min(12, Math.min(el.width, el.height) / 4) : 0}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={sw}
+                    strokeDasharray={dash}
+                  />
+                )}
+                {el.type === "squircle" && (
+                  <rect
+                    x={el.x}
+                    y={el.y}
+                    width={el.width}
+                    height={el.height}
+                    rx={Math.min(32, Math.min(el.width, el.height) * 0.28)}
+                    fill={fill}
+                    stroke={stroke}
+                    strokeWidth={sw}
+                    strokeDasharray={dash}
+                  />
+                )}
+                {el.type === "pill" && (
+                  <rect
+                    x={el.x}
+                    y={el.y}
+                    width={el.width}
+                    height={el.height}
+                    rx={Math.min(el.width, el.height) / 2}
                     fill={fill}
                     stroke={stroke}
                     strokeWidth={sw}
@@ -1629,9 +1708,11 @@ export function SketchCanvas({
             width: Math.max(80, editingText.width * zoom),
             minHeight: Math.max(28, editingText.height * zoom),
             fontSize: editingText.fontSize * zoom,
+            fontFamily: fontStackForFamily(editingText.fontFamily),
+            textAlign: editingText.textAlign,
             color: editingText.color,
           }}
-          className="absolute z-20 resize-none rounded border border-[#C94F36] bg-surface/90 p-1 text-center outline-none"
+          className="absolute z-20 resize-none rounded border border-[#C94F36] bg-surface/90 p-1 outline-none"
         />
       )}
     </div>

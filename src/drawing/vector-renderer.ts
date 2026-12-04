@@ -8,7 +8,7 @@ import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } fro
 export function fontStackForFamily(fontFamily?: number): string {
   switch (fontFamily) {
     case 1:
-      return '"Comic Sans MS", "Chalkboard SE", cursive, sans-serif';
+      return 'var(--font-kalam), "Kalam", "Caveat", "Comic Sans MS", cursive, sans-serif';
     case 3:
       return '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     case 5:
@@ -169,6 +169,12 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
 
   if (el.type === "rectangle") {
     const r = el.roundness ? Math.min(12, Math.min(el.width, el.height) / 4) : 0;
+    inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
+  } else if (el.type === "squircle") {
+    const r = Math.min(32, Math.min(el.width, el.height) * 0.28);
+    inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
+  } else if (el.type === "pill") {
+    const r = Math.min(el.width, el.height) / 2;
     inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
   } else if (el.type === "sticky") {
     const fold = Math.min(16, el.width * 0.16, el.height * 0.16);

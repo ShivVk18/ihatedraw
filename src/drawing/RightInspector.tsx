@@ -15,6 +15,7 @@ import {
   Plus,
   SlidersHorizontal,
   Square,
+  X,
 } from "lucide-react";
 import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -108,14 +109,22 @@ export function RightInspector({
   onUpdateToolStyle,
   readOnly = false,
 }: RightInspectorProps) {
-  const hasSelection = selectedElements.length > 0 && !readOnly;
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const contextKey =
+    selectedElements.length > 0
+      ? selectedElements.map((e) => e.id).join(",")
+      : activeTool ?? "";
+
+  const hasSelection = selectedElements.length > 0 && !readOnly && activeTool !== "hand";
   const isPenToolActive = !hasSelection && !readOnly && (activeTool === "freedraw" || activeTool === "marker");
-  if (!hasSelection && !isPenToolActive) return null;
+  if ((!hasSelection && !isPenToolActive) || dismissedKey === contextKey) return null;
 
   const first = selectedElements[0];
   const types = new Set(selectedElements.map((e) => e.type));
   const hasClosedShape =
     types.has("rectangle") ||
+    types.has("squircle") ||
+    types.has("pill") ||
     types.has("ellipse") ||
     types.has("diamond") ||
     types.has("triangle") ||
@@ -137,9 +146,19 @@ export function RightInspector({
       className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-10rem)] w-[256px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card select-none"
     >
       {/* Header */}
-      <div className="flex items-center gap-1.5 border-b border-hairline px-3.5 py-2.5 text-[12px] font-medium text-foreground">
-        <SlidersHorizontal className="size-3.5 text-brand-ink" />
-        <span>Properties</span>
+      <div className="flex items-center justify-between border-b border-hairline px-3.5 py-2.5 text-[12px] font-medium text-foreground">
+        <span className="flex items-center gap-1.5">
+          <SlidersHorizontal className="size-3.5 text-brand-ink" />
+          <span>Properties</span>
+        </span>
+        <button
+          type="button"
+          aria-label="Close properties"
+          onClick={() => setDismissedKey(contextKey)}
+          className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+        >
+          <X className="size-3.5" />
+        </button>
       </div>
 
       {/* Pen / Marker Tool Options (when drawing freehand without selection) */}
@@ -215,7 +234,7 @@ export function RightInspector({
                       key={c}
                       type="button"
                       aria-label={`Fill preset ${c}`}
-                      onClick={() => onUpdateSelected({ backgroundColor: c, fillStyle: "solid" })}
+                      onClick={() => onUpdateSelected({ backgroundColor: c, fillStyle: first.fillStyle === "glass" ? "glass" : "solid" })}
                       style={{ backgroundColor: c === "transparent" ? "transparent" : c }}
                       className={cn(
                         "size-[18px] rounded-full transition-transform hover:scale-105",
@@ -225,6 +244,43 @@ export function RightInspector({
                       )}
                     />
                   ))}
+                </div>
+              )}
+
+              {hasClosedShape && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-12 text-muted-foreground">Style</span>
+                  <div className="grid flex-1 grid-cols-4 gap-1 rounded-md border border-hairline bg-background p-0.5">
+                    {(
+                      [
+                        { id: "solid", label: "Solid" },
+                        { id: "hachure", label: "Lines" },
+                        { id: "cross-hatch", label: "Cross" },
+                        { id: "glass", label: "Glass" },
+                      ] as const
+                    ).map((fs) => (
+                      <button
+                        key={fs.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSelected({
+                            fillStyle: fs.id,
+                            ...(fs.id === "glass" && first.backgroundColor === "transparent"
+                              ? { backgroundColor: "#6366f1" }
+                              : {}),
+                          })
+                        }
+                        className={cn(
+                          "h-6 rounded text-[11px] font-medium transition-colors",
+                          first.fillStyle === fs.id
+                            ? "bg-brand-soft text-brand-ink"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {fs.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
 

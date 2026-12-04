@@ -8,7 +8,7 @@ export type FileId = string;
 export type DataURL = string;
 
 export type StrokeStyle = "solid" | "dashed" | "dotted";
-export type FillStyle = "solid" | "hachure" | "cross-hatch" | "zigzag";
+export type FillStyle = "solid" | "hachure" | "cross-hatch" | "zigzag" | "glass";
 export type Arrowhead = "arrow" | "bar" | "dot" | "triangle" | null;
 export type TextAlign = "left" | "center" | "right";
 export type VerticalAlign = "top" | "middle" | "bottom";
@@ -16,6 +16,8 @@ export type CaptureUpdateActionType = "IMMEDIATELY" | "EVENTUALLY" | "NEVER";
 
 export type CanvasElementType =
   | "rectangle"
+  | "squircle"
+  | "pill"
   | "ellipse"
   | "diamond"
   | "triangle"
