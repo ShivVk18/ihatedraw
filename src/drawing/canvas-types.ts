@@ -1,0 +1,207 @@
+/**
+ * Native SketchAI vector canvas element & scene types.
+ * Compatible with existing persisted SceneData JSON while supporting expanded
+ * native drawing tools (Triangle, Hexagon, Star, Sticky Note, Frame, Laser, etc.).
+ */
+
+export type FileId = string;
+export type DataURL = string;
+
+export type StrokeStyle = "solid" | "dashed" | "dotted";
+export type FillStyle = "solid" | "hachure" | "cross-hatch" | "zigzag";
+export type Arrowhead = "arrow" | "bar" | "dot" | "triangle" | null;
+export type TextAlign = "left" | "center" | "right";
+export type VerticalAlign = "top" | "middle" | "bottom";
+export type CaptureUpdateActionType = "IMMEDIATELY" | "EVENTUALLY" | "NEVER";
+
+export type CanvasElementType =
+  | "rectangle"
+  | "ellipse"
+  | "diamond"
+  | "triangle"
+  | "hexagon"
+  | "star"
+  | "sticky"
+  | "frame"
+  | "line"
+  | "arrow"
+  | "freedraw"
+  | "text"
+  | "image"
+  | "selection";
+
+export interface BoundElementRef {
+  id: string;
+  type: "arrow" | "text";
+}
+
+export interface PointBinding {
+  elementId: string;
+  focus?: number;
+  gap?: number;
+  fixedPoint?: readonly [number, number] | null;
+}
+
+export interface CanvasElement {
+  id: string;
+  type: CanvasElementType;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  angle: number;
+  strokeColor: string;
+  backgroundColor: string;
+  fillStyle: FillStyle;
+  strokeWidth: number;
+  strokeStyle: StrokeStyle;
+  roundness: null | { type: number; value?: number };
+  roughness: number;
+  opacity: number;
+  seed: number;
+  version: number;
+  versionNonce: number;
+  index?: string | null;
+  isDeleted: boolean;
+  groupIds: readonly string[];
+  frameId: string | null;
+  boundElements: readonly BoundElementRef[] | null;
+  updated: number;
+  link?: string | null;
+  locked: boolean;
+  customData?: Record<string, unknown>;
+
+  // Linear / Arrow / Connector properties
+  points?: readonly (readonly [number, number])[];
+  lastCommittedPoint?: readonly [number, number] | null;
+  startBinding?: PointBinding | null;
+  endBinding?: PointBinding | null;
+  startArrowhead?: Arrowhead;
+  endArrowhead?: Arrowhead;
+  elbowed?: boolean;
+
+  // Freedraw properties
+  pressures?: readonly number[];
+  simulatePressure?: boolean;
+
+  // Text properties
+  text?: string;
+  originalText?: string;
+  fontSize?: number;
+  fontFamily?: number;
+  textAlign?: TextAlign;
+  verticalAlign?: VerticalAlign;
+  containerId?: string | null;
+  lineHeight?: number;
+  autoResize?: boolean;
+
+  // Image properties
+  fileId?: FileId | null;
+  status?: "pending" | "saved" | "error";
+  scale?: readonly [number, number];
+
+  // Frame properties
+  name?: string | null;
+}
+
+export type NonDeleted<T extends CanvasElement> = T & { isDeleted: false };
+
+/** Compatibility alias during incremental migration. */
+export type ExcalidrawElement = CanvasElement;
+
+export interface BinaryFileData {
+  id: FileId;
+  mimeType: string;
+  dataURL: DataURL;
+  created: number;
+  lastRetrieved?: number;
+}
+
+export type BinaryFiles = Record<string, BinaryFileData>;
+
+export interface AppState {
+  theme: "light" | "dark";
+  viewBackgroundColor: string;
+  gridSize: number;
+  gridStep: number;
+  gridModeEnabled: boolean;
+  objectsSnapModeEnabled: boolean;
+  scrollX: number;
+  scrollY: number;
+  zoom: { value: number };
+  selectedElementIds: Record<string, boolean>;
+  currentItemStrokeColor: string;
+  currentItemBackgroundColor: string;
+  currentItemFillStyle: FillStyle;
+  currentItemStrokeWidth: number;
+  currentItemStrokeStyle: StrokeStyle;
+  currentItemRoughness: number;
+  currentItemOpacity: number;
+  currentItemFontFamily: number;
+  currentItemFontSize: number;
+  currentItemTextAlign: TextAlign;
+  currentItemStartArrowhead: Arrowhead;
+  currentItemEndArrowhead: Arrowhead;
+  currentItemRoundness: "round" | "sharp";
+  currentItemArrowType: "sharp" | "round" | "elbow";
+  exportBackground?: boolean;
+  exportWithDarkMode?: boolean;
+}
+
+export interface SketchCanvasAPI {
+  getSceneElements: () => readonly CanvasElement[];
+  getSceneElementsIncludingDeleted: () => readonly CanvasElement[];
+  getAppState: () => AppState;
+  getFiles: () => BinaryFiles;
+  addFiles: (files: BinaryFileData[]) => void;
+  updateScene: (scene: {
+    elements?: readonly CanvasElement[] | null;
+    appState?: Partial<AppState> | null;
+    captureUpdate?: CaptureUpdateActionType;
+  }) => void;
+  setActiveTool: (tool: { type: string }) => void;
+  scrollToContent: (
+    target?: readonly CanvasElement[],
+    opts?: {
+      fitToContent?: boolean;
+      fitToViewport?: boolean;
+      viewportZoomFactor?: number;
+      minZoom?: number;
+      maxZoom?: number;
+      animate?: boolean;
+      canvasOffsets?: { left?: number; right?: number; top?: number; bottom?: number };
+    },
+  ) => void;
+  undo: () => boolean;
+  redo: () => boolean;
+}
+
+export function createDefaultAppState(overrides?: Partial<AppState>): AppState {
+  return {
+    theme: "light",
+    viewBackgroundColor: "#FAF9F6",
+    gridSize: 20,
+    gridStep: 5,
+    gridModeEnabled: true,
+    objectsSnapModeEnabled: true,
+    scrollX: 0,
+    scrollY: 0,
+    zoom: { value: 1 },
+    selectedElementIds: {},
+    currentItemStrokeColor: "#2B2A28",
+    currentItemBackgroundColor: "#FFFFFF",
+    currentItemFillStyle: "solid",
+    currentItemStrokeWidth: 2,
+    currentItemStrokeStyle: "solid",
+    currentItemRoughness: 0,
+    currentItemOpacity: 100,
+    currentItemFontFamily: 2,
+    currentItemFontSize: 16,
+    currentItemTextAlign: "center",
+    currentItemStartArrowhead: null,
+    currentItemEndArrowhead: "arrow",
+    currentItemRoundness: "round",
+    currentItemArrowType: "sharp",
+    ...overrides,
+  };
+}
