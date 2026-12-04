@@ -114,7 +114,14 @@ export function RightInspector({
 
   const first = selectedElements[0];
   const types = new Set(selectedElements.map((e) => e.type));
-  const hasClosedShape = types.has("rectangle") || types.has("ellipse") || types.has("diamond");
+  const hasClosedShape =
+    types.has("rectangle") ||
+    types.has("ellipse") ||
+    types.has("diamond") ||
+    types.has("triangle") ||
+    types.has("hexagon") ||
+    types.has("star") ||
+    types.has("sticky");
   const hasStrokeShape =
     hasClosedShape || types.has("arrow") || types.has("line") || types.has("freedraw");
   const hasRoundable = types.has("rectangle") || types.has("diamond");

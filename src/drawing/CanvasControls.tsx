@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Grid3X3, LocateFixed, Map as MapIcon, Minus, Plus } from "lucide-react";
 import type { ExcalidrawElement } from "@/drawing/canvas-types";
-import type { GridStyle } from "./ExcalidrawCanvas";
+import type { GridStyle } from "./SketchCanvas";
 import { cn } from "@/lib/utils";
 
 export interface CanvasControlsProps {

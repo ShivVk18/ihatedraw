@@ -130,6 +130,7 @@ export interface AppState {
   scrollY: number;
   zoom: { value: number };
   selectedElementIds: Record<string, boolean>;
+  activeTool?: { type: string };
   currentItemStrokeColor: string;
   currentItemBackgroundColor: string;
   currentItemFillStyle: FillStyle;

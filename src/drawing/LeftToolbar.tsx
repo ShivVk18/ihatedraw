@@ -7,15 +7,21 @@ import {
   Circle,
   Diamond,
   Eraser,
+  Frame,
   Hand,
+  Hexagon,
   Highlighter,
   Minus,
   MousePointer2,
   Pencil,
   Spline,
   Square,
+  Star,
+  StickyNote,
+  Triangle,
   Type,
   Wand2,
+  Zap,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -36,13 +42,29 @@ export type CanvasToolType =
   | "rectangle"
   | "ellipse"
   | "diamond"
+  | "triangle"
+  | "hexagon"
+  | "star"
+  | "sticky"
+  | "frame"
   | "line"
   | "arrow"
   | "connector"
   | "text"
+  | "laser"
   | "image";
 
-type GeometrySubTool = "rectangle" | "ellipse" | "diamond" | "line" | "arrow";
+type GeometrySubTool =
+  | "rectangle"
+  | "ellipse"
+  | "diamond"
+  | "triangle"
+  | "hexagon"
+  | "star"
+  | "sticky"
+  | "frame"
+  | "line"
+  | "arrow";
 
 const GEOMETRY_TOOLS: Array<{
   type: GeometrySubTool;
@@ -53,6 +75,11 @@ const GEOMETRY_TOOLS: Array<{
   { type: "rectangle", label: "Rectangle", shortcut: "R", icon: Square },
   { type: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
   { type: "diamond", label: "Diamond", shortcut: "D", icon: Diamond },
+  { type: "triangle", label: "Triangle", shortcut: "3", icon: Triangle },
+  { type: "hexagon", label: "Hexagon", shortcut: "6", icon: Hexagon },
+  { type: "star", label: "Star", shortcut: "5", icon: Star },
+  { type: "sticky", label: "Sticky Note", shortcut: "S", icon: StickyNote },
+  { type: "frame", label: "Frame", shortcut: "F", icon: Frame },
   { type: "line", label: "Line", shortcut: "L", icon: Minus },
   { type: "arrow", label: "Arrow", shortcut: "A", icon: ArrowUpRight },
 ];
@@ -232,6 +259,13 @@ export function LeftToolbar({
             icon={Spline}
             active={activeTool === "connector"}
             onClick={() => onSelectTool("connector")}
+          />
+          <RailIconButton
+            label="Laser Pointer"
+            shortcut="K"
+            icon={Zap}
+            active={activeTool === "laser"}
+            onClick={() => onSelectTool("laser")}
           />
 
           <div aria-hidden className="my-1 h-px w-6 bg-hairline" />

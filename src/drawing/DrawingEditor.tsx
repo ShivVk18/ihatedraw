@@ -19,17 +19,16 @@ import type {
   AppState,
   BinaryFileData,
   BinaryFiles,
-  ExcalidrawImperativeAPI,
-  ExcalidrawInitialDataState,
-} from "@excalidraw/excalidraw/types";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+  ExcalidrawElement,
+  SketchCanvasAPI,
+} from "./canvas-types";
 import { ApiError, api } from "@/lib/api-client";
 import type { DrawingDTO, DrawingMetaDTO, SceneData } from "@/lib/contracts";
 import { SaveConflictError, SaveQueue, type SaveStatus } from "./save-queue";
 import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
-import { ExcalidrawCanvas, type GridStyle } from "./ExcalidrawCanvas";
+import { SketchCanvas, type GridStyle } from "./SketchCanvas";
 import { toExcalidrawAppStatePatch } from "./pen-properties";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
@@ -118,7 +117,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     },
     ref,
   ) {
-    const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
+    const apiRef = useRef<SketchCanvasAPI | null>(null);
     const lastFingerprint = useRef<string | null>(null);
     const uploadedFiles = useRef(new Set(drawing.fileIds));
     const thumbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -360,7 +359,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [captureSnapshot, currentScene, drawing.title],
     );
 
-    const initialData = useMemo<ExcalidrawInitialDataState>(
+    const initialData = useMemo(
       () => ({
         elements: drawing.sceneData.elements as unknown as ExcalidrawElement[],
         // Default to neutral graphite stroke on warm drafting paper.
@@ -371,9 +370,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           currentItemFontFamily: 2,
           ...(drawing.sceneData.appState as Partial<AppState>),
         },
-        files: Array.isArray(initialFiles)
+        files: (Array.isArray(initialFiles)
           ? Object.fromEntries(initialFiles.map((f) => [f.id, f]))
-          : initialFiles,
+          : initialFiles) as BinaryFiles,
         scrollToContent: drawing.sceneData.appState.scrollX === undefined,
       }),
       // Initial data is read once per drawing.
@@ -458,13 +457,13 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             currentItemOpacity: markerOpacity,
           },
         });
-        ex.setActiveTool({ type: "freedraw" });
+        ex.setActiveTool({ type: "marker" });
         setActiveTool("marker");
         return;
       }
       if (tool === "connector") {
-        ex.updateScene({ appState: { currentItemArrowType: "elbow" as never } });
-        ex.setActiveTool({ type: "arrow" });
+        ex.updateScene({ appState: { currentItemArrowType: "elbow" } });
+        ex.setActiveTool({ type: "connector" });
         setActiveTool("connector");
         return;
       }
@@ -478,7 +477,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           },
         });
       }
-      ex.setActiveTool({ type: tool as never });
+      ex.setActiveTool({ type: tool });
+      setActiveTool(tool);
     }, [penStrokeColor, penStrokeWidth]);
 
     const handleZoomDelta = useCallback((delta: number) => {
@@ -733,8 +733,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
               captureUpdate: captureUpdate ?? "IMMEDIATELY",
             });
           },
-          undo: () => collabRef.current?.undo() ?? false,
-          redo: () => collabRef.current?.redo() ?? false,
+          undo: () => collabRef.current?.undo() || apiRef.current?.undo() || false,
+          redo: () => collabRef.current?.redo() || apiRef.current?.redo() || false,
           getLastAiElementIds: () => lastAiElementIdsRef.current,
           clearLastAiElementIds: () => {
             lastAiElementIdsRef.current = [];
@@ -898,15 +898,14 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             collabRef.current?.updateCursor(null);
           }}
         >
-          <ExcalidrawCanvas
-            excalidrawAPI={(a) => {
+          <SketchCanvas
+            onApiReady={(a) => {
               apiRef.current = a;
             }}
             initialData={initialData}
             onChange={handleChange}
             theme={theme}
             gridStyle={gridStyle}
-            name={drawing.title}
             viewModeEnabled={readOnly}
           />
 
