@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 
 export function createDiagramId(): string {
   return `diag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;

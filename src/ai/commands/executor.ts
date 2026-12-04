@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { computeBoundaryOrthogonalRoute, layoutAndRouteWithElk } from "../elk-layout";
 import type { AIEdge, AINode } from "../schema";
 import { canvasCommandSchema, type CanvasCommand, type TargetQuery } from "./schema";

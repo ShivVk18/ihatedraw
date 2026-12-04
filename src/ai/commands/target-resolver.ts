@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import type { TargetQuery } from "./schema";
 
 export interface TargetCandidate {

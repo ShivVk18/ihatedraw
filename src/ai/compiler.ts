@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";

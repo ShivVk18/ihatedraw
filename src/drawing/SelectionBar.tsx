@@ -10,7 +10,7 @@ import {
   Trash2,
   Unlock,
 } from "lucide-react";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import {
   DropdownMenu,
   DropdownMenuContent,

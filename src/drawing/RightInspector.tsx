@@ -16,7 +16,7 @@ import {
   SlidersHorizontal,
   Square,
 } from "lucide-react";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { PenPropertiesSection } from "./PenPropertiesSection";
@@ -350,11 +350,11 @@ export function RightInspector({
 
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center rounded-md border border-hairline bg-background">
-                    <span className="type-meta px-2 text-foreground">{Math.round(first.fontSize)} px</span>
+                    <span className="type-meta px-2 text-foreground">{Math.round(first.fontSize ?? 18)} px</span>
                     <button
                       type="button"
                       aria-label="Decrease font size"
-                      onClick={() => onUpdateSelected({ fontSize: Math.max(10, first.fontSize - 2) })}
+                      onClick={() => onUpdateSelected({ fontSize: Math.max(10, (first.fontSize ?? 18) - 2) })}
                       className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
                     >
                       <Minus className="size-3" />
@@ -362,7 +362,7 @@ export function RightInspector({
                     <button
                       type="button"
                       aria-label="Increase font size"
-                      onClick={() => onUpdateSelected({ fontSize: Math.min(64, first.fontSize + 2) })}
+                      onClick={() => onUpdateSelected({ fontSize: Math.min(64, (first.fontSize ?? 18) + 2) })}
                       className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
                     >
                       <Plus className="size-3" />

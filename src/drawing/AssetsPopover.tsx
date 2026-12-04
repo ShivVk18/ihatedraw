@@ -1,7 +1,7 @@
 "use client";
 
 import { Database, Diamond, Frame, Square, StickyNote, X } from "lucide-react";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { compileStructuredDiagram } from "@/ai/compiler";
 import type { LayoutDiagramInput } from "@/ai/schema";
 

@@ -59,7 +59,7 @@ import { cn } from "@/lib/utils";
 import { ApiError, api } from "@/lib/api-client";
 import { notify, notifyError } from "@/lib/notifications";
 import { NAME_MAX, type DrawingDTO } from "@/lib/contracts";
-import type { BinaryFileData } from "@excalidraw/excalidraw/types";
+import type { BinaryFileData } from "@/drawing/canvas-types";
 import { DrawingEditor, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";

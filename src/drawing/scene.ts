@@ -2,8 +2,7 @@
  * Conversion between Excalidraw's live editor state and the persisted
  * `SceneData` shape. Binary files are handled separately (see files.ts).
  */
-import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { AppState, BinaryFiles, ExcalidrawElement } from "@/drawing/canvas-types";
 import type { SceneData } from "@/lib/contracts";
 
 /** AppState fields worth restoring when a drawing is reopened. */

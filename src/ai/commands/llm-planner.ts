@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import type { AIProviderId } from "../key-store";
 import { canvasCommandSchema, type CanvasCommand } from "./schema";
 import { getElementDisplayLabel } from "./target-resolver";

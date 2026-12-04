@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileText, Link2, Plus, Trash2 } from "lucide-react";
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 
 export interface ObjectReference {
   id: string;

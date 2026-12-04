@@ -1,23 +1,19 @@
 /**
- * Import / export and thumbnail rendering. Uses Excalidraw's own utilities so
- * output is identical to the native editor. The package is imported lazily
- * because it touches `window` at module load.
+ * Import / export and thumbnail rendering using the native vector renderer.
  */
-import type { AppState, BinaryFiles } from "@excalidraw/excalidraw/types";
-import type { ExcalidrawElement, NonDeleted } from "@excalidraw/excalidraw/element/types";
+import type { AppState, BinaryFiles, CanvasElement, NonDeleted } from "./canvas-types";
 import type { SceneData } from "@/lib/contracts";
 import { toSceneData } from "./scene";
-
-const loadExcalidraw = () => import("@excalidraw/excalidraw");
+import { renderSceneToPngBlob, renderSceneToSvgString } from "./vector-renderer";
 
 export interface SceneSource {
-  elements: readonly ExcalidrawElement[];
+  elements: readonly CanvasElement[];
   appState: Partial<AppState>;
   files: BinaryFiles;
 }
 
-const nonDeleted = (els: readonly ExcalidrawElement[]) =>
-  els.filter((e) => !e.isDeleted) as NonDeleted<ExcalidrawElement>[];
+const nonDeleted = (els: readonly CanvasElement[]) =>
+  els.filter((e) => !e.isDeleted) as NonDeleted<CanvasElement>[];
 
 export function safeFileName(title: string): string {
   return title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-").trim().slice(0, 100) || "drawing";
@@ -35,34 +31,39 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 }
 
 export async function exportPng(scene: SceneSource, title: string): Promise<void> {
-  const { exportToBlob } = await loadExcalidraw();
-  const blob = await exportToBlob({
-    elements: nonDeleted(scene.elements),
-    appState: { ...scene.appState, exportBackground: true },
-    files: scene.files,
-    mimeType: "image/png",
-    exportPadding: 16,
-  });
+  const blob = await renderSceneToPngBlob(
+    nonDeleted(scene.elements),
+    { ...scene.appState, exportBackground: true },
+    scene.files,
+    { padding: 16, background: true },
+  );
   downloadBlob(blob, `${safeFileName(title)}.png`);
 }
 
 export async function exportSvg(scene: SceneSource, title: string): Promise<void> {
-  const { exportToSvg } = await loadExcalidraw();
-  const svg = await exportToSvg({
-    elements: nonDeleted(scene.elements),
-    appState: { ...scene.appState, exportBackground: true },
-    files: scene.files,
-    exportPadding: 16,
-  });
-  const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+  const svgString = renderSceneToSvgString(
+    nonDeleted(scene.elements),
+    { ...scene.appState, exportBackground: true },
+    scene.files,
+    { padding: 16, background: true },
+  );
+  const blob = new Blob([svgString], { type: "image/svg+xml" });
   downloadBlob(blob, `${safeFileName(title)}.svg`);
 }
 
 export async function exportJson(scene: SceneSource, title: string): Promise<void> {
-  const { serializeAsJSON } = await loadExcalidraw();
-  // "local" keeps embedded files so the export is fully self-contained.
-  const json = serializeAsJSON(nonDeleted(scene.elements), scene.appState, scene.files, "local");
-  downloadBlob(new Blob([json], { type: "application/json" }), `${safeFileName(title)}.excalidraw`);
+  const payload = {
+    type: "sketchai",
+    version: 2,
+    elements: nonDeleted(scene.elements),
+    appState: {
+      viewBackgroundColor: scene.appState.viewBackgroundColor ?? "#ffffff",
+      gridSize: scene.appState.gridSize ?? 20,
+    },
+    files: scene.files,
+  };
+  const json = JSON.stringify(payload, null, 2);
+  downloadBlob(new Blob([json], { type: "application/json" }), `${safeFileName(title)}.json`);
 }
 
 export interface ParsedImport {
@@ -72,22 +73,28 @@ export interface ParsedImport {
 }
 
 /**
- * Parses an `.excalidraw` / `.json` file (or a PNG/SVG with an embedded
- * scene) using Excalidraw's own loader, which also migrates old formats.
+ * Parses a `.json` or legacy `.excalidraw` drawing file into SceneData.
  */
 export async function parseExcalidrawFile(file: File): Promise<ParsedImport> {
-  const { loadFromBlob } = await loadExcalidraw();
-  let restored: Awaited<ReturnType<typeof loadFromBlob>>;
+  let parsed: {
+    elements?: CanvasElement[];
+    appState?: Partial<AppState>;
+    files?: BinaryFiles;
+  };
   try {
-    restored = await loadFromBlob(file, null, null);
+    const text = await file.text();
+    parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.elements)) {
+      throw new Error("Missing elements array");
+    }
   } catch {
-    throw new Error(`"${file.name}" is not a valid Excalidraw file`);
+    throw new Error(`"${file.name}" is not a valid drawing file`);
   }
   const title = file.name.replace(/\.(excalidraw|json|png|svg)$/i, "").trim() || "Imported drawing";
   return {
     title: title.slice(0, 120),
-    sceneData: toSceneData(restored.elements, restored.appState),
-    files: restored.files,
+    sceneData: toSceneData(parsed.elements ?? [], parsed.appState ?? {}),
+    files: parsed.files ?? {},
   };
 }
 
@@ -95,17 +102,14 @@ export async function parseExcalidrawFile(file: File): Promise<ParsedImport> {
 export async function renderThumbnail(scene: SceneSource): Promise<Blob | null> {
   const elements = nonDeleted(scene.elements);
   if (elements.length === 0) return null;
-  const { exportToBlob } = await loadExcalidraw();
-  return exportToBlob({
+  return renderSceneToPngBlob(
     elements,
-    appState: {
+    {
       viewBackgroundColor: scene.appState.viewBackgroundColor ?? "#ffffff",
       exportBackground: true,
       exportWithDarkMode: false,
     },
-    files: scene.files,
-    mimeType: "image/png",
-    maxWidthOrHeight: 480,
-    exportPadding: 24,
-  });
+    scene.files,
+    { padding: 24, maxWidthOrHeight: 480, background: true },
+  );
 }

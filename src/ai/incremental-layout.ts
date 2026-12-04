@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@excalidraw/excalidraw/element/types";
+import type { ExcalidrawElement } from "@/drawing/canvas-types";
 import { createDiagramId } from "./diagram-placement";
 import { layoutDiagramNodes } from "./compiler";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
