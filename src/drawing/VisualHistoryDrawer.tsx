@@ -101,7 +101,7 @@ export function VisualHistoryDrawer({
   return (
     <aside
       aria-label="Visual History"
-      className="z-20 flex h-full w-72 shrink-0 flex-col border-l border-hairline bg-surface select-none"
+      className="pointer-events-auto absolute top-3 right-3 bottom-3 z-20 flex w-72 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[20px] border border-line bg-panel shadow-lift select-none"
     >
       <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
         <div className="flex items-center gap-1.5 text-[12px] font-semibold">

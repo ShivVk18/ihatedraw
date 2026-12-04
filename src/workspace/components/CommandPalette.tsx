@@ -358,7 +358,7 @@ export function ShortcutsDialog() {
       <DialogContent className="sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle className="font-display">Keyboard shortcuts</DialogTitle>
-          <DialogDescription>Excalidraw’s own shortcuts also work inside the editor.</DialogDescription>
+          <DialogDescription>Canvas tool shortcuts (V, R, S, C, P, T) also work inside the editor.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
           {SHORTCUTS.map((g) => (

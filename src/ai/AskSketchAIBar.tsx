@@ -1,15 +1,11 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import {
-  Check,
-  Mic,
-  MicOff,
-  RotateCcw,
-  Wand2,
-  X,
-} from "lucide-react";
+import { Check, Mic, MicOff, RotateCcw, X } from "lucide-react";
+import { Composer, prettyModelName, type ComposerMention } from "@/components/ui/composer";
+import { cn } from "@/lib/utils";
 import type { CommandExecutionResult } from "./commands/executor";
+import { AI_PROVIDERS, useBYOKStore } from "./key-store";
 import type { CanvasCommand } from "./commands/schema";
 import type { AIGenerationMode } from "./schema";
 
@@ -23,6 +19,12 @@ export interface AskSketchAIBarProps {
   onSelectCandidate?: (candidateId: string) => void;
   onUndoCommand?: () => void;
   onDismissStatus?: () => void;
+  /** Selected canvas items, shown inline as mention chips. */
+  mentions?: readonly ComposerMention[];
+  onRemoveMention?: (id: string) => void;
+  /** True while the agent is generating. */
+  busy?: boolean;
+  className?: string;
 }
 
 interface SpeechRecognitionLike {
@@ -53,9 +55,16 @@ export function AskSketchAIBar({
   onSelectCandidate,
   onUndoCommand,
   onDismissStatus,
+  mentions,
+  onRemoveMention,
+  busy = false,
+  className,
 }: AskSketchAIBarProps) {
   const [draft, setDraft] = useState("");
-  const busy = false;
+  const activeProvider = useBYOKStore((st) => st.activeProvider);
+  const model = useBYOKStore((st) => st.models[st.activeProvider]);
+  const setModel = useBYOKStore((st) => st.setModel);
+  const models = AI_PROVIDERS[activeProvider].models.map((m) => ({ value: m, label: prettyModelName(m) }));
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const speechSupported = typeof window !== "undefined" && getSpeechRecognitionCtor() !== null;
@@ -73,11 +82,6 @@ export function AskSketchAIBar({
     },
     [onOpenPalette, onQuickAction],
   );
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void submitPrompt(draft);
-  };
 
   const toggleVoice = () => {
     if (listening) {
@@ -106,10 +110,15 @@ export function AskSketchAIBar({
   };
 
   return (
-    <div className="pointer-events-auto absolute bottom-3 left-1/2 z-10 hidden w-full max-w-[480px] -translate-x-1/2 flex-col items-center gap-1.5 px-4 md:flex">
+    <div
+      className={cn(
+        "pointer-events-auto absolute bottom-4 left-1/2 z-10 flex w-full max-w-[640px] -translate-x-1/2 flex-col items-center gap-1.5 px-4 max-lg:max-w-none",
+        className,
+      )}
+    >
       {commandStatus && (
         <div
-          className="flex w-full flex-col gap-1.5 rounded-xl border border-hairline bg-surface px-3 py-2 text-[12px] shadow-card"
+          className="flex w-full flex-col gap-1.5 rounded-[16px] border border-line bg-panel px-3 py-2 text-[12px] shadow-lift"
           role="status"
         >
           <div className="flex items-center justify-between gap-2">
@@ -176,39 +185,33 @@ export function AskSketchAIBar({
         </div>
       )}
 
-      <form
-        onSubmit={submit}
-        className="flex h-9 w-full items-center gap-2 rounded-xl border border-hairline bg-surface px-3 shadow-card focus-within:border-brand/60"
-      >
-        <Wand2 className="size-3.5 shrink-0 text-brand-ink" />
-        <input
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          disabled={busy}
-          placeholder={busy ? "Generating…" : "Describe a diagram to create with SketchAI…"}
-          className="h-full min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground placeholder:text-muted-foreground outline-none"
-        />
-        {speechSupported && (
-          <button
-            type="button"
-            onClick={toggleVoice}
-            className={`rounded p-1 transition-colors ${
-              listening ? "text-danger" : "text-muted-foreground hover:text-foreground"
-            }`}
-            title={listening ? "Stop voice input" : "Voice command"}
-          >
-            {listening ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          className="kbd shrink-0 cursor-pointer hover:text-foreground"
-          title="Open command palette"
-        >
-          ⌘K
-        </button>
-      </form>
+      <Composer
+        value={draft}
+        onChange={setDraft}
+        onSubmit={(v) => void submitPrompt(v)}
+        busy={busy}
+        mentions={mentions}
+        onRemoveMention={onRemoveMention}
+        models={models}
+        model={model}
+        onModelChange={(m) => setModel(activeProvider, m)}
+        extra={
+          speechSupported ? (
+            <button
+              type="button"
+              onClick={toggleVoice}
+              aria-label={listening ? "Stop voice input" : "Voice input"}
+              aria-pressed={listening}
+              className={cn(
+                "grid size-8 place-items-center rounded-[10px] transition-colors duration-150 hover:bg-white/10",
+                listening ? "text-agent" : "text-on-ink-3 hover:text-panel",
+              )}
+            >
+              {listening ? <MicOff className="size-4" strokeWidth={1.75} /> : <Mic className="size-4" strokeWidth={1.75} />}
+            </button>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

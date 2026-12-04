@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { AgentPill } from "@/components/ui/agent-pill";
 import type { AICursorState } from "./construction-controller";
 
 export interface AICursorOverlayProps {
@@ -57,7 +58,7 @@ export function AICursorOverlay({ cursor, viewport }: AICursorOverlayProps) {
               height: size,
               opacity,
             }}
-            className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand will-change-transform"
+            className="absolute top-0 left-0 -translate-x-1/2 -translate-y-1/2 rounded-full bg-agent ring-1 ring-ink/40 will-change-transform"
           />
         );
       })}
@@ -68,7 +69,7 @@ export function AICursorOverlay({ cursor, viewport }: AICursorOverlayProps) {
         }}
         className="absolute top-0 left-0 will-change-transform"
       >
-        {/* Recognizable precision AI pointer */}
+        {/* Agent pointer: ink arrow with a lime edge, then the agent pill. */}
         <svg
           width="18"
           height="18"
@@ -78,19 +79,16 @@ export function AICursorOverlay({ cursor, viewport }: AICursorOverlayProps) {
         >
           <path
             d="M2.5 2L15 7.2L9.4 9.4L7.2 15L2.5 2Z"
-            fill="#C94F36"
-            stroke="#FFFFFF"
+            className="fill-ink stroke-agent"
             strokeWidth="1.5"
             strokeLinejoin="round"
           />
         </svg>
 
-        <div className="mt-0.5 ml-2.5 flex items-center gap-1 rounded border border-brand/30 bg-surface px-1.5 py-0.5 shadow-card">
-          <span className="text-[10.5px] font-semibold text-brand-ink">SketchAI</span>
-          {cursor.action && (
-            <span className="type-meta text-[9.5px] text-muted-foreground">· {cursor.action}</span>
-          )}
-        </div>
+        <AgentPill
+          className="mt-1 ml-3 shadow-lift animate-agent-in"
+          status={cursor.action ? `${cursor.action.toLowerCase()}…` : "drawing…"}
+        />
       </div>
     </div>
   );

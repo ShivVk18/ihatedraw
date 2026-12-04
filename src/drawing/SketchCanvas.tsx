@@ -13,6 +13,7 @@ import {
 import {
   buildSmoothFreehandPath,
   fontStackForFamily,
+  stickyPath,
   getElementBounds,
   polygonPointsForShape,
   strokeDashArrayForStyle,
@@ -66,7 +67,7 @@ function createNewElement(
     width: 1,
     height: 1,
     angle: 0,
-    strokeColor: "#2B2A28",
+    strokeColor: "#16181D",
     backgroundColor: "transparent",
     fillStyle: "solid",
     strokeWidth: 2,
@@ -544,7 +545,8 @@ export function SketchCanvas({
       id: txtId,
       width: Math.max(60, el.width - 24),
       height: Math.max(28, el.height - 24),
-      strokeColor: isSticky ? "#1F2937" : el.strokeColor || "#252824",
+      // Labels on stickies and light-bordered cards use ink so text stays readable.
+      strokeColor: isSticky || ["#dadce2", "#e1e2e7"].includes((el.strokeColor ?? "").toLowerCase()) ? "#16181D" : el.strokeColor || "#16181D",
       strokeWidth: 1,
       opacity: el.opacity ?? 100,
       groupIds: [...el.groupIds],
@@ -942,11 +944,17 @@ export function SketchCanvas({
     const isSticky = shapeType === "sticky";
     const isFrame = shapeType === "frame";
     const isGlassShape = shapeType === "squircle" || shapeType === "pill";
+    // "Card" tool: a plain rectangle drawn with the default ink stroke becomes a
+    // white, softly bordered, rounded card.
+    const isCard =
+      shapeType === "rectangle" &&
+      ["", "transparent", "#ffffff"].includes((s.currentItemBackgroundColor ?? "").toLowerCase()) &&
+      ["#16181d", "#262421", "#2b2a28"].includes((s.currentItemStrokeColor ?? "").toLowerCase());
     const newEl = createNewElement(shapeType, pt.x, pt.y, {
-      strokeColor: isSticky ? "#D97706" : isFrame ? "#8E8B82" : isGlassShape ? "#60A5FA" : s.currentItemStrokeColor,
-      backgroundColor: isSticky ? "#FEF08A" : isFrame ? "transparent" : isGlassShape ? "#3B82F6" : s.currentItemBackgroundColor,
+      strokeColor: isSticky ? "#EFE3A0" : isFrame ? "#6B6F79" : isGlassShape ? "#60A5FA" : isCard ? "#DADCE2" : s.currentItemStrokeColor,
+      backgroundColor: isSticky ? "#FFFBD9" : isFrame ? "transparent" : isGlassShape ? "#3B82F6" : isCard ? "#FFFFFF" : s.currentItemBackgroundColor,
       fillStyle: isGlassShape ? "glass" : s.currentItemFillStyle,
-      strokeWidth: isFrame ? 1.25 : isGlassShape ? 1.5 : s.currentItemStrokeWidth,
+      strokeWidth: isFrame ? 1.25 : isGlassShape || isCard ? 1.5 : s.currentItemStrokeWidth,
       strokeStyle: isFrame ? "dashed" : s.currentItemStrokeStyle,
       roundness: shapeType === "rectangle" ? { type: 3 } : null,
       opacity: s.currentItemOpacity,
@@ -1378,14 +1386,14 @@ export function SketchCanvas({
               : undefined;
 
             return (
-              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined}>
+              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined} className={el.id.startsWith("ai_") && !el.angle ? "ihd-agent-in" : undefined}>
                 {el.type === "rectangle" && (
                   <rect
                     x={el.x}
                     y={el.y}
                     width={el.width}
                     height={el.height}
-                    rx={el.roundness ? Math.min(12, Math.min(el.width, el.height) / 4) : 0}
+                    rx={el.roundness ? Math.min(16, Math.min(el.width, el.height) / 4) : 0}
                     fill={fill}
                     stroke={stroke}
                     strokeWidth={sw}
@@ -1419,22 +1427,13 @@ export function SketchCanvas({
                   />
                 )}
                 {el.type === "sticky" && (
-                  <>
-                    <path
-                      d={`M ${el.x} ${el.y} H ${el.x + el.width - Math.min(16, el.width * 0.16)} L ${el.x + el.width} ${el.y + Math.min(16, el.width * 0.16)} V ${el.y + el.height} H ${el.x} Z`}
-                      fill={fill === "none" ? "#FEF3C7" : fill}
-                      stroke={stroke || "#D97706"}
-                      strokeWidth={sw}
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d={`M ${el.x + el.width - Math.min(16, el.width * 0.16)} ${el.y} V ${el.y + Math.min(16, el.width * 0.16)} H ${el.x + el.width}`}
-                      fill="none"
-                      stroke={stroke || "#D97706"}
-                      strokeWidth={Math.max(1, sw * 0.75)}
-                      strokeLinejoin="round"
-                    />
-                  </>
+                  <path
+                    d={stickyPath(el.x, el.y, el.width, el.height)}
+                    fill={fill === "none" ? "#FFFBD9" : fill}
+                    stroke={stroke || "#EFE3A0"}
+                    strokeWidth={Math.min(sw, 1.5)}
+                    strokeLinejoin="round"
+                  />
                 )}
                 {el.type === "frame" && (
                   <>
@@ -1452,9 +1451,9 @@ export function SketchCanvas({
                     <text
                       x={el.x + 8}
                       y={el.y - 6}
-                      fontFamily={fontStackForFamily(2)}
+                      fontFamily={fontStackForFamily(3)}
                       fontSize={11}
-                      fontWeight={600}
+                      fontWeight={500}
                       fill={stroke}
                     >
                       {el.name ?? "Frame"}
@@ -1600,9 +1599,9 @@ export function SketchCanvas({
                 width={selectionBox.width + 8}
                 height={selectionBox.height + 8}
                 fill="none"
-                stroke="#C94F36"
-                strokeWidth={1.25 / zoom}
-                strokeDasharray={`${4 / zoom} ${3 / zoom}`}
+                className="ihd-sel"
+                rx={6 / zoom}
+                strokeWidth={2 / zoom}
               />
               {(
                 [
@@ -1625,10 +1624,8 @@ export function SketchCanvas({
                     width={hs}
                     height={hs}
                     rx={1.5 / zoom}
-                    fill="#FFFFFF"
-                    stroke="#C94F36"
                     strokeWidth={1.5 / zoom}
-                    className="cursor-pointer"
+                    className="ihd-sel-handle cursor-pointer"
                     onPointerDown={(ev) => {
                       ev.stopPropagation();
                       ev.currentTarget.ownerSVGElement?.setPointerCapture(ev.pointerId);
@@ -1669,8 +1666,7 @@ export function SketchCanvas({
               y={marquee.y}
               width={marquee.w}
               height={marquee.h}
-              fill="rgba(201, 79, 54, 0.08)"
-              stroke="#C94F36"
+              className="ihd-marquee"
               strokeWidth={1 / zoom}
             />
           )}
@@ -1680,7 +1676,7 @@ export function SketchCanvas({
             <path
               d={buildSmoothFreehandPath(laserPoints.map((p) => [p.x, p.y] as const))}
               fill="none"
-              stroke="#EF4444"
+              className="stroke-brand"
               strokeWidth={3 / zoom}
               strokeLinecap="round"
               strokeOpacity={0.8}
@@ -1712,7 +1708,7 @@ export function SketchCanvas({
             textAlign: editingText.textAlign,
             color: editingText.color,
           }}
-          className="absolute z-20 resize-none rounded border border-[#C94F36] bg-surface/90 p-1 outline-none"
+          className="absolute z-20 resize-none rounded border border-brand bg-surface/90 p-1 outline-none"
         />
       )}
     </div>

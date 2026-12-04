@@ -44,6 +44,28 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
+/** 34px blue logo tile with the white stroke mark, plus the lowercase wordmark. */
+export function LogoTile({ className, withWordmark = true }: { className?: string; withWordmark?: boolean }) {
+  return (
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <span className="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-brand">
+        <svg viewBox="0 0 24 24" className="size-[22px]" aria-hidden>
+          <path
+            d="M5 17.2c1.9-.2 3-2.7 4.2-5.4 1.2-2.6 2.4-4.7 4-4.4 1.9.4.5 3.8 1.2 5.4.5 1.2 1.4 1.3 2.4.8"
+            fill="none"
+            className="stroke-white"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="5" cy="17.2" r="1.3" className="fill-white" />
+        </svg>
+      </span>
+      {withWordmark && <span className="text-[16px] font-semibold tracking-[-0.03em] text-ink">sketchai</span>}
+    </span>
+  );
+}
+
 /* ----------------------------------------------------------- Folder glyph */
 
 export const FOLDER_ICON_MAP: Record<FolderIcon, LucideIcon> = {

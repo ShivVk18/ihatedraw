@@ -1,0 +1,172 @@
+/**
+ * Spec view of a canvas: a read-only outline derived from the scene so the
+ * board and its written spec stay linked. Nothing here is persisted; every
+ * section is computed from the current elements on each render.
+ */
+import type { ExcalidrawElement } from "./canvas-types";
+
+export type SpecKind = "component" | "decision" | "note";
+
+export interface SpecSection {
+  /** Canvas element id this section is linked to. */
+  id: string;
+  number: string;
+  kind: SpecKind;
+  /** Short lowercase type label, e.g. "service", "store", "client". */
+  typeLabel: string;
+  title: string;
+  body: string;
+  outgoing: string[];
+  incoming: string[];
+}
+
+export interface SpecGroup {
+  number: string;
+  title: string;
+  sections: SpecSection[];
+}
+
+const CONTAINER_TYPES = new Set([
+  "rectangle",
+  "squircle",
+  "pill",
+  "ellipse",
+  "diamond",
+  "triangle",
+  "hexagon",
+  "star",
+  "sticky",
+]);
+
+const isAiGroupChrome = (id: string) => id.includes("_grp_") || id.includes("_grplbl_");
+
+function inferTypeLabel(el: ExcalidrawElement, text: string): string {
+  if (el.type === "sticky") return "note";
+  if (el.type === "diamond") return "decision";
+  if (el.type === "text") return "text";
+  const t = text.toLowerCase();
+  if (/\b(db|database|postgres|mysql|redis|cache|store|storage|bucket|s3|queue|kafka|table|ledger)\b/.test(t)) return "store";
+  if (/\b(client|web|app|ui|browser|mobile|ios|android|frontend|user|customer|dashboard)\b/.test(t)) return "client";
+  if (/\b(api|service|server|worker|gateway|auth|backend|lambda|function|job|processor|webhook)\b/.test(t)) return "service";
+  if (el.type === "ellipse") return "node";
+  return "component";
+}
+
+function splitLabel(text: string): { title: string; body: string } {
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return { title: lines[0] ?? "", body: lines.slice(1).join(" ") };
+}
+
+/** Rows of ~80 canvas units, then left to right. */
+function readingOrder(a: ExcalidrawElement, b: ExcalidrawElement) {
+  const ra = Math.round(a.y / 80);
+  const rb = Math.round(b.y / 80);
+  return ra !== rb ? ra - rb : a.x - b.x;
+}
+
+export function deriveSpec(elements: readonly ExcalidrawElement[]): SpecGroup[] {
+  const live = elements.filter((el) => !el.isDeleted);
+  const byId = new Map(live.map((el) => [el.id, el]));
+
+  // Container id → its bound label text.
+  const labelOf = new Map<string, string>();
+  for (const el of live) {
+    if (el.type === "text" && el.containerId && el.text) labelOf.set(el.containerId, el.text);
+  }
+
+  const candidates: { el: ExcalidrawElement; text: string }[] = [];
+  for (const el of live) {
+    if (isAiGroupChrome(el.id)) continue;
+    if (CONTAINER_TYPES.has(el.type)) {
+      const text = labelOf.get(el.id)?.trim();
+      if (text) candidates.push({ el, text });
+    } else if (el.type === "text" && !el.containerId && el.text?.trim()) {
+      candidates.push({ el, text: el.text.trim() });
+    }
+  }
+  candidates.sort((a, b) => readingOrder(a.el, b.el));
+
+  const titleOf = new Map(candidates.map((c) => [c.el.id, splitLabel(c.text).title]));
+  const outgoing = new Map<string, string[]>();
+  const incoming = new Map<string, string[]>();
+  for (const el of live) {
+    if (el.type !== "arrow" && el.type !== "line") continue;
+    const from = el.startBinding?.elementId;
+    const to = el.endBinding?.elementId;
+    if (!from || !to || !byId.has(from) || !byId.has(to)) continue;
+    const toTitle = titleOf.get(to);
+    const fromTitle = titleOf.get(from);
+    if (toTitle) outgoing.set(from, [...(outgoing.get(from) ?? []), toTitle]);
+    if (fromTitle) incoming.set(to, [...(incoming.get(to) ?? []), fromTitle]);
+  }
+
+  const buckets: Record<SpecKind, { el: ExcalidrawElement; text: string }[]> = { component: [], decision: [], note: [] };
+  for (const c of candidates) {
+    const kind: SpecKind = c.el.type === "diamond" ? "decision" : c.el.type === "sticky" || c.el.type === "text" ? "note" : "component";
+    buckets[kind].push(c);
+  }
+
+  const groups: SpecGroup[] = [];
+  const titles: Record<SpecKind, string> = { component: "Components", decision: "Decisions", note: "Notes" };
+  for (const kind of ["component", "decision", "note"] as const) {
+    const items = buckets[kind];
+    if (items.length === 0) continue;
+    const g = groups.length + 1;
+    groups.push({
+      number: String(g),
+      title: titles[kind],
+      sections: items.map(({ el, text }, i) => {
+        const { title, body } = splitLabel(text);
+        return {
+          id: el.id,
+          number: `${g}.${i + 1}`,
+          kind,
+          typeLabel: inferTypeLabel(el, text),
+          title,
+          body,
+          outgoing: [...new Set(outgoing.get(el.id) ?? [])],
+          incoming: [...new Set(incoming.get(el.id) ?? [])],
+        };
+      }),
+    });
+  }
+  return groups;
+}
+
+/** Maps any element (including a bound label) to the section it belongs to. */
+export function sectionIdFor(elementId: string, elements: readonly ExcalidrawElement[], sectionIds: ReadonlySet<string>): string | null {
+  if (sectionIds.has(elementId)) return elementId;
+  const el = elements.find((e) => e.id === elementId);
+  if (el?.containerId && sectionIds.has(el.containerId)) return el.containerId;
+  return null;
+}
+
+export function specToMarkdown(title: string, groups: readonly SpecGroup[]): string {
+  const out: string[] = [`# ${title}`, ""];
+  for (const g of groups) {
+    out.push(`## ${g.number}. ${g.title}`, "");
+    for (const s of g.sections) {
+      out.push(`### ${s.number} ${s.title} \`${s.typeLabel}\``);
+      if (s.body) out.push("", s.body);
+      if (s.outgoing.length) out.push("", `- Calls: ${s.outgoing.join(", ")}`);
+      if (s.incoming.length) out.push(`${s.outgoing.length ? "" : "\n"}- Called by: ${s.incoming.join(", ")}`);
+      out.push("");
+    }
+  }
+  return out.join("\n").trim() + "\n";
+}
+
+export function specToTickets(groups: readonly SpecGroup[]): string {
+  const lines: string[] = [];
+  for (const g of groups) {
+    if (g.title === "Notes") continue;
+    for (const s of g.sections) {
+      const detail = s.body || (s.kind === "decision" ? "Decide and document the outcome" : `Implement the ${s.typeLabel}`);
+      lines.push(`- [ ] §${s.number} ${s.title} — ${detail}`);
+    }
+  }
+  return lines.join("\n") + "\n";
+}

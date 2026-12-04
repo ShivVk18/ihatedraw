@@ -39,8 +39,8 @@ export interface RightInspectorProps {
   readOnly?: boolean;
 }
 
-const STROKE_PRESETS = ["#2B2A28", "#77756F", "#C94832", "#B5771C", "#3B7A4B", "#2F8A86", "#5D7189"];
-const FILL_PRESETS = ["transparent", "#FFFFFF", "#F8F6F2", "#FCE8E1", "#FEF3C7", "#E3F1E8", "#E6EEF5"];
+const STROKE_PRESETS = ["#16181D", "#5B5F69", "#2F5BFF", "#9A5B12", "#17663A", "#1F8A86", "#C5283D"];
+const FILL_PRESETS = ["transparent", "#FFFFFF", "#F7F7F9", "#EEF1FF", "#FFFBD9", "#E3F7EA", "#FFF6EC"];
 
 function InspectorSection({
   title,
@@ -104,7 +104,7 @@ export function RightInspector({
   onAlignSelected,
   activeTool,
   toolStrokeWidth = 2,
-  toolStrokeColor = "#2B2A28",
+  toolStrokeColor = "#16181D",
   toolOpacity = 100,
   onUpdateToolStyle,
   readOnly = false,
@@ -143,7 +143,7 @@ export function RightInspector({
     <aside
       aria-label="Inspector"
       data-testid="right-inspector"
-      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100vh-10rem)] w-[256px] flex-col overflow-hidden rounded-xl border border-hairline bg-surface shadow-card select-none"
+      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100%-96px)] w-[256px] flex-col overflow-hidden rounded-[20px] border border-line bg-panel shadow-lift select-none"
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b border-hairline px-3.5 py-2.5 text-[12px] font-medium text-foreground">
@@ -239,7 +239,7 @@ export function RightInspector({
                       className={cn(
                         "size-[18px] rounded-full transition-transform hover:scale-105",
                         first.backgroundColor === c
-                          ? "ring-2 ring-[#C94F36] ring-offset-1 ring-offset-surface"
+                          ? "ring-2 ring-brand ring-offset-1 ring-offset-surface"
                           : "ring-1 ring-hairline",
                       )}
                     />
@@ -332,7 +332,7 @@ export function RightInspector({
                       className={cn(
                         "size-[18px] rounded-full transition-transform hover:scale-105",
                         first.strokeColor.toLowerCase() === c.toLowerCase()
-                          ? "ring-2 ring-[#C94F36] ring-offset-1 ring-offset-surface"
+                          ? "ring-2 ring-brand ring-offset-1 ring-offset-surface"
                           : "ring-1 ring-black/10 dark:ring-white/15",
                       )}
                     />

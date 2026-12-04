@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Instrument_Serif, Kalam } from "next/font/google";
+import { Instrument_Serif, Inter_Tight, JetBrains_Mono, Kalam } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -7,13 +7,13 @@ import { WorkspaceProvider } from "@/workspace/components/WorkspaceProvider";
 import "./globals.css";
 
 /** Primary UI font. */
-const geist = Geist({
-  variable: "--font-geist",
+const interTight = Inter_Tight({
+  variable: "--font-inter-tight",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-/** Editorial display font for large document titles and headings. */
+/** Serif option for canvas text (font family 5). Not used by the UI chrome. */
 const instrumentSerif = Instrument_Serif({
   variable: "--font-instrument-serif",
   subsets: ["latin"],
@@ -21,11 +21,11 @@ const instrumentSerif = Instrument_Serif({
   style: ["normal", "italic"],
 });
 
-/** Technical monospace font for coordinates, dimensions, shortcuts, and metadata. */
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+/** Monospace for labels, meta, shortcuts and code. */
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500"],
 });
 
 /** Handwritten marker font for sticky notes and casual annotations. */
@@ -42,14 +42,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f2ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#121110" },
+    { media: "(prefers-color-scheme: light)", color: "#ECEDF0" },
+    { media: "(prefers-color-scheme: dark)", color: "#0E0F12" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geist.variable} ${instrumentSerif.variable} ${geistMono.variable} ${kalam.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${interTight.variable} ${instrumentSerif.variable} ${jetbrainsMono.variable} ${kalam.variable}`}>
       <body>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider delayDuration={400}>

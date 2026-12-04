@@ -419,7 +419,7 @@ export function SettingsPage() {
                 ))}
               </dl>
             </SettingsRow>
-            <SettingsRow title="Keyboard shortcuts" description="Excalidraw’s own shortcuts also work inside the editor.">
+            <SettingsRow title="Keyboard shortcuts" description="Canvas tool shortcuts (V, R, S, C, P, T) also work inside the editor.">
               <dl className="divide-y divide-hairline text-[13px]">
                 {SHORTCUTS.flatMap((g) => g.items).map(([keys, label]) => (
                   <div key={label} className="flex items-center justify-between gap-4 py-1.5">

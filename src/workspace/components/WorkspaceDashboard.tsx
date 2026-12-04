@@ -1,187 +1,247 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
-import { FilePlus2, FolderPlus, Import, Pin } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FilePlus2, FolderPlus, Import } from "lucide-react";
+import { Composer, prettyModelName } from "@/components/ui/composer";
+import { Panel } from "@/components/ui/panel";
+import { HatchBar } from "@/components/ui/hatch-bar";
+import { AgentPill } from "@/components/ui/agent-pill";
+import { MonoLabel } from "@/components/ui/mono-label";
+import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
+import { PENDING_PROMPT_PREFIX } from "../editor/EditorShell";
 import { useWorkspace } from "../store";
-import { childFolders, drawingsIn, folderSummary, sortDrawings, sortFolders } from "../tree";
-import { useWorkspaceActions } from "../actions";
-import { DrawingCard, drawingGrid } from "./DrawingCard";
-import { FolderCard, folderGrid } from "./FolderCard";
-import { ActivityFeed, LoadGate } from "./Feed";
-import { EmptyArt, EmptyState, Kbd, Section, SectionLink } from "./primitives";
-import { PageBody, PageFrame, PageHeader } from "./WorkspaceLayout";
-
-function greeting(now = new Date()): string {
-  const h = now.getHours();
-  if (h < 5) return "Working late";
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
-}
+import { sortFolders } from "../tree";
+import { drawingHref, useWorkspaceActions } from "../actions";
+import { BoardCard } from "./DrawingCard";
+import { FolderCard } from "./FolderCard";
+import { LoadGate } from "./Feed";
+import { Section, SectionLink, relativeTime } from "./primitives";
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
-function QuickAction({ icon, label, hint, onClick }: { icon: React.ReactNode; label: string; hint?: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group flex items-center gap-3 rounded-lg bg-surface px-3 py-2.5 text-left shadow-card ring-1 ring-hairline outline-none transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="grid size-8 place-items-center rounded-md bg-sunken text-muted-foreground transition-colors group-hover:bg-brand-soft group-hover:text-brand-ink [&_svg]:size-4">
-        {icon}
-      </span>
-      <span className="flex-1 text-[13px] font-medium">{label}</span>
-      {hint && <Kbd className="max-sm:hidden">{hint}</Kbd>}
-    </button>
-  );
-}
+const TEMPLATES = [
+  {
+    slug: "/system-design",
+    prompt: "System design for ",
+  },
+  {
+    slug: "/erd-from-prisma",
+    prompt: "Entity-relationship diagram from this Prisma schema:\n",
+  },
+  {
+    slug: "/user-flow",
+    prompt: "User flow for ",
+  },
+  {
+    slug: "/prd",
+    prompt: "Product requirements, broken into components and decisions, for ",
+  },
+] as const;
 
-function Welcome() {
+function Hero() {
   const actions = useWorkspaceActions();
-  const stats = useWorkspace(
-    useShallow((s) => {
-      const since = new Date(Date.now() - WEEK_MS).toISOString();
-      const all = Object.values(s.drawings);
-      return {
-        total: all.length,
-        thisWeek: all.filter((d) => d.updatedAt >= since).length,
-        folders: Object.keys(s.folders).length,
-      };
-    }),
+  const workspaceName = useWorkspace((s) => s.settings.workspaceName);
+  const changedThisWeek = useWorkspace(
+    (s) => Object.values(s.drawings).filter((d) => d.updatedAt >= new Date(Date.now() - WEEK_MS).toISOString()).length,
   );
-  const today = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const activeProvider = useBYOKStore((st) => st.activeProvider);
+  const model = useBYOKStore((st) => st.models[st.activeProvider]);
+  const setModel = useBYOKStore((st) => st.setModel);
+  const models = AI_PROVIDERS[activeProvider].models.map((m) => ({ value: m, label: prettyModelName(m) }));
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const today = new Date()
+    .toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })
+    .replace(/,/g, "")
+    .toUpperCase();
+  const name = workspaceName && workspaceName !== "My Workspace" ? workspaceName : null;
+
+  const generate = async (text: string) => {
+    const prompt = text.trim();
+    setBusy(true);
+    // newDrawing navigates to the board; the editor picks the prompt up once
+    // its scene has loaded, so storing it right after creation is safe.
+    const drawing = await actions.newDrawing(null);
+    setBusy(false);
+    if (!drawing) return;
+    if (prompt) sessionStorage.setItem(`${PENDING_PROMPT_PREFIX}${drawing.id}`, prompt);
+    setDraft("");
+  };
 
   return (
-    <div className="mb-12 animate-rise">
-      <div className="type-meta mb-1.5 uppercase tracking-wider text-muted-foreground">{today}</div>
-      <h1 className="type-display text-foreground">{greeting()}</h1>
-      <p className="mt-2 text-[14px] text-muted-foreground">
-        {stats.total === 0
-          ? "Start with a blank canvas or bring in an existing file."
-          : `${stats.thisWeek} of your ${stats.total} drawing${stats.total === 1 ? "" : "s"} changed this week, across ${stats.folders} folder${stats.folders === 1 ? "" : "s"}.`}
-      </p>
-      <div className="mt-6 grid gap-2.5 sm:grid-cols-3">
-        <QuickAction icon={<FilePlus2 />} label="New drawing" hint="⌥N" onClick={() => void actions.newDrawing(null)} />
-        <QuickAction icon={<FolderPlus />} label="New folder" hint="⌥⇧N" onClick={() => void actions.newFolder(null, "grid")} />
-        <QuickAction icon={<Import />} label="Import a file" onClick={() => void actions.importFiles(null)} />
-      </div>
-    </div>
+    <section className="mx-auto flex max-w-[760px] flex-col items-center pt-10 pb-14 text-center sm:pt-16 animate-rise">
+      <MonoLabel>
+        {today} · {changedThisWeek} board{changedThisWeek === 1 ? "" : "s"} changed this week
+      </MonoLabel>
+      <h1 className="type-display mt-4 text-balance text-ink">What are we shipping{name ? `, ${name}` : " today"}?</h1>
+      <Composer
+        size="lg"
+        className="mt-9 max-w-[720px] text-left"
+        value={draft}
+        onChange={setDraft}
+        onSubmit={(v) => void generate(v)}
+        busy={busy}
+        placeholder="Describe a system, flow or feature — the agent drafts the board and its spec…"
+        inputLabel="Describe what to build"
+        models={models}
+        model={model}
+        onModelChange={(m) => setModel(activeProvider, m)}
+        submitLabel="Generate board + spec"
+      />
+      <ul className="mt-5 flex flex-wrap justify-center gap-2" aria-label="Templates">
+        {TEMPLATES.map((t) => (
+          <li key={t.slug}>
+            <button
+              type="button"
+              onClick={() => setDraft(t.prompt)}
+              className="h-8 rounded-full border border-line bg-panel px-3.5 font-mono text-[12px] text-ink-2 shadow-card transition-[transform,color] duration-150 ease-out hover:-translate-y-px hover:text-ink"
+            >
+              {t.slug}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
-function DashboardContent() {
+function RecentBoards() {
   const actions = useWorkspaceActions();
   const recent = useWorkspace(
     useShallow((s) =>
       Object.values(s.drawings)
-        .filter((d) => d.lastOpenedAt)
-        .sort((a, b) => b.lastOpenedAt!.localeCompare(a.lastOpenedAt!))
-        .slice(0, 4)
+        .sort((a, b) => (b.lastOpenedAt ?? b.updatedAt).localeCompare(a.lastOpenedAt ?? a.updatedAt))
+        .slice(0, 6)
         .map((d) => d.id),
     ),
   );
-  const pinned = useWorkspace(
-    useShallow((s) =>
-      sortFolders(Object.values(s.folders).filter((f) => f.isPinned), "name").map((f) => f.id),
-    ),
-  );
-  const rootFolders = useWorkspace(
-    useShallow((s) =>
-      sortFolders(childFolders(s.folders, null), "updated", (id) => folderSummary(s.folders, s.drawings, id)).map((f) => f.id),
-    ),
-  );
-  const unfiled = useWorkspace(useShallow((s) => sortDrawings(drawingsIn(s.drawings, null), "updated").map((d) => d.id)));
-  const isEmpty = rootFolders.length + unfiled.length === 0;
-
-  if (isEmpty) {
-    return (
-      <EmptyState
-        art={<EmptyArt kind="board" />}
-        title="Your workspace is a blank canvas"
-        description="Folders hold related drawings together, like a project or a topic. Create one, or start sketching right away."
-      >
-        <Button variant="brand" size="sm" onClick={() => void actions.newDrawing(null)}>
-          <FilePlus2 /> New drawing
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => void actions.newFolder(null, "grid")}>
-          <FolderPlus /> New folder
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => void actions.importFiles(null)}>
-          <Import /> Import
-        </Button>
-      </EmptyState>
-    );
-  }
 
   return (
-    <div className="space-y-12">
-      {recent.length > 0 && (
-        <Section title="Recently opened" action={<SectionLink href="/recent">View all</SectionLink>}>
-          {/* Exactly one row at every breakpoint: hide what doesn't fit. */}
-          <div className={`${drawingGrid} max-lg:[&>*:nth-child(n+3)]:hidden lg:max-2xl:[&>*:nth-child(n+4)]:hidden`}>
-            {recent.map((id) => (
-              <DrawingCard key={id} id={id} showLocation surface="recent" />
-            ))}
-          </div>
-        </Section>
-      )}
-
-      <Section title="Pinned" count={pinned.length || undefined}>
-        {pinned.length > 0 ? (
-          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
-            {pinned.map((id) => (
-              <FolderCard key={id} id={id} variant="compact" surface="pinned" />
-            ))}
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 rounded-lg border border-dashed border-hairline px-4 py-3.5 text-[13px] text-muted-foreground">
-            <Pin className="size-4 shrink-0 text-faint" />
-            Pin the folders you’re actively working in. Right-click a folder and choose <span className="font-medium text-foreground">Pin to Home</span>, or press <Kbd>P</Kbd> on one.
-          </div>
-        )}
-      </Section>
-
-      <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-10">
-        <div className="min-w-0 space-y-12">
-          {rootFolders.length > 0 && (
-            <Section title="Folders" count={rootFolders.length} action={<SectionLink href="/projects">All projects</SectionLink>}>
-              <div className={folderGrid.replace("2xl:grid-cols-4", "2xl:grid-cols-3")}>
-                {rootFolders.map((id) => (
-                  <FolderCard key={id} id={id} />
-                ))}
-              </div>
-            </Section>
-          )}
-          {unfiled.length > 0 && (
-            <Section title="Not in a folder" count={unfiled.length}>
-              <div className={drawingGrid.replace("2xl:grid-cols-4", "2xl:grid-cols-3")}>
-                {unfiled.map((id) => (
-                  <DrawingCard key={id} id={id} />
-                ))}
-              </div>
-            </Section>
-          )}
-        </div>
-        <Section title="Recent activity" className="xl:sticky xl:top-6 xl:self-start">
-          <ActivityFeed limit={12} />
-        </Section>
+    <Panel variant="section" className="min-w-0 p-5 sm:p-6">
+      <div className="mb-5 flex items-center justify-between gap-3 px-1">
+        <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-ink">Recent boards</h2>
+        <SectionLink href="/recent">View all</SectionLink>
       </div>
-    </div>
+      {recent.length > 0 ? (
+        <div className="grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 xl:grid-cols-3">
+          {recent.map((id) => (
+            <BoardCard key={id} id={id} />
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-4 rounded-[20px] border border-dashed border-line-strong px-6 py-12 text-center">
+          <p className="max-w-sm text-[14px] leading-relaxed text-ink-3">
+            No boards yet. Describe one above, or start from a blank canvas.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void actions.newDrawing(null)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-ink"
+            >
+              <FilePlus2 className="size-4" strokeWidth={1.75} /> New board
+            </button>
+            <button
+              type="button"
+              onClick={() => void actions.newFolder(null, "grid")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted-bg"
+            >
+              <FolderPlus className="size-4" strokeWidth={1.75} /> New project
+            </button>
+            <button
+              type="button"
+              onClick={() => void actions.importFiles(null)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted-bg"
+            >
+              <Import className="size-4" strokeWidth={1.75} /> Import
+            </button>
+          </div>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+function Pipeline() {
+  const stats = useWorkspace(
+    useShallow((s) => {
+      const all = Object.values(s.drawings);
+      const since = new Date(Date.now() - WEEK_MS).toISOString();
+      return {
+        total: all.length,
+        withContent: all.filter((d) => d.thumbnailUrl).length,
+        thisWeek: all.filter((d) => d.updatedAt >= since).length,
+        filed: all.filter((d) => d.folderId).length,
+      };
+    }),
+  );
+  const latest = useWorkspace(
+    useShallow((s) => {
+      const d = Object.values(s.drawings).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+      return d ? { id: d.id, title: d.title, updatedAt: d.updatedAt } : null;
+    }),
+  );
+
+  return (
+    <Panel variant="section" className="flex flex-col gap-6 p-6">
+      <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-ink">From board to shipped</h2>
+      <div className="space-y-5">
+        <HatchBar label="Boards with a spec" value={stats.withContent} max={stats.total} />
+        <HatchBar label="Edited this week" value={stats.thisWeek} max={stats.total} />
+        <HatchBar label="Filed in a project" value={stats.filed} max={stats.total} />
+      </div>
+      <div className="mt-auto rounded-[20px] bg-ink p-5 text-panel shadow-composer dark:bg-mention">
+        <AgentPill className="bg-mention dark:bg-ink" />
+        <p className="mt-3 text-[15px] leading-snug font-medium">
+          {latest
+            ? `“${latest.title}” changed ${relativeTime(latest.updatedAt)}. Open it to review its spec.`
+            : "Describe a system above and the agent will draft its first board and spec."}
+        </p>
+        {latest && (
+          <Link
+            href={drawingHref(latest.id)}
+            className="mt-4 inline-flex h-8 items-center rounded-full bg-brand px-3.5 text-[12.5px] font-semibold text-white transition-colors duration-150 hover:bg-brand-ink"
+          >
+            Review spec
+          </Link>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function PinnedProjects() {
+  const pinned = useWorkspace(
+    useShallow((s) => sortFolders(Object.values(s.folders).filter((f) => f.isPinned), "name").map((f) => f.id)),
+  );
+  if (pinned.length === 0) return null;
+  return (
+    <Section title="Pinned projects" count={pinned.length} action={<SectionLink href="/projects">All projects</SectionLink>} className="mt-10">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-3">
+        {pinned.map((id) => (
+          <FolderCard key={id} id={id} variant="compact" surface="pinned" />
+        ))}
+      </div>
+    </Section>
   );
 }
 
 export function WorkspaceDashboard() {
   return (
-    <PageFrame>
-      <PageHeader folderId={null} />
-      <PageBody>
+    <div className="min-h-0 flex-1 overflow-y-auto" data-page-scroll>
+      <div className="mx-auto w-full max-w-[1280px] px-4 pb-20 sm:px-6">
         <LoadGate>
-          <Welcome />
-          <DashboardContent />
+          <Hero />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <RecentBoards />
+            <Pipeline />
+          </div>
+          <PinnedProjects />
         </LoadGate>
-      </PageBody>
-    </PageFrame>
+      </div>
+    </div>
   );
 }

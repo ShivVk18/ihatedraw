@@ -49,7 +49,7 @@ export function PenPropertiesSection({
                   onChange({ strokeWidth: clampPenWidth(parsed) });
                 }
               }}
-              className="type-meta w-10 border-b border-transparent bg-transparent text-right text-[11px] text-foreground tabular-nums outline-none hover:border-hairline focus:border-[#C94F36]"
+              className="type-meta w-10 border-b border-transparent bg-transparent text-right text-[11px] text-foreground tabular-nums outline-none hover:border-hairline focus:border-brand"
             />
             <span className="text-[10px]">px</span>
           </label>
@@ -69,9 +69,9 @@ export function PenPropertiesSection({
                 title={`${preset} px`}
                 onClick={() => onChange({ strokeWidth: preset })}
                 className={cn(
-                  "flex h-9 flex-col items-center justify-between border-b-2 px-1 py-1 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-[#C94F36]",
+                  "flex h-9 flex-col items-center justify-between border-b-2 px-1 py-1 transition-colors outline-none focus-visible:ring-1 focus-visible:ring-brand",
                   active
-                    ? "rounded-t-md border-[#C94F36] bg-[#C94F36]/10 text-[#C94F36]"
+                    ? "rounded-t-md border-brand bg-brand/10 text-brand"
                     : "rounded-md border-transparent text-muted-foreground hover:bg-sunken/70 hover:text-foreground",
                 )}
               >
@@ -81,7 +81,7 @@ export function PenPropertiesSection({
                     style={{
                       width: dotSize,
                       height: dotSize,
-                      backgroundColor: active ? "#C94F36" : strokeColor,
+                      backgroundColor: active ? "var(--accent-blue)" : strokeColor,
                     }}
                     className="rounded-full"
                   />
@@ -102,7 +102,7 @@ export function PenPropertiesSection({
             aria-label="Pen color hex"
             value={strokeColor.toUpperCase()}
             onChange={(e) => onChange({ strokeColor: e.target.value })}
-            className="type-meta w-16 border-b border-transparent bg-transparent text-right text-[11px] text-foreground outline-none hover:border-hairline focus:border-[#C94F36]"
+            className="type-meta w-16 border-b border-transparent bg-transparent text-right text-[11px] text-foreground outline-none hover:border-hairline focus:border-brand"
           />
         </div>
 
@@ -129,9 +129,9 @@ export function PenPropertiesSection({
                 onClick={() => onChange({ strokeColor: c })}
                 style={{ backgroundColor: c }}
                 className={cn(
-                  "size-[18px] shrink-0 rounded-full transition-transform hover:scale-105 outline-none focus-visible:ring-2 focus-visible:ring-[#C94F36]",
+                  "size-[18px] shrink-0 rounded-full transition-transform hover:scale-105 outline-none focus-visible:ring-2 focus-visible:ring-brand",
                   active
-                    ? "ring-2 ring-[#C94F36] ring-offset-1 ring-offset-surface"
+                    ? "ring-2 ring-brand ring-offset-1 ring-offset-surface"
                     : "ring-1 ring-black/10 dark:ring-white/15",
                 )}
               />
@@ -150,7 +150,7 @@ export function PenPropertiesSection({
           max={100}
           value={normalizedOpacity}
           onChange={(e) => onChange({ opacity: clampPenOpacity(Number(e.target.value)) })}
-          className="h-1 flex-1 cursor-pointer accent-[#C94F36]"
+          className="h-1 flex-1 cursor-pointer accent-[var(--accent-blue)]"
         />
         <span className="type-meta w-8 text-right text-muted-foreground tabular-nums">
           {normalizedOpacity}%

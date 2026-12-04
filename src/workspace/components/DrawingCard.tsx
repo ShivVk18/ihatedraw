@@ -13,6 +13,7 @@ import { dragSourceProps } from "../dnd";
 import { InlineRename } from "./InlineRename";
 import { ItemContextMenuContent, ItemDropdownContent, useItemKeyboard } from "./ItemMenu";
 import { FolderGlyph, absoluteTime, relativeTime } from "./primitives";
+import { StatusChip } from "@/components/ui/status-chip";
 
 /** Rendered preview of a drawing, or a quiet "blank sheet" when there is none yet. */
 export function Thumbnail({ url, className, padded = true }: { url: string | null; className?: string; padded?: boolean }) {
@@ -34,7 +35,7 @@ export function Thumbnail({ url, className, padded = true }: { url: string | nul
         />
       ) : (
         <div className="absolute inset-0 grid place-items-center">
-          <span className="rounded-full bg-surface/80 px-2 py-0.5 text-[11px] text-faint ring-1 ring-hairline">Blank canvas</span>
+          <span className="rounded-full bg-panel px-2.5 py-0.5 font-mono text-[11px] text-ink-3 ring-1 ring-line">blank canvas</span>
         </div>
       )}
     </div>
@@ -122,9 +123,8 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
           {...dragSourceProps(item)}
           draggable={!renaming}
           className={cn(
-            "group/card relative flex flex-col overflow-hidden rounded-lg bg-surface shadow-card ring-1 ring-hairline outline-none",
-            "transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-lift",
-            "focus-visible:ring-2 focus-visible:ring-ring",
+            "group/card relative flex flex-col overflow-hidden rounded-[18px] border border-line bg-panel shadow-card",
+            "transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-px hover:shadow-lift",
           )}
         >
           <Thumbnail url={drawing.thumbnailUrl} className="aspect-[16/10] border-b border-hairline" />
@@ -159,6 +159,99 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
               </div>
             </div>
             <MoreButton item={item} surface={surface} className="-mr-1" />
+          </div>
+        </Link>
+      </ContextMenuTrigger>
+      <ItemContextMenuContent item={item} surface={surface} />
+    </ContextMenu>
+  );
+}
+
+/** Mini canvas (dot grid + the real thumbnail, or placeholder cards) beside a mini doc. */
+function BoardThumb({ url }: { url: string | null }) {
+  return (
+    <div className="flex aspect-[16/10] overflow-hidden rounded-[14px] border border-line bg-panel">
+      <div className="dot-grid relative flex-[0_0_62%] overflow-hidden border-r border-line [background-size:12px_12px]">
+        {url ? (
+          // eslint-disable-next-line @next/next/no-img-element -- versioned API image, no optimisation needed
+          <img
+            src={url}
+            alt=""
+            draggable={false}
+            loading="lazy"
+            className="absolute inset-0 size-full object-contain p-3 transition-transform duration-200 ease-out group-hover/card:scale-[1.02] dark:[filter:invert(91%)_hue-rotate(180deg)]"
+          />
+        ) : (
+          <div aria-hidden className="absolute inset-0">
+            <span className="absolute top-[18%] left-[12%] h-[18%] w-[30%] rounded-[5px] border border-line bg-panel shadow-card" />
+            <span className="hatch absolute top-[18%] left-[54%] h-[18%] w-[32%] rounded-[5px]" />
+            <span className="absolute top-[58%] left-[30%] h-[18%] w-[34%] rounded-[5px] border border-line bg-panel shadow-card" />
+          </div>
+        )}
+      </div>
+      <div aria-hidden className="flex flex-1 flex-col gap-1.5 bg-panel p-3">
+        <span className="h-1.5 w-3/4 rounded-full bg-line-strong" />
+        <span className="mt-1 h-1 w-full rounded-full bg-muted-bg" />
+        <span className="h-1 w-5/6 rounded-full bg-muted-bg" />
+        <span className="h-1 w-full rounded-full bg-muted-bg" />
+        <span className="mt-1 h-1 w-2/3 rounded-full bg-brand-soft" />
+        <span className="h-1 w-4/5 rounded-full bg-muted-bg" />
+      </div>
+    </div>
+  );
+}
+
+/** Dashboard card: mini canvas + mini doc, title, spec status and recency. */
+export function BoardCard({ id, surface = "recent" }: { id: string; surface?: Surface }) {
+  const drawing = useWorkspace((s) => s.drawings[id]);
+  const renaming = useIsRenaming(id, surface);
+  const setRenaming = useUi((s) => s.setRenaming);
+  const actions = useWorkspaceActions();
+  const item = { kind: "drawing", id } as const;
+  const onKey = useItemKeyboard(item, surface);
+  if (!drawing) return null;
+  const hasSpec = Boolean(drawing.thumbnailUrl);
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <Link
+          href={drawingHref(id)}
+          onKeyDown={onKey}
+          {...dragSourceProps(item)}
+          draggable={!renaming}
+          className="group/card relative flex flex-col gap-3 rounded-[20px] border border-line bg-panel p-2.5 shadow-card transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-px hover:shadow-lift"
+        >
+          <BoardThumb url={drawing.thumbnailUrl} />
+          <div className="flex items-start gap-1 px-1.5 pb-1">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
+                {renaming ? (
+                  <InlineRename
+                    value={drawing.title}
+                    onCommit={(v) => {
+                      setRenaming(null);
+                      void actions.rename("drawing", id, v);
+                    }}
+                    onCancel={() => setRenaming(null)}
+                  />
+                ) : (
+                  <span className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{drawing.title}</span>
+                )}
+                <StatusChip tone={hasSpec ? "synced" : "none"} className="h-5 px-2 text-[10.5px]">
+                  {hasSpec ? "synced" : "no spec"}
+                </StatusChip>
+              </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="mt-1 font-mono text-[11.5px] text-ink-3">
+                    {hasSpec ? "Board + spec" : "Board"} · {relativeTime(drawing.updatedAt)}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>{absoluteTime(drawing.updatedAt)}</TooltipContent>
+              </Tooltip>
+            </div>
+            <MoreButton item={item} surface={surface} className="-mr-1 rounded-full" />
           </div>
         </Link>
       </ContextMenuTrigger>

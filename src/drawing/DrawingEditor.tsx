@@ -49,6 +49,8 @@ import { useBYOKStore } from "@/ai/key-store";
 import type { AIGenerationMode } from "@/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@/collab/yjs-room";
 import { LiveCursors } from "@/collab/LiveCursors";
+import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
+import { cn } from "@/lib/utils";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -72,11 +74,20 @@ export interface DrawingEditorHandle {
 
 export type CanvasMode = "canvas" | "board" | "slides";
 
+/** Which panels the board shows: canvas only, canvas + spec doc, or spec doc only. */
+export type BoardView = "canvas" | "split" | "doc";
+
 export interface DrawingEditorProps {
   drawing: DrawingDTO;
   initialFiles: BinaryFiles | BinaryFileData[];
   theme: "light" | "dark";
   canvasMode?: CanvasMode;
+  view?: BoardView;
+  /** Last saved time, shown in the spec doc meta line. */
+  updatedAt?: string;
+  saving?: boolean;
+  /** Prefills the AI panel once on mount (e.g. a prompt sent from Home). */
+  initialAiPrompt?: string;
   readOnly?: boolean;
   historyOpen?: boolean;
   onCloseHistory?: () => void;
@@ -102,6 +113,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       initialFiles,
       theme,
       canvasMode = "canvas",
+      view = "split",
+      updatedAt,
+      saving = false,
+      initialAiPrompt,
       readOnly = false,
       historyOpen = false,
       onCloseHistory,
@@ -133,7 +148,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
     const [activeTool, setActiveTool] = useState<string>("selection");
     const [penStrokeWidth, setPenStrokeWidth] = useState<number>(2);
-    const [penStrokeColor, setPenStrokeColor] = useState<string>("#2B2A28");
+    const [penStrokeColor, setPenStrokeColor] = useState<string>("#16181D");
     const [penOpacity, setPenOpacity] = useState<number>(100);
     const [zoom, setZoom] = useState<number>(1);
     const [viewport, setViewport] = useState<{ scrollX: number; scrollY: number; zoom: number }>({
@@ -144,8 +159,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [gridStyle, setGridStyle] = useState<GridStyle>("dots");
-    const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(undefined);
-    const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(undefined);
+    const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(initialAiPrompt ? "diagram" : undefined);
+    const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(initialAiPrompt);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
     const [, setCommandStatus] = useState<CommandExecutionResult | null>(null);
     const lastAiElementIdsRef = useRef<string[]>([]);
@@ -365,7 +380,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         // Default to neutral graphite stroke on warm drafting paper.
         appState: {
           viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
-          currentItemStrokeColor: "#262421",
+          currentItemStrokeColor: "#16181D",
           currentItemRoughness: 0,
           currentItemFontFamily: 2,
           ...(drawing.sceneData.appState as Partial<AppState>),
@@ -897,15 +912,57 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [canvasElements, selectedIds],
     );
 
+    const agentBusy = aiCursor.visible;
+    const spec = useSpecState(canvasElements, selectedIds, agentBusy);
+
+    /** Doc → canvas: select the linked card and bring it into view. */
+    const handleFocusSection = useCallback((id: string) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const el = ex.getSceneElements().find((e) => e.id === id && !e.isDeleted);
+      if (!el) return;
+      ex.updateScene({ appState: { selectedElementIds: { [id]: true } } });
+      ex.scrollToContent([el], { fitToContent: false, animate: true });
+    }, []);
+
+    const mentions = useMemo(
+      () =>
+        selectedElements
+          .map((el) => spec.sections.get(el.id) ?? (el.containerId ? spec.sections.get(el.containerId) : undefined))
+          .filter((sec, i, arr): sec is NonNullable<typeof sec> => Boolean(sec) && arr.indexOf(sec) === i)
+          .map((sec) => ({ id: sec.id, label: sec.title })),
+      [selectedElements, spec.sections],
+    );
+
+    const handleRemoveMention = useCallback((id: string) => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      const sel = { ...(ex.getAppState().selectedElementIds ?? {}) };
+      for (const el of ex.getSceneElements()) {
+        if (el.id === id || el.containerId === id) delete sel[el.id];
+      }
+      ex.updateScene({ appState: { selectedElementIds: sel } });
+    }, []);
+
     const cycleGrid = useCallback(() => {
       const order: GridStyle[] = ["dots", "crosshair", "lines", "none"];
       setGridStyle((prev) => order[(order.indexOf(prev) + 1) % order.length]);
     }, []);
 
     return (
-      <div className="relative flex h-full w-full overflow-hidden bg-background" data-mode={canvasMode}>
+      <div
+        className="flex h-full w-full flex-col gap-3 max-lg:h-auto lg:flex-row"
+        data-mode={canvasMode}
+        data-view={view}
+      >
         <div
-          className="relative min-w-0 flex-1 h-full"
+          aria-hidden={view === "doc" || undefined}
+          className={cn(
+            "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
+            "max-lg:h-[68dvh] max-lg:shrink-0 lg:h-full",
+            view === "doc" ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0" : "opacity-100 lg:flex-[1_1_0px]",
+          )}
+          inert={view === "doc"}
           onPointerMove={(e) => {
             if (!collabRef.current) return;
             const rect = e.currentTarget.getBoundingClientRect();
@@ -928,6 +985,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             gridStyle={gridStyle}
             viewModeEnabled={readOnly}
           />
+
+          <CanvasSectionTags elements={canvasElements} spec={spec} viewport={viewport} />
 
           <LeftToolbar
             activeTool={activeTool}
@@ -1009,6 +1068,9 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
           {!readOnly && (
             <AskSketchAIBar
+              mentions={mentions}
+              onRemoveMention={handleRemoveMention}
+              busy={agentBusy}
               hasSelection={selectedElements.length > 0}
               onOpenPalette={() => setAiPaletteOpen(true)}
               onQuickAction={(mode, presetPrompt) => {
@@ -1018,7 +1080,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
               }}
             />
           )}
-        </div>
 
         <RightInspector
           selectedElements={selectedElements}
@@ -1063,6 +1124,30 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           }}
           onClose={() => onCloseHistory?.()}
         />
+        </div>
+
+        <div
+          aria-hidden={view === "canvas" || undefined}
+          inert={view === "canvas"}
+          className={cn(
+            "min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-panel transition-[flex-grow,flex-basis,opacity] duration-200 ease-out",
+            view === "canvas"
+              ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0"
+              : view === "doc"
+                ? "opacity-100 lg:flex-[1_1_0px]"
+                : "opacity-100 lg:flex-[0_0_420px] xl:flex-[0_0_440px]",
+          )}
+        >
+          <SpecDocPanel
+            title={drawing.title}
+            updatedAt={updatedAt}
+            saving={saving}
+            spec={spec}
+            agentBusy={agentBusy}
+            onFocusSection={handleFocusSection}
+            className={cn("h-full max-lg:max-h-[80dvh]", view === "doc" && "mx-auto max-w-[760px]")}
+          />
+        </div>
       </div>
     );
   },

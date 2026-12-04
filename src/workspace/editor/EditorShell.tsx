@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   ArrowLeft,
-  Check,
   Clock,
   CloudOff,
   Copy,
@@ -30,6 +29,7 @@ import {
   Pencil,
   RefreshCw,
   RotateCcw,
+  Share2,
   Star,
   Sun,
   Trash2,
@@ -55,12 +55,16 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Avatar } from "@/components/ui/agent-pill";
 import { cn } from "@/lib/utils";
 import { ApiError, api } from "@/lib/api-client";
 import { notify, notifyError } from "@/lib/notifications";
 import { NAME_MAX, type DrawingDTO } from "@/lib/contracts";
 import type { BinaryFileData } from "@/drawing/canvas-types";
-import { DrawingEditor, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
+import { DrawingEditor, type BoardView, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
+import { ShareDialog } from "@/collab/ShareDialog";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
 import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
@@ -68,7 +72,10 @@ import type { AwarenessPeer } from "@/collab/yjs-room";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, useWorkspaceActions } from "../actions";
-import { Breadcrumbs, EmptyArt, EmptyState, Kbd, LogoMark, relativeTime } from "../components/primitives";
+import { EmptyArt, EmptyState, Kbd, LogoTile, relativeTime } from "../components/primitives";
+
+/** sessionStorage key prefix for a prompt handed over from the Home composer. */
+export const PENDING_PROMPT_PREFIX = "sketchai:pending-prompt:";
 
 type LoadResult =
   | { state: "loading" }
@@ -77,42 +84,48 @@ type LoadResult =
 
 /* ------------------------------------------------------------ Save state */
 
-function SaveIndicator({ status, updatedAt, onRetry, compact = false }: { status: SaveStatus; updatedAt?: string; onRetry: () => void; compact?: boolean }) {
-  const base = "flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] whitespace-nowrap";
+function SaveIndicator({ status, updatedAt, onRetry }: { status: SaveStatus; updatedAt?: string; onRetry: () => void; compact?: boolean }) {
   switch (status) {
     case "saved":
       return (
-        <span className={cn(base, "text-muted-foreground")} role="status" title={updatedAt ? `Last saved ${relativeTime(updatedAt)}` : undefined}>
-          <Check className="size-3.5 text-success" /> {compact ? "" : "Saved"}
-          {compact && <span className="sr-only">Saved</span>}
-        </span>
+        <StatusChip tone="synced" role="status" title={updatedAt ? `Last saved ${relativeTime(updatedAt)}` : undefined}>
+          synced
+        </StatusChip>
       );
     case "dirty":
       return (
-        <span className={cn(base, "text-muted-foreground")} role="status">
-          <span className="size-1.5 rounded-full bg-warning" /> {compact ? <span className="sr-only">Unsaved</span> : "Unsaved"}
-        </span>
+        <StatusChip tone="changed" role="status">
+          unsaved
+        </StatusChip>
       );
     case "saving":
       return (
-        <span className={cn(base, "text-muted-foreground")} role="status">
-          <Loader2 className="size-3.5 animate-spin" /> {compact ? <span className="sr-only">Saving…</span> : "Saving…"}
-        </span>
+        <StatusChip tone="changed" role="status" dot={false}>
+          <Loader2 className="size-3 animate-spin" /> saving
+        </StatusChip>
       );
     case "error":
       return (
-        <button type="button" onClick={onRetry} className={cn(base, "text-destructive hover:bg-destructive/10")} role="status">
-          <CloudOff className="size-3.5" /> Save failed · Retry
+        <button type="button" onClick={onRetry} role="status" className="rounded-full">
+          <StatusChip tone="error" dot={false}>
+            <CloudOff className="size-3" /> save failed · retry
+          </StatusChip>
         </button>
       );
     case "conflict":
       return (
-        <span className={cn(base, "text-destructive")} role="status">
-          <AlertTriangle className="size-3.5" /> Conflict
-        </span>
+        <StatusChip tone="error" role="status" dot={false}>
+          <AlertTriangle className="size-3" /> conflict
+        </StatusChip>
       );
   }
 }
+
+const VIEW_OPTIONS = [
+  { value: "canvas", label: "Canvas" },
+  { value: "split", label: "Split" },
+  { value: "doc", label: "Spec doc" },
+] as const satisfies readonly { value: BoardView; label: string }[];
 
 /* ------------------------------------------------------------------ Title */
 
@@ -140,7 +153,7 @@ function TitleEditor({ value, onCommit, onCancel }: { value: string; onCommit: (
         if (e.key === "Escape") finish(false);
       }}
       style={{ width: `${Math.min(Math.max(draft.length, 8) + 2, 48)}ch` }}
-      className="h-7 max-w-[50vw] rounded-md bg-surface px-1.5 text-[13.5px] font-medium outline-none ring-2 ring-ring/60"
+      className="h-7 max-w-[40vw] rounded-[8px] bg-panel px-1.5 font-mono text-[12.5px] text-ink outline-none ring-2 ring-brand"
     />
   );
 }
@@ -161,7 +174,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const canvasMode: CanvasMode = "canvas";
-  const [, setPeers] = useState<AwarenessPeer[]>([]);
+  const [view, setView] = useState<BoardView>("split");
+  const [shareOpen, setShareOpen] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<string | undefined>(undefined);
+  const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -169,6 +185,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const pathname = usePathname();
   const meta = useWorkspace((s) => s.drawings[drawingId]);
   const patchDrawing = useWorkspace((s) => s.patchDrawing);
+  const workspaceName = useWorkspace((s) => s.settings.workspaceName);
   const { setMoveTarget } = useUi.getState();
 
   // Load scene + binary files.
@@ -225,6 +242,16 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         } else {
           const notFound = err instanceof ApiError && err.status === 404;
           value = { state: "error", notFound, message: err instanceof Error ? err.message : "Failed to load" };
+        }
+      }
+      if (!cancelled && value.state === "ready") {
+        // A prompt sent from the Home composer opens the agent panel prefilled.
+        const key = `${PENDING_PROMPT_PREFIX}${drawingId}`;
+        const pending = sessionStorage.getItem(key);
+        if (pending) {
+          sessionStorage.removeItem(key);
+          setPendingPrompt(pending);
+          setAiOpen(true);
         }
       }
       if (!cancelled) setResult({ key: loadKey, value });
@@ -291,6 +318,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const folderId = meta?.folderId ?? (load.state === "ready" ? load.drawing.folderId : null);
   const isFavorite = meta?.isFavorite ?? false;
   const visibility = meta?.visibility ?? (load.state === "ready" ? load.drawing.visibility ?? "PRIVATE" : "PRIVATE");
+  const folderName = useWorkspace((s) => (folderId ? s.folders[folderId]?.name : undefined));
 
   useEffect(() => {
     if (title) document.title = `${title} · SketchAI`;
@@ -318,59 +346,59 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const ready = load.state === "ready";
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
+    <div className="flex h-dvh flex-col overflow-hidden bg-app">
       {!focusMode && (
-        <header className="relative z-10 flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-surface px-2.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        <header className="relative z-10 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2.5 px-4 py-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace">
-                  <Link href={folderHref(folderId)}>
-                    <ArrowLeft className="size-3.5" />
-                  </Link>
-                </Button>
+                <Link
+                  href={folderHref(folderId)}
+                  aria-label={folderId ? "Back to folder" : "Back to workspace"}
+                  className="grid size-9 shrink-0 place-items-center rounded-full text-ink-3 transition-colors duration-150 hover:bg-panel hover:text-ink"
+                >
+                  <ArrowLeft className="size-4" strokeWidth={1.75} />
+                </Link>
               </TooltipTrigger>
               <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
             </Tooltip>
-            <Link
-              href="/"
-              aria-label="SketchAI Home"
-              className="hidden items-center gap-1.5 rounded px-1 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:inline-flex"
-            >
-              <LogoMark className="size-4.5 text-brand" />
-              <span className="text-[13px] font-semibold tracking-tight text-foreground">SketchAI</span>
+            <Link href="/" aria-label="SketchAI home" className="shrink-0 rounded-[12px] max-sm:hidden">
+              <LogoTile withWordmark={false} className="lg:hidden" />
+              <LogoTile className="max-lg:hidden" />
             </Link>
-            <span aria-hidden className="mx-0.5 hidden h-3.5 w-px bg-hairline sm:block" />
 
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1 font-mono text-[12.5px] text-ink-3">
               {ready ? (
-                <Breadcrumbs
-                  folderId={folderId}
-                  className="min-w-0 max-md:[&_li:not(:nth-last-child(-n+1))]:hidden"
-                  current={
-                    renaming ? (
-                      <TitleEditor
-                        value={title}
-                        onCommit={(v) => {
-                          setRenaming(false);
-                          void actions.rename("drawing", drawingId, v);
-                        }}
-                        onCancel={() => setRenaming(false)}
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        title="Rename"
-                        onClick={() => setRenaming(true)}
-                        className="-mx-1 max-w-[28vw] truncate rounded px-1.5 py-0.5 font-editorial text-[19px] leading-none font-normal tracking-tight text-foreground outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {title}
-                      </button>
-                    )
-                  }
-                />
+                <>
+                  <Link
+                    href={folderHref(folderId)}
+                    className="max-w-[14vw] shrink-0 truncate rounded-[6px] px-1 transition-colors hover:text-ink max-md:hidden"
+                  >
+                    {(folderName ?? workspaceName).toLowerCase()}
+                  </Link>
+                  <span aria-hidden className="text-ink-4 max-md:hidden">/</span>
+                  {renaming ? (
+                    <TitleEditor
+                      value={title}
+                      onCommit={(v) => {
+                        setRenaming(false);
+                        void actions.rename("drawing", drawingId, v);
+                      }}
+                      onCancel={() => setRenaming(false)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      title="Rename"
+                      onClick={() => setRenaming(true)}
+                      className="min-w-0 truncate rounded-[6px] px-1 text-ink transition-colors hover:bg-panel"
+                    >
+                      {title.toLowerCase()}
+                    </button>
+                  )}
+                </>
               ) : (
-                <div className="h-3.5 w-44 animate-pulse rounded bg-sunken" />
+                <div className="h-3.5 w-44 animate-pulse rounded-full bg-muted-bg" />
               )}
               {ready && meta && (
                 <button
@@ -378,38 +406,63 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
                   aria-pressed={isFavorite}
                   onClick={() => void actions.toggleFavorite(drawingId)}
-                  className="grid size-6 shrink-0 place-items-center rounded outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring"
+                  className="grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-panel"
                 >
-                  <Star className={cn("size-3 transition-transform", isFavorite ? "fill-warning text-warning" : "text-faint")} />
+                  <Star className={cn("size-3.5", isFavorite ? "fill-warning text-warning" : "text-ink-4")} strokeWidth={1.75} />
                 </button>
               )}
             </div>
+            {ready && <SaveIndicator status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />}
           </div>
 
           {ready && (
-            <div className="flex flex-1 shrink-0 items-center justify-end gap-1.5">
-              <SaveIndicator compact status={status} updatedAt={meta?.updatedAt} onRetry={() => void editorRef.current?.retry()} />
+            <SegmentedControl
+              label="Board view"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={setView}
+              className="max-lg:order-last max-lg:mx-auto"
+            />
+          )}
+
+          {ready && (
+            <div className="flex shrink-0 items-center justify-end gap-2 lg:min-w-0">
+              <div className="mr-1 flex items-center -space-x-1.5 max-sm:hidden" aria-label="People on this board">
+                <Avatar name={workspaceName ? `${workspaceName} (you)` : "You"} />
+                {peers.slice(0, 3).map((p) => (
+                  <Avatar key={p.clientId} name={p.name} />
+                ))}
+                <Avatar name="AI agent" agent />
+              </div>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant={historyOpen ? "secondary" : "ghost"}
-                    size="icon-sm"
+                  <button
+                    type="button"
                     aria-label="Visual history"
+                    aria-pressed={historyOpen}
                     onClick={() => setHistoryOpen((v) => !v)}
+                    className={cn(
+                      "grid size-9 place-items-center rounded-full transition-colors duration-150 max-sm:hidden",
+                      historyOpen ? "bg-ink text-panel" : "text-ink-3 hover:bg-panel hover:text-ink",
+                    )}
                   >
-                    <Clock className="size-3.5" />
-                  </Button>
+                    <Clock className="size-4" strokeWidth={1.75} />
+                  </button>
                 </TooltipTrigger>
                 <TooltipContent>Visual history</TooltipContent>
               </Tooltip>
               <DropdownMenu open={exportOpen} onOpenChange={setExportOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="brand" size="sm" aria-label="Export">
-                    <Download /> <span className="max-sm:hidden">Export</span>
-                  </Button>
+                  <button
+                    type="button"
+                    aria-label="Export"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                  >
+                    <Download className="size-4" strokeWidth={1.75} /> <span className="max-sm:hidden">Export</span>
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">Download as</DropdownMenuLabel>
+                  <DropdownMenuLabel className="font-mono text-[11px] font-medium text-muted-foreground">Download as</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={() => void doExport("png")}>
                     <ImageIcon /> PNG image
                   </DropdownMenuItem>
@@ -417,15 +470,27 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                     <ImageIcon /> SVG image
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void doExport("json")}>
-                    <FileJson /> Excalidraw file (.excalidraw)
+                    <FileJson /> Scene file (.json)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              <button
+                type="button"
+                onClick={() => setShareOpen(true)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-brand-ink"
+              >
+                <Share2 className="size-4 sm:hidden" strokeWidth={1.75} />
+                <span className="max-sm:sr-only">Share</span>
+              </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" aria-label="More actions">
-                    <MoreHorizontal />
-                  </Button>
+                  <button
+                    type="button"
+                    aria-label="More actions"
+                    className="grid size-9 place-items-center rounded-full text-ink-3 transition-colors duration-150 hover:bg-panel hover:text-ink"
+                  >
+                    <MoreHorizontal className="size-4" strokeWidth={1.75} />
+                  </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem onSelect={() => setRenaming(true)}>
@@ -441,6 +506,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setMoveTarget({ kind: "drawing", id: drawingId })}>
                     <FolderInput /> Move to…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setHistoryOpen((v) => !v)}>
+                    <Clock /> Visual history
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onSelect={() => setFocusMode(true)}>
@@ -467,7 +535,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       )}
 
       {ready && inTrash && (
-        <div className="flex shrink-0 items-center justify-center gap-3 border-b border-hairline bg-brand-soft px-4 py-2 text-[13px] text-brand-ink">
+        <div className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-3 rounded-full bg-changed px-4 py-2 text-[13px] text-changed-ink">
           <Trash2 className="size-4" /> This drawing is in the trash. Changes are still saved.
           <Button size="xs" variant="outline" onClick={() => void restore()}>
             <RotateCcw /> Restore
@@ -475,10 +543,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1">
+      <div className={cn("relative min-h-0 flex-1 px-3 pb-3 max-lg:overflow-y-auto", focusMode && "pt-3")}>
         {load.state === "loading" && (
-          <div className="paper-dots absolute inset-0 grid place-items-center">
-            <span className="flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[13px] text-muted-foreground shadow-card ring-1 ring-hairline">
+          <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-line">
+            <span className="flex items-center gap-2 rounded-full bg-panel px-3.5 py-1.5 font-mono text-[12px] text-ink-3 shadow-card">
               <Loader2 className="size-3.5 animate-spin" /> Opening drawing…
             </span>
           </div>
@@ -509,6 +577,10 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
             canvasMode={canvasMode}
+            view={view}
+            initialAiPrompt={pendingPrompt}
+            updatedAt={meta?.updatedAt}
+            saving={status === "saving"}
             historyOpen={historyOpen}
             onCloseHistory={() => setHistoryOpen(false)}
             commentsOpen={commentsOpen}
@@ -525,11 +597,16 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         )}
 
         {/* Contextual: shown only on an empty canvas, never blocks drawing. */}
-        {ready && empty && (
-          <div className="pointer-events-none absolute inset-x-0 top-[38%] z-[3] flex justify-center px-6 animate-in fade-in-0 duration-500">
+        {ready && empty && view !== "doc" && (
+          <div
+            className={cn(
+              "pointer-events-none absolute top-[30%] left-3 z-[3] flex justify-center px-6 animate-in fade-in-0 duration-500 max-lg:right-3",
+              view === "split" ? "lg:right-[444px] xl:right-[464px]" : "right-3",
+            )}
+          >
             <div className="max-w-sm text-center">
-              <div className="font-display text-[15px] font-semibold text-foreground/80">A blank canvas</div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+              <div className="text-[16px] font-semibold tracking-[-0.01em] text-ink">A blank canvas</div>
+              <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-3">
                 Pick a tool on the left, or press <Kbd>R</Kbd> rectangle, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> for AI Create.
               </p>
             </div>
@@ -538,7 +615,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
         {/* Focus mode: the chrome collapses into one floating pill. */}
         {ready && focusMode && (
-          <div className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full bg-surface py-1 pr-1 pl-1 shadow-float ring-1 ring-hairline animate-in fade-in-0 slide-in-from-bottom-2">
+          <div className="absolute bottom-24 left-7 z-10 flex items-center gap-1.5 rounded-full border border-line bg-panel py-1 pr-1 pl-1 shadow-lift animate-in fade-in-0 slide-in-from-bottom-2">
             <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace" className="rounded-full">
               <Link href={folderHref(folderId)}>
                 <ArrowLeft />
@@ -557,6 +634,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           </div>
         )}
       </div>
+
+      {ready && <ShareDialog open={shareOpen} drawingId={drawingId} onOpenChange={setShareOpen} onVisibilityChange={(v) => patchDrawing({ id: drawingId, visibility: v })} />}
 
       <AlertDialog open={status === "conflict"}>
         <AlertDialogContent>

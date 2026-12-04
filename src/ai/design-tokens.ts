@@ -1,18 +1,18 @@
 import type { AINode } from "./schema";
 
 export const SKETCH_PALETTE = {
-  canvas: "#FAF9F6",
-  primaryText: "#252824",
+  canvas: "#F8F8FA",
+  primaryText: "#16181D",
   nodeBg: "#FFFFFF",
-  nodeBorder: "#B8B5AD",
-  connector: "#68665F",
-  secondaryLabel: "#77746D",
-  decisionBg: "#FFF1D6",
-  successBg: "#E5F1EC",
-  errorBg: "#FCE9E5",
-  aiAccent: "#C94F36",
-  groupBg: "#F4F2EC",
-  groupBorder: "#C5C2B8",
+  nodeBorder: "#DADCE2",
+  connector: "#B4BDD8",
+  secondaryLabel: "#5B5F69",
+  decisionBg: "#FFF6EC",
+  successBg: "#E3F7EA",
+  errorBg: "#FDECEE",
+  aiAccent: "#2F5BFF",
+  groupBg: "#F7F7F9",
+  groupBorder: "#E1E2E7",
 } as const;
 
 /**

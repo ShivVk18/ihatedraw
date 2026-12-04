@@ -10,13 +10,31 @@ export function fontStackForFamily(fontFamily?: number): string {
     case 1:
       return 'var(--font-kalam), "Kalam", "Caveat", "Comic Sans MS", cursive, sans-serif';
     case 3:
-      return '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+      return 'var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     case 5:
-      return '"Instrument Serif", Georgia, "Times New Roman", serif';
+      return 'var(--font-instrument-serif), "Instrument Serif", Georgia, "Times New Roman", serif';
     case 2:
     default:
-      return '"Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      return 'var(--font-inter-tight), "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
   }
+}
+
+/** Sticky note outline: 6px top-left corner, 16px elsewhere. */
+export function stickyPath(x: number, y: number, w: number, h: number): string {
+  const r = Math.max(0, Math.min(16, w / 2, h / 2));
+  const t = Math.max(0, Math.min(6, w / 2, h / 2));
+  return [
+    `M ${x + t} ${y}`,
+    `H ${x + w - r}`,
+    `Q ${x + w} ${y} ${x + w} ${y + r}`,
+    `V ${y + h - r}`,
+    `Q ${x + w} ${y + h} ${x + w - r} ${y + h}`,
+    `H ${x + r}`,
+    `Q ${x} ${y + h} ${x} ${y + h - r}`,
+    `V ${y + t}`,
+    `Q ${x} ${y} ${x + t} ${y}`,
+    "Z",
+  ].join(" ");
 }
 
 export function strokeDashArrayForStyle(style: StrokeStyle | undefined, width: number): string | undefined {
@@ -168,7 +186,7 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
   let inner = "";
 
   if (el.type === "rectangle") {
-    const r = el.roundness ? Math.min(12, Math.min(el.width, el.height) / 4) : 0;
+    const r = el.roundness ? Math.min(16, Math.min(el.width, el.height) / 4) : 0;
     inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
   } else if (el.type === "squircle") {
     const r = Math.min(32, Math.min(el.width, el.height) * 0.28);
@@ -177,14 +195,9 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
     const r = Math.min(el.width, el.height) / 2;
     inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
   } else if (el.type === "sticky") {
-    const fold = Math.min(16, el.width * 0.16, el.height * 0.16);
-    const noteBg = el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : "#FEF3C7";
-    const noteStroke = el.strokeColor || "#D97706";
-    const d = `M ${el.x} ${el.y} H ${el.x + el.width - fold} L ${el.x + el.width} ${el.y + fold} V ${el.y + el.height} H ${el.x} Z`;
-    const foldPath = `M ${el.x + el.width - fold} ${el.y} V ${el.y + fold} H ${el.x + el.width}`;
-    inner =
-      `<path d="${d}" fill="${escapeXml(noteBg)}" stroke="${escapeXml(noteStroke)}" stroke-width="${sw}" stroke-linejoin="round" />` +
-      `<path d="${foldPath}" fill="none" stroke="${escapeXml(noteStroke)}" stroke-width="${Math.max(1, sw * 0.75)}" stroke-linejoin="round" />`;
+    const noteBg = el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : "#FFFBD9";
+    const noteStroke = el.strokeColor || "#EFE3A0";
+    inner = `<path d="${stickyPath(el.x, el.y, el.width, el.height)}" fill="${escapeXml(noteBg)}" stroke="${escapeXml(noteStroke)}" stroke-width="${Math.min(sw, 1.5)}" stroke-linejoin="round" />`;
   } else if (el.type === "frame") {
     const label = el.name ? escapeXml(el.name) : "Frame";
     inner =
