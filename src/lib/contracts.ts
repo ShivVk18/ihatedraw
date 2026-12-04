@@ -19,7 +19,7 @@ const id = z.string().min(1).max(64);
  * Scene
  * ------------------------------------------------------------------------- */
 
-/** Persisted Excalidraw scene, minus binary files (stored separately). */
+/** Persisted canvas scene, minus binary files (stored separately). */
 export const sceneDataSchema = z.object({
   elements: z.array(
     z.looseObject({ id: z.string(), type: z.string() }),

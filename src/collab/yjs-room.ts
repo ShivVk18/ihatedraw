@@ -3,7 +3,7 @@
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 
 export interface AwarenessPeer {
   clientId: number;
@@ -19,7 +19,7 @@ export interface CollabRoomOptions {
   token?: string | null;
   userName: string;
   userColor?: string;
-  onRemoteElements: (elements: ExcalidrawElement[]) => void;
+  onRemoteElements: (elements: CanvasElement[]) => void;
   onPeersChange: (peers: AwarenessPeer[]) => void;
   onConnectionChange?: (status: "connected" | "connecting" | "disconnected") => void;
 }
@@ -34,7 +34,7 @@ export function pickPeerColor(seed: string): string {
 
 export class YjsCollabRoom {
   readonly doc: Y.Doc;
-  readonly elementsMap: Y.Map<ExcalidrawElement>;
+  readonly elementsMap: Y.Map<CanvasElement>;
   readonly undoManager: Y.UndoManager;
   private readonly idb: IndexeddbPersistence | null;
   private readonly provider: HocuspocusProvider;
@@ -42,7 +42,7 @@ export class YjsCollabRoom {
 
   constructor(private readonly opts: CollabRoomOptions) {
     this.doc = new Y.Doc();
-    this.elementsMap = this.doc.getMap<ExcalidrawElement>("elements");
+    this.elementsMap = this.doc.getMap<CanvasElement>("elements");
     this.undoManager = new Y.UndoManager(this.elementsMap, {
       trackedOrigins: new Set(["local-canvas"]),
     });
@@ -105,7 +105,7 @@ export class YjsCollabRoom {
     });
   }
 
-  syncLocalElements(elements: readonly ExcalidrawElement[]): void {
+  syncLocalElements(elements: readonly CanvasElement[]): void {
     if (this.applyingRemote) return;
     this.doc.transact(() => {
       const seen = new Set<string>();

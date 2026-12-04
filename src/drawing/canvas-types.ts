@@ -108,9 +108,6 @@ export interface CanvasElement {
 
 export type NonDeleted<T extends CanvasElement> = T & { isDeleted: false };
 
-/** Compatibility alias during incremental migration. */
-export type ExcalidrawElement = CanvasElement;
-
 export interface BinaryFileData {
   id: FileId;
   mimeType: string;

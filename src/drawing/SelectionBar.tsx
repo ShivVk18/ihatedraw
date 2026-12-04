@@ -10,7 +10,7 @@ import {
   Trash2,
   Unlock,
 } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +22,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 export type AiContextAction = "edit" | "expand" | "restyle" | "explain";
 
 export interface SelectionBarProps {
-  selectedElements: readonly ExcalidrawElement[];
+  selectedElements: readonly CanvasElement[];
   onEditProperties: () => void;
   onDuplicateSelected: () => void;
   onReorderSelected: (direction: "forward" | "backward") => void;

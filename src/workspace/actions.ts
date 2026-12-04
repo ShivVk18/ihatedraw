@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { api, type FolderPatch } from "@/lib/api-client";
 import { notifyError, sanitizeErrorMessage } from "@/lib/notifications";
 import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES } from "@/lib/contracts";
-import { parseExcalidrawFile } from "@/drawing/io";
+import { parseDrawingFile } from "@/drawing/io";
 import { uploadNewFiles } from "@/drawing/files";
 import { useWorkspace } from "./store";
 import { useUi, type Surface } from "./ui-store";
@@ -240,7 +240,7 @@ export function useWorkspaceActions() {
           const toastId = toast.loading(`Importing ${file.name}…`);
           let createdId: string | null = null;
           try {
-            const parsed = await parseExcalidrawFile(file);
+            const parsed = await parseDrawingFile(file);
             const drawing = await ws().createDrawing(folderId, parsed.title, parsed.sceneData, true);
             createdId = drawing.id;
             await uploadNewFiles(drawing.id, parsed.files, new Set());

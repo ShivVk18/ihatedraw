@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";
@@ -20,10 +20,10 @@ export type AIStage =
   | "cancelled";
 
 export interface CompiledDiagramBatches {
-  nodeElements: ExcalidrawElement[];
-  connectorElements: ExcalidrawElement[];
-  labelElements: ExcalidrawElement[];
-  allElements: ExcalidrawElement[];
+  nodeElements: CanvasElement[];
+  connectorElements: CanvasElement[];
+  labelElements: CanvasElement[];
+  allElements: CanvasElement[];
 }
 
 interface PositionedNode extends LayoutNodeInput {
@@ -202,7 +202,7 @@ export function layoutDiagramNodes(
 }
 
 /**
- * Compiles a validated StructuredDiagram into staged, editable Excalidraw elements.
+ * Compiles a validated StructuredDiagram into staged, editable canvas elements.
  */
 export function compileStructuredDiagram(
   diagram: LayoutDiagramInput | StructuredDiagram,
@@ -226,9 +226,9 @@ export function compileStructuredDiagram(
   const exIdMap = new Map<string, string>();
   const shapeByExId = new Map<string, Record<string, unknown>>();
 
-  const nodeElements: ExcalidrawElement[] = [];
-  const labelElements: ExcalidrawElement[] = [];
-  const connectorElements: ExcalidrawElement[] = [];
+  const nodeElements: CanvasElement[] = [];
+  const labelElements: CanvasElement[] = [];
+  const connectorElements: CanvasElement[] = [];
 
   for (const node of positioned) {
     nodeMap.set(node.id, node);
@@ -248,7 +248,7 @@ export function compileStructuredDiagram(
         containerId: null,
         lineHeight: 1.25,
         autoResize: true,
-      } as unknown as ExcalidrawElement;
+      } as unknown as CanvasElement;
       labelElements.push(textEl);
       continue;
     }
@@ -267,7 +267,7 @@ export function compileStructuredDiagram(
       type: "text",
     });
     shapeByExId.set(shapeId, shapeEl);
-    nodeElements.push(shapeEl as unknown as ExcalidrawElement);
+    nodeElements.push(shapeEl as unknown as CanvasElement);
 
     const measured = measureNodeGeometry(node);
     const fullText =
@@ -298,7 +298,7 @@ export function compileStructuredDiagram(
       containerId: shapeId,
       lineHeight: measured.lineHeight,
       autoResize: false,
-    } as unknown as ExcalidrawElement;
+    } as unknown as CanvasElement;
     labelElements.push(textEl);
   }
 
@@ -426,10 +426,10 @@ export function compileStructuredDiagram(
         containerId: arrowId,
         lineHeight: 1.22,
         autoResize: false,
-      } as unknown as ExcalidrawElement);
+      } as unknown as CanvasElement);
     }
 
-    connectorElements.push(arrowEl as unknown as ExcalidrawElement);
+    connectorElements.push(arrowEl as unknown as CanvasElement);
   }
 
   return {
@@ -440,7 +440,7 @@ export function compileStructuredDiagram(
   };
 }
 
-export function summarizeElementsForAI(elements: readonly ExcalidrawElement[]): string {
+export function summarizeElementsForAI(elements: readonly CanvasElement[]): string {
   const visible = elements.filter((el) => !el.isDeleted);
   if (visible.length === 0) return "No elements selected.";
   return visible

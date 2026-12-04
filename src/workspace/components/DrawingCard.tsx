@@ -29,7 +29,7 @@ export function Thumbnail({ url, className, padded = true }: { url: string | nul
           className={cn(
             "absolute inset-0 size-full object-contain transition-transform duration-300 ease-out group-hover/card:scale-[1.015]",
             padded && "p-4",
-            // Thumbnails are rendered light; invert like Excalidraw does in dark mode.
+            // Thumbnails are rendered light; invert them in dark mode.
             "dark:[filter:invert(91%)_hue-rotate(180deg)]",
           )}
         />

@@ -1,14 +1,14 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { computeBoundaryOrthogonalRoute, layoutAndRouteWithElk } from "../elk-layout";
 import type { AIEdge, AINode } from "../schema";
 import { canvasCommandSchema, type CanvasCommand, type TargetQuery } from "./schema";
 import { getElementDisplayLabel, resolveTarget } from "./target-resolver";
 
 export interface CanvasSceneAdapter {
-  getElements: () => readonly ExcalidrawElement[];
+  getElements: () => readonly CanvasElement[];
   getSelectedIds: () => Record<string, boolean>;
   updateScene: (next: {
-    elements: ExcalidrawElement[];
+    elements: CanvasElement[];
     selectedIds?: Record<string, boolean>;
     captureUpdate?: "IMMEDIATELY" | "EVENTUALLY" | "NEVER";
   }) => void;
@@ -31,7 +31,7 @@ export interface CommandExecutionResult {
 }
 
 interface SceneSnapshot {
-  elements: ExcalidrawElement[];
+  elements: CanvasElement[];
   selectedIds: Record<string, boolean>;
   label: string;
 }
@@ -40,25 +40,25 @@ function makeCmdId(prefix: string): string {
   return `cmd_${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function cloneElement(el: ExcalidrawElement): ExcalidrawElement {
+function cloneElement(el: CanvasElement): CanvasElement {
   return {
     ...el,
     groupIds: el.groupIds ? [...el.groupIds] : [],
     boundElements: el.boundElements ? el.boundElements.map((b) => ({ ...b })) : null,
-  } as ExcalidrawElement;
+  } as CanvasElement;
 }
 
-function cloneElements(elements: readonly ExcalidrawElement[]): ExcalidrawElement[] {
+function cloneElements(elements: readonly CanvasElement[]): CanvasElement[] {
   return elements.map(cloneElement);
 }
 
-function bumpVersion(el: ExcalidrawElement): ExcalidrawElement {
+function bumpVersion(el: CanvasElement): CanvasElement {
   return {
     ...el,
     version: (el.version ?? 1) + 1,
     versionNonce: Math.floor(Math.random() * 2_000_000_000),
     updated: Date.now(),
-  } as ExcalidrawElement;
+  } as CanvasElement;
 }
 
 function baseShapeProps(
@@ -107,7 +107,7 @@ function createBoundTextElement(
   containerW: number,
   containerH: number,
   fontFamily = 1,
-): ExcalidrawElement {
+): CanvasElement {
   const lines = text.split("\n");
   const maxChars = Math.max(...lines.map((l) => l.length), 1);
   const textW = Math.min(containerW - 16, Math.max(40, maxChars * 9.5));
@@ -131,12 +131,12 @@ function createBoundTextElement(
     containerId,
     lineHeight: 1.25,
     autoResize: true,
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 }
 
 function collectBoundTextIds(
   targetIds: Set<string>,
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
 ): Set<string> {
   const result = new Set<string>(targetIds);
   for (const el of elements) {
@@ -151,7 +151,7 @@ function collectBoundTextIds(
   return result;
 }
 
-function isShapeNode(el: ExcalidrawElement): boolean {
+function isShapeNode(el: CanvasElement): boolean {
   return (
     !el.isDeleted &&
     (el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond")
@@ -186,7 +186,7 @@ export class CanvasCommandExecutor {
 
   private resolveOrFail(
     query: TargetQuery,
-    elements: readonly ExcalidrawElement[],
+    elements: readonly CanvasElement[],
     selectedIds: Record<string, boolean>,
   ): { ids: string[] } | { errorResult: CommandExecutionResult } {
     const res = resolveTarget(query, elements, selectedIds);
@@ -368,7 +368,7 @@ export class CanvasCommandExecutor {
 
   private async executeMutating(
     command: CanvasCommand,
-    elements: ExcalidrawElement[],
+    elements: CanvasElement[],
     selectedIds: Record<string, boolean>,
   ): Promise<CommandExecutionResult> {
     switch (command.type) {
@@ -439,7 +439,7 @@ export class CanvasCommandExecutor {
             return bumpVersion({
               ...e,
               boundElements: e.boundElements.filter((b) => !toRemove.has(b.id)),
-            } as ExcalidrawElement);
+            } as CanvasElement);
           });
         this.adapter.updateScene({
           elements: next,
@@ -506,7 +506,7 @@ export class CanvasCommandExecutor {
         }
         const removeSet = collectBoundTextIds(new Set(resolved.ids), elements);
 
-        const extraArrows: ExcalidrawElement[] = [];
+        const extraArrows: CanvasElement[] = [];
         const removedArrowIds = new Set<string>();
 
         // Optionally reconnect 1-in -> 1-out chains when deleting an intermediate node
@@ -555,7 +555,7 @@ export class CanvasCommandExecutor {
             return bumpVersion({
               ...e,
               boundElements: e.boundElements.filter((b) => !fullRemove.has(b.id)),
-            } as ExcalidrawElement);
+            } as CanvasElement);
           });
 
         for (const arrow of extraArrows) {
@@ -587,9 +587,9 @@ export class CanvasCommandExecutor {
           backgroundColor: command.fill ?? "#e6eef5",
           strokeColor: command.stroke ?? "#1f1d1a",
           boundElements: [] as Array<{ id: string; type: "arrow" | "text" }>,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
 
-        const created: ExcalidrawElement[] = [shapeEl];
+        const created: CanvasElement[] = [shapeEl];
         if (command.label) {
           const textEl = createBoundTextElement(id, command.label, x, y, width, height);
           (shapeEl.boundElements as Array<{ id: string; type: "arrow" | "text" }>).push({
@@ -631,7 +631,7 @@ export class CanvasCommandExecutor {
           containerId: null,
           lineHeight: 1.25,
           autoResize: true,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
 
         this.adapter.updateScene({
           elements: [...elements, textEl],
@@ -658,7 +658,7 @@ export class CanvasCommandExecutor {
         }
 
         const arrow = this.buildArrowElement(fromEl, toEl);
-        const added: ExcalidrawElement[] = [arrow];
+        const added: CanvasElement[] = [arrow];
         if (command.label) {
           const textEl = createBoundTextElement(
             arrow.id,
@@ -680,7 +680,7 @@ export class CanvasCommandExecutor {
             return bumpVersion({
               ...el,
               boundElements: [...(el.boundElements ?? []), { id: arrow.id, type: "arrow" as const }],
-            } as ExcalidrawElement);
+            } as CanvasElement);
           }
           return el;
         });
@@ -706,7 +706,7 @@ export class CanvasCommandExecutor {
           idMap.set(id, makeCmdId("dup"));
         }
 
-        const clones: ExcalidrawElement[] = [];
+        const clones: CanvasElement[] = [];
         const newSelection: Record<string, boolean> = {};
         for (const el of elements) {
           if (!sourceSet.has(el.id)) continue;
@@ -719,7 +719,7 @@ export class CanvasCommandExecutor {
             boundElements: (el.boundElements ?? [])
               .map((b) => (idMap.has(b.id) ? { ...b, id: idMap.get(b.id)! } : null))
               .filter(Boolean),
-          } as ExcalidrawElement;
+          } as CanvasElement;
           const containerId = (el as { containerId?: string | null }).containerId;
           if (containerId && idMap.has(containerId)) {
             (copy as unknown as { containerId: string }).containerId = idMap.get(containerId)!;
@@ -755,7 +755,7 @@ export class CanvasCommandExecutor {
           return bumpVersion({
             ...el,
             groupIds: [...(el.groupIds ?? []), groupId],
-          } as ExcalidrawElement);
+          } as CanvasElement);
         });
         this.adapter.updateScene({
           elements: next,
@@ -779,7 +779,7 @@ export class CanvasCommandExecutor {
             ...el,
             x: el.x + command.dx,
             y: el.y + command.dy,
-          } as ExcalidrawElement);
+          } as CanvasElement);
         });
 
         // Update only arrows directly attached to moved nodes; leave unrelated connectors untouched
@@ -807,7 +807,7 @@ export class CanvasCommandExecutor {
             width: Math.max(1, Math.max(...xs) - Math.min(...xs)),
             height: Math.max(1, Math.max(...ys) - Math.min(...ys)),
             points: relPts,
-          } as ExcalidrawElement);
+          } as CanvasElement);
         });
 
         this.adapter.updateScene({
@@ -849,13 +849,13 @@ export class CanvasCommandExecutor {
           backgroundColor: "#FFFFFF",
           strokeColor: "#B8B5AD",
           boundElements: [] as Array<{ id: string; type: "arrow" | "text" }>,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
 
         const newText = {
           ...createBoundTextElement(newId, command.label, midX, midY, w, h),
           groupIds,
           customData: diagramId ? { diagramId } : undefined,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
         (newNode.boundElements as Array<{ id: string; type: "arrow" | "text" }>).push({
           id: newText.id,
           type: "text",
@@ -877,12 +877,12 @@ export class CanvasCommandExecutor {
           ...this.buildArrowElement(fromEl, newNode),
           groupIds,
           customData: diagramId ? { diagramId } : undefined,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
         const arrow2 = {
           ...this.buildArrowElement(newNode, toEl),
           groupIds,
           customData: diagramId ? { diagramId } : undefined,
-        } as unknown as ExcalidrawElement;
+        } as unknown as CanvasElement;
 
         (newNode.boundElements as Array<{ id: string; type: "arrow" | "text" }>).push(
           { id: arrow1.id, type: "arrow" },
@@ -899,7 +899,7 @@ export class CanvasCommandExecutor {
                   ...(el.boundElements ?? []).filter((b) => !removeWithLabels.has(b.id)),
                   { id: arrow1.id, type: "arrow" as const },
                 ],
-              } as ExcalidrawElement);
+              } as CanvasElement);
             }
             if (el.id === toEl.id) {
               return bumpVersion({
@@ -908,7 +908,7 @@ export class CanvasCommandExecutor {
                   ...(el.boundElements ?? []).filter((b) => !removeWithLabels.has(b.id)),
                   { id: arrow2.id, type: "arrow" as const },
                 ],
-              } as ExcalidrawElement);
+              } as CanvasElement);
             }
             return el;
           });
@@ -934,14 +934,14 @@ export class CanvasCommandExecutor {
         const targetH = command.height ?? (command.matchUniform ? targets[0]?.height ?? 68 : undefined);
         const targetSet = new Set(resolved.ids);
 
-        const updatedContainers = new Map<string, ExcalidrawElement>();
+        const updatedContainers = new Map<string, CanvasElement>();
         const next = elements.map((el) => {
           if (!targetSet.has(el.id)) return el;
           const updated = bumpVersion({
             ...el,
             width: targetW ?? el.width,
             height: targetH ?? el.height,
-          } as ExcalidrawElement);
+          } as CanvasElement);
           updatedContainers.set(el.id, updated);
           return updated;
         });
@@ -956,7 +956,7 @@ export class CanvasCommandExecutor {
             ...el,
             x: container.x + (container.width - el.width) / 2,
             y: container.y + (container.height - el.height) / 2,
-          } as ExcalidrawElement);
+          } as CanvasElement);
         });
 
         this.adapter.updateScene({
@@ -981,7 +981,7 @@ export class CanvasCommandExecutor {
           return bumpVersion({
             ...el,
             angle: (el.angle ?? 0) + deltaRad,
-          } as ExcalidrawElement);
+          } as CanvasElement);
         });
         this.adapter.updateScene({
           elements: next,
@@ -1020,7 +1020,7 @@ export class CanvasCommandExecutor {
           if (command.fontFamily !== undefined && el.type === "text") {
             patch.fontFamily = command.fontFamily;
           }
-          return bumpVersion({ ...el, ...patch } as ExcalidrawElement);
+          return bumpVersion({ ...el, ...patch } as CanvasElement);
         });
         this.adapter.updateScene({
           elements: next,
@@ -1065,7 +1065,7 @@ export class CanvasCommandExecutor {
           const cid = el.type === "text" ? (el as { containerId?: string | null }).containerId : null;
           const d = deltas.get(el.id) ?? (cid ? deltas.get(cid) : undefined);
           if (!d) return el;
-          return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as ExcalidrawElement);
+          return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as CanvasElement);
         });
 
         this.adapter.updateScene({
@@ -1118,7 +1118,7 @@ export class CanvasCommandExecutor {
           const cid = el.type === "text" ? (el as { containerId?: string | null }).containerId : null;
           const d = deltas.get(el.id) ?? (cid ? deltas.get(cid) : undefined);
           if (!d) return el;
-          return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as ExcalidrawElement);
+          return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as CanvasElement);
         });
 
         this.adapter.updateScene({
@@ -1142,7 +1142,7 @@ export class CanvasCommandExecutor {
         if (targetEl.type === "text") {
           const next = elements.map((el) =>
             el.id === targetId
-              ? bumpVersion({ ...el, text: command.newLabel, originalText: command.newLabel } as ExcalidrawElement)
+              ? bumpVersion({ ...el, text: command.newLabel, originalText: command.newLabel } as CanvasElement)
               : el,
           );
           this.adapter.updateScene({ elements: next, selectedIds, captureUpdate: "IMMEDIATELY" });
@@ -1163,7 +1163,7 @@ export class CanvasCommandExecutor {
                   ...el,
                   text: command.newLabel,
                   originalText: command.newLabel,
-                } as ExcalidrawElement)
+                } as CanvasElement)
               : el,
           );
           this.adapter.updateScene({ elements: next, selectedIds, captureUpdate: "IMMEDIATELY" });
@@ -1181,7 +1181,7 @@ export class CanvasCommandExecutor {
               ? bumpVersion({
                   ...el,
                   boundElements: [...(el.boundElements ?? []), { id: boundText.id, type: "text" as const }],
-                } as ExcalidrawElement)
+                } as CanvasElement)
               : el,
           );
           this.adapter.updateScene({
@@ -1214,7 +1214,7 @@ export class CanvasCommandExecutor {
           height: n.height,
         }));
 
-        const arrowMap = new Map<string, ExcalidrawElement>();
+        const arrowMap = new Map<string, CanvasElement>();
         const aiEdges: AIEdge[] = [];
         for (const el of elements) {
           if (el.isDeleted || el.type !== "arrow") continue;
@@ -1231,14 +1231,14 @@ export class CanvasCommandExecutor {
         const elkOut = await layoutAndRouteWithElk(aiNodes, aiEdges, mode, { x: originX, y: originY });
 
         const posDelta = new Map<string, { dx: number; dy: number }>();
-        const nextNodes = new Map<string, ExcalidrawElement>();
+        const nextNodes = new Map<string, CanvasElement>();
         for (const n of shapeNodes) {
           const layout = elkOut.nodes.get(n.id);
           if (!layout) continue;
           posDelta.set(n.id, { dx: layout.x - n.x, dy: layout.y - n.y });
           nextNodes.set(
             n.id,
-            bumpVersion({ ...n, x: layout.x, y: layout.y, width: layout.width, height: layout.height } as ExcalidrawElement),
+            bumpVersion({ ...n, x: layout.x, y: layout.y, width: layout.width, height: layout.height } as CanvasElement),
           );
         }
 
@@ -1248,7 +1248,7 @@ export class CanvasCommandExecutor {
             const cid = (el as { containerId?: string | null }).containerId;
             const d = cid ? posDelta.get(cid) : undefined;
             if (d) {
-              return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as ExcalidrawElement);
+              return bumpVersion({ ...el, x: el.x + d.dx, y: el.y + d.dy } as CanvasElement);
             }
           }
           if (el.type === "arrow") {
@@ -1277,7 +1277,7 @@ export class CanvasCommandExecutor {
                   width: Math.max(1, Math.max(...xs) - Math.min(...xs)),
                   height: Math.max(1, Math.max(...ys) - Math.min(...ys)),
                   points: relPts,
-                } as ExcalidrawElement);
+                } as CanvasElement);
               }
             }
           }
@@ -1338,7 +1338,7 @@ export class CanvasCommandExecutor {
           if (to) connected.add(to);
         }
         const sorted = [...shapeNodes].sort((a, b) => a.y - b.y || a.x - b.x);
-        const newArrows: ExcalidrawElement[] = [];
+        const newArrows: CanvasElement[] = [];
         for (let i = 0; i < sorted.length - 1; i++) {
           const curr = sorted[i]!;
           const nextNode = sorted[i + 1]!;
@@ -1390,7 +1390,7 @@ export class CanvasCommandExecutor {
     }
   }
 
-  private buildArrowElement(fromEl: ExcalidrawElement, toEl: ExcalidrawElement): ExcalidrawElement {
+  private buildArrowElement(fromEl: CanvasElement, toEl: CanvasElement): CanvasElement {
     const pts = computeBoundaryOrthogonalRoute(fromEl, toEl, [fromEl, toEl]);
     const start = pts[0]!;
     const relPts = pts.map((p) => [p.x - start.x, p.y - start.y] as [number, number]);
@@ -1413,6 +1413,6 @@ export class CanvasCommandExecutor {
       startArrowhead: null,
       endArrowhead: "arrow",
       elbowed: false,
-    } as unknown as ExcalidrawElement;
+    } as unknown as CanvasElement;
   }
 }

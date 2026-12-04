@@ -126,7 +126,7 @@ export function CommandPalette() {
         items: [
           { id: "new-drawing", label: "New drawing", icon: <FilePlus2 />, shortcut: "⌥ N", run: () => void actions.newDrawing(currentFolderId) },
           { id: "new-folder", label: "New folder", icon: <FolderPlus />, shortcut: "⌥ ⇧ N", run: () => void actions.newFolder(currentFolderId) },
-          { id: "import", label: "Import file…", icon: <Import />, keywords: "excalidraw open upload", run: () => void actions.importFiles(currentFolderId) },
+          { id: "import", label: "Import file…", icon: <Import />, keywords: "open upload json png svg", run: () => void actions.importFiles(currentFolderId) },
         ],
       },
       {

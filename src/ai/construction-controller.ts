@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import type { CompiledDiagramBatches } from "./compiler";
 import {
   buildConnectorConstructionPath,
@@ -129,8 +129,8 @@ export function buildConstructionTimeline(
   const speed = prefs.speed;
 
   // Map containerId -> bound text element
-  const labelByContainer = new Map<string, ExcalidrawElement>();
-  const freeLabels: ExcalidrawElement[] = [];
+  const labelByContainer = new Map<string, CanvasElement>();
+  const freeLabels: CanvasElement[] = [];
   for (const lbl of compiled.labelElements) {
     const cid = "containerId" in lbl ? (lbl.containerId as string | null) : null;
     if (cid) labelByContainer.set(cid, lbl);
@@ -307,7 +307,7 @@ export function buildConstructionTimeline(
 }
 
 export interface ConstructionControllerCallbacks {
-  onApplyElements: (elements: ExcalidrawElement[]) => void;
+  onApplyElements: (elements: CanvasElement[]) => void;
   onRemoveElements: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onStatusChange: (status: ConstructionStatus, actionLabel?: string) => void;
@@ -316,7 +316,7 @@ export interface ConstructionControllerCallbacks {
 
 export class AIConstructionController {
   private readonly steps: TimelineStep[];
-  private readonly elementMap: Map<string, ExcalidrawElement>;
+  private readonly elementMap: Map<string, CanvasElement>;
   private readonly constructedIds = new Set<string>();
   private status: ConstructionStatus = "idle";
   private stepIndex = 0;
@@ -519,7 +519,7 @@ export class AIConstructionController {
       if (!targetEl) return;
       this.constructedIds.add(targetEl.id);
 
-      const snapshot: ExcalidrawElement[] = [];
+      const snapshot: CanvasElement[] = [];
       for (const id of this.constructedIds) {
         const el = this.elementMap.get(id);
         if (!el) continue;
@@ -534,7 +534,7 @@ export class AIConstructionController {
               points: sampledFrame.relativePoints,
               elbowed: false,
               endArrowhead: null,
-            } as unknown as ExcalidrawElement);
+            } as unknown as CanvasElement);
           } else if (step.kind === "draw-connector" && "points" in el && Array.isArray(el.points)) {
             const pts = el.points as number[][];
             const end = pts[pts.length - 1] ?? [0, 0];
@@ -545,12 +545,12 @@ export class AIConstructionController {
                 [end[0] * eased, end[1] * eased],
               ],
               endArrowhead: null,
-            } as unknown as ExcalidrawElement);
+            } as unknown as CanvasElement);
           } else {
             snapshot.push({
               ...el,
               opacity: Math.max(20, Math.round((el.opacity ?? 100) * eased)),
-            } as ExcalidrawElement);
+            } as CanvasElement);
           }
         } else {
           snapshot.push(el);

@@ -63,7 +63,7 @@ model Drawing {
   folder       Folder?            @relation(fields: [folderId], references: [id], onDelete: Cascade)
   ownerId      String
   owner        User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  /// Excalidraw elements + persisted appState. Binary files live in DrawingFile/blob storage.
+  /// Canvas elements + persisted appState. Binary files live in DrawingFile/blob storage.
   sceneData    Json
   /// Monotonic revision used for optimistic concurrency on save.
   version      Int                @default(1)
@@ -111,11 +111,11 @@ model DrawingComment {
   @@index([drawingId, createdAt])
 }
 
-/// An Excalidraw BinaryFile (e.g. pasted image). Bytes are stored on disk under `storageKey`.
+/// A canvas BinaryFile (e.g. pasted image). Bytes are stored on disk under `storageKey`.
 model DrawingFile {
   drawingId  String
   drawing    Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
-  /// Excalidraw's FileId (content hash) – unique per drawing.
+  /// The canvas FileId (content hash) – unique per drawing.
   fileId     String
   mimeType   String
   size       Int

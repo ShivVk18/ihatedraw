@@ -1,5 +1,5 @@
 /**
- * Binary file (image) persistence for a drawing. Excalidraw keeps images as
+ * Binary file (image) persistence for a drawing. The canvas keeps images as
  * data URLs in memory; we upload raw bytes once per file id and fetch them back
  * on open, so Postgres never stores image payloads.
  */
@@ -39,7 +39,7 @@ export async function uploadNewFiles(
   }
 }
 
-/** Loads a drawing's stored files in the shape Excalidraw expects. */
+/** Loads a drawing's stored files in the shape the canvas expects. */
 export async function loadFiles(drawingId: string, fileIds: string[]): Promise<BinaryFileData[]> {
   const results = await Promise.allSettled(
     fileIds.map(async (id): Promise<BinaryFileData> => {

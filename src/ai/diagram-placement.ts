@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 
 export function createDiagramId(): string {
   return `diag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
@@ -9,7 +9,7 @@ export function createDiagramId(): string {
  * placing it to the right of existing non-deleted elements with comfortable spacing.
  */
 export function findAvailableDiagramOrigin(
-  existingElements: readonly ExcalidrawElement[],
+  existingElements: readonly CanvasElement[],
   gap = 140,
 ): { x: number; y: number } {
   const active = existingElements.filter((el) => !el.isDeleted);

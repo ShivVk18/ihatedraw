@@ -17,7 +17,7 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -62,12 +62,12 @@ export interface AIStudioPanelProps {
   open: boolean;
   initialMode?: AIGenerationMode;
   initialPrompt?: string;
-  selectedElements: readonly ExcalidrawElement[];
-  existingElements?: readonly ExcalidrawElement[];
+  selectedElements: readonly CanvasElement[];
+  existingElements?: readonly CanvasElement[];
   onClose: () => void;
-  onApplyElements?: (elements: ExcalidrawElement[], mode?: "append" | "replace_selected") => void;
-  onUpsertElements: (elements: ExcalidrawElement[]) => void;
-  onCommitElements?: (elements: ExcalidrawElement[]) => void;
+  onApplyElements?: (elements: CanvasElement[], mode?: "append" | "replace_selected") => void;
+  onUpsertElements: (elements: CanvasElement[]) => void;
+  onCommitElements?: (elements: CanvasElement[]) => void;
   onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
   onBeforeAiMutate?: () => void;
   onRemoveElementsById: (ids: string[]) => void;

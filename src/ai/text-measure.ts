@@ -83,7 +83,7 @@ export function measureLineWidth(
     return Math.ceil(ctx.measureText(text).width);
   }
 
-  // Deterministic fallback calibrated to Helvetica / Excalidraw sans metrics
+  // Deterministic fallback calibrated to Helvetica / generic sans metrics
   const familyScale = fontFamily === 3 ? 0.62 : fontFamily === 1 ? 0.6 : 0.56;
   const weightScale = fontWeight >= 600 ? 1.05 : 1.0;
   let width = 0;

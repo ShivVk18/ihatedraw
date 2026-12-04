@@ -39,7 +39,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // In the editor Excalidraw owns the keyboard (⌘K is its "add link").
+      // In the editor the canvas owns the keyboard (⌘K opens the AI command palette).
       if (inEditor || e.defaultPrevented) return;
       const ui = useUi.getState();
       const mod = e.metaKey || e.ctrlKey;

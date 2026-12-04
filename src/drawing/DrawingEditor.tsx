@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Drawing engine: hosts the official Excalidraw editor (via ExcalidrawCanvas)
+ * Drawing engine: hosts the SketchAI vector canvas (SketchCanvas)
  * and owns autosave, file uploads, thumbnails and export for one drawing. It
  * knows nothing about folders or the workspace store — it talks to the outside
  * world through props.
@@ -19,7 +19,7 @@ import type {
   AppState,
   BinaryFileData,
   BinaryFiles,
-  ExcalidrawElement,
+  CanvasElement,
   SketchCanvasAPI,
 } from "./canvas-types";
 import { ApiError, api } from "@/lib/api-client";
@@ -29,7 +29,7 @@ import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
 import { SketchCanvas, type GridStyle } from "./SketchCanvas";
-import { toExcalidrawAppStatePatch } from "./pen-properties";
+import { toAppStatePatch } from "./pen-properties";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
 import { SelectionBar, type AiContextAction } from "./SelectionBar";
@@ -67,9 +67,9 @@ export interface DrawingEditorHandle {
   retry(): Promise<void>;
   hasUnsavedChanges(): boolean;
   exportAs(format: "png" | "svg" | "json"): Promise<void>;
-  getSceneElements(): readonly ExcalidrawElement[];
-  getSelectedElements(): readonly ExcalidrawElement[];
-  applyElements(newElements: ExcalidrawElement[], mode?: "append" | "replace_selected"): void;
+  getSceneElements(): readonly CanvasElement[];
+  getSelectedElements(): readonly CanvasElement[];
+  applyElements(newElements: CanvasElement[], mode?: "append" | "replace_selected"): void;
 }
 
 export type CanvasMode = "canvas" | "board" | "slides";
@@ -97,7 +97,7 @@ export interface DrawingEditorProps {
   shareToken?: string | null;
   aiOpen?: boolean;
   onToggleAi?: () => void;
-  onAiContextAction?: (action: AiContextAction, selected: readonly ExcalidrawElement[]) => void;
+  onAiContextAction?: (action: AiContextAction, selected: readonly CanvasElement[]) => void;
   onPeersChange?: (peers: AwarenessPeer[]) => void;
   onStatusChange: (status: SaveStatus, error?: unknown) => void;
   /** Called after a successful save or thumbnail update with fresh metadata. */
@@ -138,7 +138,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const thumbTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hasThumbnail = useRef(drawing.thumbnailUrl !== null);
     /**
-     * Latest scene seen via onChange. Needed at unmount: Excalidraw (a class
+     * Latest scene seen via onChange. Needed at unmount: the canvas (a child
      * component) clears its scene before our effect cleanups run.
      */
     const lastScene = useRef<SceneSource | null>(null);
@@ -167,8 +167,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const pendingAmbiguousCommandRef = useRef<CanvasCommand | null>(null);
     const [peers, setPeers] = useState<AwarenessPeer[]>([]);
     const collabRef = useRef<YjsCollabRoom | null>(null);
-    const [canvasElements, setCanvasElements] = useState<readonly ExcalidrawElement[]>(
-      () => drawing.sceneData.elements as unknown as ExcalidrawElement[],
+    const [canvasElements, setCanvasElements] = useState<readonly CanvasElement[]>(
+      () => drawing.sceneData.elements as unknown as CanvasElement[],
     );
 
     const drawingId = drawing.id;
@@ -184,7 +184,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         onStatusChange: (s, e) => callbacks.current.onStatusChange(s, e),
         save: async (snap, baseVersion, force) => {
           // Upload images first so the saved scene never references a missing file.
-          const used = referencedFileIds(snap.sceneData.elements as unknown as ExcalidrawElement[]);
+          const used = referencedFileIds(snap.sceneData.elements as unknown as CanvasElement[]);
           try {
             await uploadNewFiles(drawingId, snap.files, uploadedFiles.current, used);
           } catch (uploadErr) {
@@ -376,7 +376,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
     const initialData = useMemo(
       () => ({
-        elements: drawing.sceneData.elements as unknown as ExcalidrawElement[],
+        elements: drawing.sceneData.elements as unknown as CanvasElement[],
         // Default to neutral graphite stroke on warm drafting paper.
         appState: {
           viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
@@ -396,7 +396,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     );
 
     const handleChange = useCallback(
-      (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+      (elements: readonly CanvasElement[], appState: AppState, files: BinaryFiles) => {
         lastScene.current = { elements, appState, files };
 
         const toolType = appState.activeTool?.type ?? "selection";
@@ -552,7 +552,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           ...(nextPoints !== el.points ? { points: nextPoints } : {}),
           version: el.version + 1,
           updated: Date.now(),
-        } as ExcalidrawElement;
+        } as CanvasElement;
       });
       ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
@@ -604,7 +604,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           else if (axis === "top") y = minY;
           else if (axis === "center-v") y = midY - el.height / 2;
           else if (axis === "bottom") y = maxY - el.height;
-          return { ...el, x, y, version: el.version + 1, updated: Date.now() } as ExcalidrawElement;
+          return { ...el, x, y, version: el.version + 1, updated: Date.now() } as CanvasElement;
         });
         ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
       },
@@ -644,7 +644,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           ...(axis === "horizontal" ? { x: Math.round(pos) } : { y: Math.round(pos) }),
           version: el.version + 1,
           updated: Date.now(),
-        } as ExcalidrawElement;
+        } as CanvasElement;
       });
       ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
@@ -657,7 +657,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       ex.updateScene({ elements: updated, appState: { selectedElementIds: {} }, captureUpdate: "IMMEDIATELY" });
     }, []);
 
-    const handleUpsertAiElements = useCallback((batch: ExcalidrawElement[]) => {
+    const handleUpsertAiElements = useCallback((batch: CanvasElement[]) => {
       const ex = apiRef.current;
       if (!ex) return;
       const byId = new Map(batch.map((el) => [el.id, el]));
@@ -683,7 +683,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       }
     }, []);
 
-    const handleCommitAiElements = useCallback((batch: ExcalidrawElement[]) => {
+    const handleCommitAiElements = useCallback((batch: CanvasElement[]) => {
       const ex = apiRef.current;
       if (!ex || batch.length === 0) return;
       const byId = new Map(batch.map((el) => [el.id, el]));
@@ -723,7 +723,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     }, []);
 
     const handleApplyAiElements = useCallback(
-      (newElements: ExcalidrawElement[], mode: "append" | "replace_selected" = "append") => {
+      (newElements: CanvasElement[], mode: "append" | "replace_selected" = "append") => {
         const ex = apiRef.current;
         if (!ex || newElements.length === 0) return;
         const existing = ex.getSceneElements();
@@ -902,7 +902,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const selected = all.filter((el) => !el.isDeleted && sel[el.id]);
       const nextLocked = !selected.every((el) => el.locked);
       const updated = all.map((el) =>
-        sel[el.id] && !el.isDeleted ? ({ ...el, locked: nextLocked, version: el.version + 1 } as ExcalidrawElement) : el,
+        sel[el.id] && !el.isDeleted ? ({ ...el, locked: nextLocked, version: el.version + 1 } as CanvasElement) : el,
       );
       ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
     }, []);
@@ -1093,7 +1093,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           toolOpacity={penOpacity}
           onUpdateToolStyle={(patch) => {
             const ex = apiRef.current;
-            const appStatePatch = toExcalidrawAppStatePatch(patch);
+            const appStatePatch = toAppStatePatch(patch);
             if (appStatePatch.currentItemStrokeWidth !== undefined) {
               setPenStrokeWidth(appStatePatch.currentItemStrokeWidth);
             }
@@ -1119,7 +1119,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           }}
           onRestoreSnapshot={(sceneData) => {
             apiRef.current?.updateScene({
-              elements: sceneData.elements as unknown as ExcalidrawElement[],
+              elements: sceneData.elements as unknown as CanvasElement[],
             });
           }}
           onClose={() => onCloseHistory?.()}

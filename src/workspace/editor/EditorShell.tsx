@@ -3,7 +3,7 @@
 /**
  * Editor screen: a document-style shell (back, breadcrumbs, editable title,
  * save state, share/export) around the independent drawing engine. The shell
- * never reaches into Excalidraw; it talks to DrawingEditor through props and
+ * never reaches into the canvas; it talks to DrawingEditor through props and
  * its imperative handle.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -270,7 +270,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     void actions.markOpened(drawingId);
   }, [actions, drawingId]);
 
-  // Editor shortcuts, captured before Excalidraw sees them.
+  // Editor shortcuts, captured before the canvas sees them.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;

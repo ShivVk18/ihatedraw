@@ -14,7 +14,7 @@ export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   return new Response(new Uint8Array(file.bytes), {
     headers: {
       "Content-Type": file.mimeType,
-      // Excalidraw file ids are content hashes, so the bytes never change.
+      // Canvas file ids are content hashes, so the bytes never change.
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
@@ -22,7 +22,7 @@ export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   });
 });
 
-/** Idempotent upload of one Excalidraw binary file (raw bytes as the body). */
+/** Idempotent upload of one canvas binary file (raw bytes as the body). */
 export const PUT = handler<Ctx>(async ({ req, ctx, userId }) => {
   const { drawingId, fileId } = await ctx.params;
   const mimeType = (req.headers.get("content-type") ?? "").split(";")[0].trim();

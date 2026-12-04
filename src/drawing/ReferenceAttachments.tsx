@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileText, Link2, Plus, Trash2 } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 
 export interface ObjectReference {
   id: string;
@@ -12,7 +12,7 @@ export interface ObjectReference {
 }
 
 export interface ReferenceAttachmentsProps {
-  element: ExcalidrawElement;
+  element: CanvasElement;
   onUpdateCustomData: (customData: Record<string, unknown>) => void;
 }
 

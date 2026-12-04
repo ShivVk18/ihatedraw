@@ -1,7 +1,7 @@
 "use client";
 
 import { Database, Diamond, Frame, Square, StickyNote, X } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { compileStructuredDiagram } from "@/ai/compiler";
 import type { LayoutDiagramInput } from "@/ai/schema";
 
@@ -73,7 +73,7 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
 
 export interface AssetsPopoverProps {
   open: boolean;
-  onInsertElements: (elements: ExcalidrawElement[]) => void;
+  onInsertElements: (elements: CanvasElement[]) => void;
   onClose: () => void;
 }
 

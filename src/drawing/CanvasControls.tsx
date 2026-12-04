@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Grid3X3, LocateFixed, Map as MapIcon, Minus, Plus } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import type { GridStyle } from "./SketchCanvas";
 import { cn } from "@/lib/utils";
 
 export interface CanvasControlsProps {
   zoom: number;
-  elements: readonly ExcalidrawElement[];
+  elements: readonly CanvasElement[];
   gridStyle: GridStyle;
   onCycleGrid: () => void;
   onZoomIn: () => void;

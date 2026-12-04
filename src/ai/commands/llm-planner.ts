@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import type { AIProviderId } from "../key-store";
 import { canvasCommandSchema, type CanvasCommand } from "./schema";
 import { getElementDisplayLabel } from "./target-resolver";
@@ -19,7 +19,7 @@ export interface LLMCommandPlanRequest {
   model: string;
   customBaseUrl?: string;
   prompt: string;
-  elements: readonly ExcalidrawElement[];
+  elements: readonly CanvasElement[];
   selectedIds: Record<string, boolean>;
   signal?: AbortSignal;
 }
@@ -30,7 +30,7 @@ export type LLMCommandPlanResult =
   | { kind: "error"; message: string };
 
 export function buildCompactCanvasMetadata(
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   selectedIds: Record<string, boolean>,
   limit = 60,
 ): CompactElementMeta[] {

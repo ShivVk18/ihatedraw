@@ -1,8 +1,8 @@
 /**
- * Conversion between Excalidraw's live editor state and the persisted
+ * Conversion between the canvas's live editor state and the persisted
  * `SceneData` shape. Binary files are handled separately (see files.ts).
  */
-import type { AppState, BinaryFiles, ExcalidrawElement } from "@/drawing/canvas-types";
+import type { AppState, BinaryFiles, CanvasElement } from "@/drawing/canvas-types";
 import type { SceneData } from "@/lib/contracts";
 
 /** AppState fields worth restoring when a drawing is reopened. */
@@ -43,7 +43,7 @@ export function pickPersistedAppState(appState: Partial<AppState>): Record<strin
 }
 
 export function toSceneData(
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   appState: Partial<AppState>,
 ): SceneData {
   return {
@@ -54,11 +54,11 @@ export function toSceneData(
 }
 
 /**
- * Cheap change detector for Excalidraw's very chatty onChange: element
+ * Cheap change detector for the canvas's very chatty onChange: element
  * versions bump on every edit, so their sum plus count identifies content.
  */
 export function sceneFingerprint(
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   appState: Partial<AppState>,
   files: BinaryFiles,
 ): string {
@@ -70,7 +70,7 @@ export function sceneFingerprint(
 }
 
 /** Element `fileId`s actually referenced by the scene (image elements). */
-export function referencedFileIds(elements: readonly ExcalidrawElement[]): Set<string> {
+export function referencedFileIds(elements: readonly CanvasElement[]): Set<string> {
   const ids = new Set<string>();
   for (const el of elements) {
     if (el.type === "image" && !el.isDeleted && el.fileId) ids.add(el.fileId);

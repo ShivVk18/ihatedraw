@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import {
   buildConnectorConstructionPath,
   sampleConnectorAtProgress,
@@ -26,8 +26,8 @@ import type { AIEdge, AIGenerationMode } from "./schema";
 import type { AIStreamEvent } from "./stream-protocol";
 
 export interface StreamingSessionCallbacks {
-  onUpsertElements: (elements: ExcalidrawElement[]) => void;
-  onCommitElements?: (elements: ExcalidrawElement[]) => void;
+  onUpsertElements: (elements: CanvasElement[]) => void;
+  onCommitElements?: (elements: CanvasElement[]) => void;
   onRemoveElements: (ids: string[]) => void;
   onCursorUpdate: (cursor: AICursorState) => void;
   onStatusChange: (status: ConstructionStatus, actionLabel?: string) => void;
@@ -49,7 +49,7 @@ type QueuedWork =
 export class StreamingConstructionSession {
   private readonly layout: IncrementalLayoutCoordinator;
   private readonly queue: QueuedWork[] = [];
-  private readonly elementMap = new Map<string, ExcalidrawElement>();
+  private readonly elementMap = new Map<string, CanvasElement>();
   private status: ConstructionStatus = "running";
   private streamDone = false;
   private layoutReconciled = false;
@@ -406,14 +406,14 @@ export class StreamingConstructionSession {
             points: frame.relativePoints,
             elbowed: false,
             endArrowhead: null,
-          } as unknown as ExcalidrawElement);
+          } as unknown as CanvasElement);
           this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
         },
         onComplete: () => {
           this.elementMap.set(arrowEl.id, {
             ...arrowEl,
             endArrowhead: null,
-          } as unknown as ExcalidrawElement);
+          } as unknown as CanvasElement);
           this.callbacks.onUpsertElements(Array.from(this.elementMap.values()));
         },
       });
@@ -570,7 +570,7 @@ export class StreamingConstructionSession {
           this.finalEdgeLabels = edgeLabels;
 
           // Prepend group containers so they render behind nodes
-          const groupElements: ExcalidrawElement[] = [];
+          const groupElements: CanvasElement[] = [];
           for (const gbox of groupBoxes.values()) {
             groupElements.push(...compileGroupContainerElements(gbox, this.layout.diagramId));
           }
@@ -592,7 +592,7 @@ export class StreamingConstructionSession {
                 y: next.y,
                 width: next.width,
                 height: next.height,
-              } as ExcalidrawElement);
+              } as CanvasElement);
             }
             if (node.exLabelId) {
               const lblEl = this.elementMap.get(node.exLabelId);
@@ -603,7 +603,7 @@ export class StreamingConstructionSession {
                   x: next.x + padX,
                   y: next.y + Math.max(6, (next.height - lblEl.height) / 2),
                   width: Math.max(40, next.width - padX * 2),
-                } as ExcalidrawElement);
+                } as CanvasElement);
               }
             }
           }
@@ -631,7 +631,7 @@ export class StreamingConstructionSession {
     const finalElements = Array.from(this.elementMap.values()).map((el) => ({
       ...el,
       opacity: 100,
-    })) as ExcalidrawElement[];
+    })) as CanvasElement[];
     this.callbacks.onCommitElements?.(finalElements);
     this.status = "completed";
     this.callbacks.onStatusChange("completed", "Done");

@@ -1,12 +1,10 @@
 /**
- * Real property mapping for Excalidraw `freedraw` strokes.
+ * Property mapping for `freedraw` (pen / marker) strokes.
  *
- * Excalidraw 0.18.1 renders `freedraw` elements via `perfect-freehand`'s
- * `getStroke` as a filled closed polygon path (`strokeColor` + `opacity` +
- * `size = strokeWidth * 4.25`). It does not apply `strokeStyle`
- * (`dashed`/`dotted`) or `lineCap` (`round`/`square`) to `freedraw` elements,
- * so only supported properties (`strokeWidth`, `strokeColor`, `opacity`) are
- * mapped here.
+ * The vector canvas draws `freedraw` elements as a smoothed path using
+ * `strokeColor`, `strokeWidth` and `opacity`. It does not apply `strokeStyle`
+ * (`dashed`/`dotted`) or `lineCap` (`round`/`square`) to them, so only those
+ * three properties are mapped here.
  */
 
 export const PEN_WIDTH_PRESETS = [1, 2, 3, 4, 6, 8] as const;
@@ -39,7 +37,7 @@ export function getStrokePreviewDiameter(width: number): number {
   return Math.max(2, Math.min(14, Math.round(safe * 1.5 + 1)));
 }
 
-export function toExcalidrawAppStatePatch(patch: PenStylePatch): {
+export function toAppStatePatch(patch: PenStylePatch): {
   currentItemStrokeWidth?: number;
   currentItemStrokeColor?: string;
   currentItemOpacity?: number;

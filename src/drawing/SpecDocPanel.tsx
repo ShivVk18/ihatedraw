@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardCopy, ListChecks } from "lucide-react";
-import type { ExcalidrawElement } from "./canvas-types";
+import type { CanvasElement } from "./canvas-types";
 import { deriveSpec, sectionIdFor, specToMarkdown, specToTickets, type SpecGroup, type SpecSection } from "./spec-doc";
 import { MonoLabel } from "@/components/ui/mono-label";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -26,7 +26,7 @@ export interface SpecState {
  * one is linked to the selection. Shared by the doc panel and the canvas tags.
  */
 export function useSpecState(
-  elements: readonly ExcalidrawElement[],
+  elements: readonly CanvasElement[],
   selectedIds: Record<string, boolean>,
   agentBusy: boolean,
 ): SpecState {
@@ -253,7 +253,7 @@ export function CanvasSectionTags({
   spec,
   viewport,
 }: {
-  elements: readonly ExcalidrawElement[];
+  elements: readonly CanvasElement[];
   spec: SpecState;
   viewport: { scrollX: number; scrollY: number; zoom: number };
 }) {

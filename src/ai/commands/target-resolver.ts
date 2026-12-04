@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import type { TargetQuery } from "./schema";
 
 export interface TargetCandidate {
@@ -8,7 +8,7 @@ export interface TargetCandidate {
 }
 
 export type TargetResolution =
-  | { status: "resolved"; elements: ExcalidrawElement[] }
+  | { status: "resolved"; elements: CanvasElement[] }
   | { status: "ambiguous"; candidates: TargetCandidate[]; queryLabel: string }
   | { status: "not_found"; queryLabel: string };
 
@@ -26,7 +26,7 @@ function normalizeLabel(raw: string): string {
   return raw.replace(/\s+/g, " ").trim();
 }
 
-function readTextContent(el: ExcalidrawElement): string {
+function readTextContent(el: CanvasElement): string {
   const rec = el as unknown as { originalText?: string; text?: string };
   if (typeof rec.originalText === "string" && rec.originalText.trim()) {
     return normalizeLabel(rec.originalText);
@@ -38,8 +38,8 @@ function readTextContent(el: ExcalidrawElement): string {
 }
 
 export function getElementDisplayLabel(
-  el: ExcalidrawElement,
-  allElements: readonly ExcalidrawElement[],
+  el: CanvasElement,
+  allElements: readonly CanvasElement[],
 ): string {
   if (el.type === "text") {
     const content = readTextContent(el);
@@ -59,7 +59,7 @@ export function getElementDisplayLabel(
   return el.type;
 }
 
-function matchesElementType(el: ExcalidrawElement, t: NonNullable<TargetQuery["elementType"]>): boolean {
+function matchesElementType(el: CanvasElement, t: NonNullable<TargetQuery["elementType"]>): boolean {
   if (t === "connector") return el.type === "arrow" || el.type === "line";
   if (t === "shape") return el.type === "rectangle" || el.type === "ellipse" || el.type === "diamond";
   return el.type === t;
@@ -71,7 +71,7 @@ function matchesElementType(el: ExcalidrawElement, t: NonNullable<TargetQuery["e
  */
 export function resolveTarget(
   query: TargetQuery,
-  allElements: readonly ExcalidrawElement[],
+  allElements: readonly CanvasElement[],
   selectedIds: Record<string, boolean>,
 ): TargetResolution {
   const visible = allElements.filter((el) => !el.isDeleted);

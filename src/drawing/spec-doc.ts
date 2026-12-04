@@ -3,7 +3,7 @@
  * board and its written spec stay linked. Nothing here is persisted; every
  * section is computed from the current elements on each render.
  */
-import type { ExcalidrawElement } from "./canvas-types";
+import type { CanvasElement } from "./canvas-types";
 
 export type SpecKind = "component" | "decision" | "note";
 
@@ -40,7 +40,7 @@ const CONTAINER_TYPES = new Set([
 
 const isAiGroupChrome = (id: string) => id.includes("_grp_") || id.includes("_grplbl_");
 
-function inferTypeLabel(el: ExcalidrawElement, text: string): string {
+function inferTypeLabel(el: CanvasElement, text: string): string {
   if (el.type === "sticky") return "note";
   if (el.type === "diamond") return "decision";
   if (el.type === "text") return "text";
@@ -61,13 +61,13 @@ function splitLabel(text: string): { title: string; body: string } {
 }
 
 /** Rows of ~80 canvas units, then left to right. */
-function readingOrder(a: ExcalidrawElement, b: ExcalidrawElement) {
+function readingOrder(a: CanvasElement, b: CanvasElement) {
   const ra = Math.round(a.y / 80);
   const rb = Math.round(b.y / 80);
   return ra !== rb ? ra - rb : a.x - b.x;
 }
 
-export function deriveSpec(elements: readonly ExcalidrawElement[]): SpecGroup[] {
+export function deriveSpec(elements: readonly CanvasElement[]): SpecGroup[] {
   const live = elements.filter((el) => !el.isDeleted);
   const byId = new Map(live.map((el) => [el.id, el]));
 
@@ -77,7 +77,7 @@ export function deriveSpec(elements: readonly ExcalidrawElement[]): SpecGroup[] 
     if (el.type === "text" && el.containerId && el.text) labelOf.set(el.containerId, el.text);
   }
 
-  const candidates: { el: ExcalidrawElement; text: string }[] = [];
+  const candidates: { el: CanvasElement; text: string }[] = [];
   for (const el of live) {
     if (isAiGroupChrome(el.id)) continue;
     if (CONTAINER_TYPES.has(el.type)) {
@@ -103,7 +103,7 @@ export function deriveSpec(elements: readonly ExcalidrawElement[]): SpecGroup[] 
     if (fromTitle) incoming.set(to, [...(incoming.get(to) ?? []), fromTitle]);
   }
 
-  const buckets: Record<SpecKind, { el: ExcalidrawElement; text: string }[]> = { component: [], decision: [], note: [] };
+  const buckets: Record<SpecKind, { el: CanvasElement; text: string }[]> = { component: [], decision: [], note: [] };
   for (const c of candidates) {
     const kind: SpecKind = c.el.type === "diamond" ? "decision" : c.el.type === "sticky" || c.el.type === "text" ? "note" : "component";
     buckets[kind].push(c);
@@ -137,7 +137,7 @@ export function deriveSpec(elements: readonly ExcalidrawElement[]): SpecGroup[] 
 }
 
 /** Maps any element (including a bound label) to the section it belongs to. */
-export function sectionIdFor(elementId: string, elements: readonly ExcalidrawElement[], sectionIds: ReadonlySet<string>): string | null {
+export function sectionIdFor(elementId: string, elements: readonly CanvasElement[], sectionIds: ReadonlySet<string>): string | null {
   if (sectionIds.has(elementId)) return elementId;
   const el = elements.find((e) => e.id === elementId);
   if (el?.containerId && sectionIds.has(el.containerId)) return el.containerId;

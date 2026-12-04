@@ -17,7 +17,7 @@ import {
   Square,
   X,
 } from "lucide-react";
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { PenPropertiesSection } from "./PenPropertiesSection";
@@ -25,8 +25,8 @@ import { toFreeDrawElementPatch, type PenStylePatch } from "./pen-properties";
 import { ReferenceAttachments } from "./ReferenceAttachments";
 
 export interface RightInspectorProps {
-  selectedElements: readonly ExcalidrawElement[];
-  allElements?: readonly ExcalidrawElement[];
+  selectedElements: readonly CanvasElement[];
+  allElements?: readonly CanvasElement[];
   onUpdateSelected: (patch: Record<string, unknown>) => void;
   onReorderSelected: (direction: "forward" | "backward") => void;
   onAlignSelected: (axis: "left" | "center-h" | "right" | "top" | "center-v" | "bottom") => void;

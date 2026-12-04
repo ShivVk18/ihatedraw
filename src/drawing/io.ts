@@ -73,9 +73,10 @@ export interface ParsedImport {
 }
 
 /**
- * Parses a `.json` or legacy `.excalidraw` drawing file into SceneData.
+ * Parses a `.json` scene file into SceneData. Files exported by Excalidraw
+ * (`.excalidraw`) use the same element shape and are accepted too.
  */
-export async function parseExcalidrawFile(file: File): Promise<ParsedImport> {
+export async function parseDrawingFile(file: File): Promise<ParsedImport> {
   let parsed: {
     elements?: CanvasElement[];
     appState?: Partial<AppState>;

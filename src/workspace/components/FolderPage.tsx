@@ -285,7 +285,7 @@ function FolderContents({ folderId }: { folderId: string }) {
       <EmptyState
         art={<EmptyArt kind="board" />}
         title="Nothing here yet"
-        description="Start a drawing in this folder, group related work into a subfolder, or bring in an existing .excalidraw file."
+        description="Start a drawing in this folder, group related work into a subfolder, or import an existing drawing file (.json, PNG or SVG)."
       >
         <Button variant="brand" size="sm" onClick={() => void actions.newDrawing(folderId)}>
           <FilePlus2 /> New drawing

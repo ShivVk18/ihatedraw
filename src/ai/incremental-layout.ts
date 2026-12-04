@@ -1,4 +1,4 @@
-import type { ExcalidrawElement } from "@/drawing/canvas-types";
+import type { CanvasElement } from "@/drawing/canvas-types";
 import { createDiagramId } from "./diagram-placement";
 import { layoutDiagramNodes } from "./compiler";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
@@ -319,8 +319,8 @@ export function compileNodeElements(
   node: PositionedAINode,
   diagramId?: string,
 ): {
-  shapeEl: ExcalidrawElement | null;
-  labelEl: ExcalidrawElement;
+  shapeEl: CanvasElement | null;
+  labelEl: CanvasElement;
 } {
   const groupIds = diagramId ? [diagramId] : [];
   const customData = diagramId ? { diagramId } : undefined;
@@ -339,7 +339,7 @@ export function compileNodeElements(
       containerId: null,
       lineHeight: 1.25,
       autoResize: true,
-    } as unknown as ExcalidrawElement;
+    } as unknown as CanvasElement;
     return { shapeEl: null, labelEl };
   }
 
@@ -352,7 +352,7 @@ export function compileNodeElements(
     backgroundColor: colors.backgroundColor,
     fillStyle: node.fillStyle ?? "solid",
     boundElements: node.exLabelId ? [{ id: node.exLabelId, type: "text" as const }] : [],
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 
   const measured = node.measured ?? measureNodeGeometry(node);
   const fullText =
@@ -385,7 +385,7 @@ export function compileNodeElements(
     containerId: node.exShapeId,
     lineHeight: measured.lineHeight,
     autoResize: false,
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 
   return { shapeEl, labelEl };
 }
@@ -393,7 +393,7 @@ export function compileNodeElements(
 export function compileGroupContainerElements(
   group: ElkGroupBox,
   diagramId?: string,
-): ExcalidrawElement[] {
+): CanvasElement[] {
   const prefix = diagramId ? `${diagramId}_` : "ai_";
   const boxId = `${prefix}grp_${group.id}`;
   const lblId = `${prefix}grplbl_${group.id}`;
@@ -409,7 +409,7 @@ export function compileGroupContainerElements(
     strokeStyle: "dashed",
     strokeWidth: 1,
     opacity: 100,
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 
   const title = {
     ...baseProps(lblId, "text", group.x + 14, group.y + 10, Math.max(80, group.width - 28), 22),
@@ -426,7 +426,7 @@ export function compileGroupContainerElements(
     containerId: null,
     lineHeight: 1.2,
     autoResize: true,
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 
   return [box, title];
 }
@@ -439,7 +439,7 @@ export function compileEdgeElements(
   routedPoints?: Array<{ x: number; y: number }>,
   edgeIndex = 0,
   diagramId?: string,
-): { arrowEl: ExcalidrawElement; labelEl: ExcalidrawElement | null; routeKey: string } {
+): { arrowEl: CanvasElement; labelEl: CanvasElement | null; routeKey: string } {
   const routeKey = edgeKey(edge, edgeIndex);
   const prefix = diagramId ? `${diagramId}_` : "ai_";
   const groupIds = diagramId ? [diagramId] : [];
@@ -498,7 +498,7 @@ export function compileEdgeElements(
     elbowed: false,
     boundElements: lblId ? [{ id: lblId, type: "text" as const }] : [],
     customData: diagramId ? { routeKey, diagramId } : { routeKey },
-  } as unknown as ExcalidrawElement;
+  } as unknown as CanvasElement;
 
   const lblSize = edge.label ? measureEdgeLabelSize(edge.label) : null;
   const labelPos =
@@ -522,7 +522,7 @@ export function compileEdgeElements(
           lineHeight: 1.22,
           autoResize: false,
           customData: diagramId ? { routeKey, diagramId } : { routeKey },
-        } as unknown as ExcalidrawElement)
+        } as unknown as CanvasElement)
       : null;
 
   return { arrowEl, labelEl, routeKey };
