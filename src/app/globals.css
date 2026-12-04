@@ -281,85 +281,16 @@
 }
 
 /* ============================================================================
- * Excalidraw integration
- *
- * Excalidraw's own UI is re-themed through its public CSS custom properties
- * only, so its tools match the product while the canvas keeps its native,
- * hand-drawn rendering. No internals are modified.
+ * SketchAI native vector canvas paper textures
  * ========================================================================= */
 
-.ihd-canvas.ihd-canvas .excalidraw {
-  --ui-font: var(--font-sans);
-  --color-primary: var(--brand);
-  --color-primary-darker: var(--brand-ink);
-  --color-primary-darkest: var(--brand-ink);
-  --color-primary-hover: var(--brand-ink);
-  --color-primary-light: var(--brand-soft);
-  --color-primary-light-darker: color-mix(in oklab, var(--brand) 22%, var(--surface));
-  --color-brand-hover: var(--brand-ink);
-  --color-brand-active: var(--brand-ink);
-  --color-surface-primary-container: var(--brand-soft);
-  --color-on-primary-container: var(--brand-ink);
-  --color-selection: var(--brand);
-  --select-highlight-color: var(--brand);
-  --focus-highlight-color: color-mix(in oklab, var(--brand) 40%, transparent);
-  --link-color: var(--brand-ink);
-  --border-radius-md: 6px;
-  --border-radius-lg: 8px;
-  --island-bg-color: var(--surface);
-  --popup-bg-color: var(--popover);
-  --sidebar-bg-color: var(--surface);
-  --color-surface-lowest: var(--surface);
-  --color-surface-low: var(--background);
-  --color-surface-mid: var(--sunken);
-  --color-surface-high: var(--accent);
-  --color-on-surface: var(--foreground);
-  --text-primary-color: var(--foreground);
-  --default-border-color: var(--hairline);
-  --sidebar-border-color: var(--hairline);
-  --dialog-border-color: var(--hairline);
-  --shadow-island: 0 0 0 1px var(--hairline), 0 6px 18px -8px rgb(40 32 20 / 0.16);
-  --sidebar-shadow: var(--elev-3);
-  --modal-shadow: var(--elev-3);
-}
-
-.ihd-canvas.ihd-canvas .excalidraw.theme--dark {
-  --color-primary-light: var(--brand-soft);
-  --color-selection: var(--brand);
-  --island-bg-color: var(--surface);
-  --shadow-island: 0 0 0 1px var(--hairline), 0 8px 22px -10px rgb(0 0 0 / 0.7);
-}
-
-/* Excalidraw's tool icons look heavier than ours; soften the selected state. */
-.ihd-canvas .excalidraw .ToolIcon__icon,
-.ihd-canvas .excalidraw .ToolIcon__icon:hover {
-  border-radius: 6px;
-}
-
-/* SketchAI layout refinements: hide Excalidraw's default horizontal top toolbar,
-   built-in left properties panel (replaced by RightInspector), and bottom-left zoom island. */
-.ihd-canvas .excalidraw .App-toolbar-container,
-.ihd-canvas .excalidraw .App-menu__left,
-.ihd-canvas .excalidraw .layer-ui__wrapper__top-right,
-.ihd-canvas .excalidraw .default-sidebar-trigger,
-.ihd-canvas .excalidraw .sidebar-trigger,
-.ihd-canvas .excalidraw .default-sidebar {
-  display: none !important;
-}
-
-.ihd-canvas .excalidraw .App-bottom-bar .zoom-actions,
-.ihd-canvas .excalidraw .App-bottom-bar .undo-redo-buttons {
-  display: none !important;
-}
-
-/* Technical sketchbook paper textures behind Excalidraw's transparent canvas. */
-.ihd-canvas .excalidraw .excalidraw__canvas-wrapper {
+.ihd-canvas {
   background-color: var(--background);
   background-image: radial-gradient(color-mix(in oklab, var(--foreground) 12%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
-.ihd-canvas[data-grid="crosshair"] .excalidraw .excalidraw__canvas-wrapper {
+.ihd-canvas[data-grid="crosshair"] {
   background-image:
     radial-gradient(circle at 0 0, color-mix(in oklab, var(--foreground) 18%, transparent) 1px, transparent 1px),
     linear-gradient(to right, color-mix(in oklab, var(--foreground) 4%, transparent) 1px, transparent 1px),
@@ -367,13 +298,13 @@
   background-size: 24px 24px;
 }
 
-.ihd-canvas[data-grid="lines"] .excalidraw .excalidraw__canvas-wrapper {
+.ihd-canvas[data-grid="lines"] {
   background-image:
     linear-gradient(to right, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
-.ihd-canvas[data-grid="none"] .excalidraw .excalidraw__canvas-wrapper {
+.ihd-canvas[data-grid="none"] {
   background-image: none;
 }
