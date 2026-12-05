@@ -121,7 +121,7 @@ _Written by Agent A before Wave 1._
 
 ## Agent B — Wave 1: New UI (§4), plain-language labels, onboarding, canvas handle
 
-**Branch:** `agent/ui` (worktree `../outpost-ui`). **Status:** plan, waiting for approval.
+**Branch:** `agent/ui` (worktree `../outpost-ui`). **Status:** Wave 1 implemented 2026-12-05, not merged. `pnpm check` green; Playwright 27 passed / 1 skipped (desktop 1440 + mobile 390) on `ihatedraw_ui_e2e`. Open: AIStudioPanel → `@outpost/ai/diagram` after agent/ai merges; mocks for C's `/api/me`, invite join and signed uploads swap in one file each.
 **Done when (§10):** no screen shows a hand-drawn or default look; every screen passes the three-person test; Playwright smoke tests pass; screenshots of every screen at 1440 and 390 px.
 **Contracts I publish / requests I make:** `docs/CONTRACTS.md` → "From Agent B" and "Requests".
 

@@ -51,7 +51,9 @@ CSS custom properties use the **§4 names verbatim**. The only addition is `--ho
 
 Removed after the B2 codemod (do not use): `--accent-blue`, `--border-base`, `brand*`, `hairline`, `surface`, `sunken`, `faint`, `canvas` (as app background), `line*`, `muted-bg`, `muted-foreground`.
 
-Rules: no hex outside `tokens.css` / `tokens.ts` (a test enforces it); `--ink-4` only on `--bg-panel`, `--bg-subtle` or `--canvas-bg` (4.30:1 on `--bg-app`); shadcn components use `bg-hover` for hover/focus washes, never `bg-accent`.
+Shipped notes: `--ink-4` is `#61656F` (4.98:1 on `--bg-app`, ADR-017), so it passes everywhere. shadcn semantic aliases (`background`, `foreground`, `card`, `primary`, `muted`, `ring`, `sidebar-*` …) are kept in `styles/theme.css` and point at the §4 names. `apps/web/src/app/globals.css` imports `tokens.css` and `theme.css` by relative path (Tailwind 4 `@import` does not resolve package exports there).
+
+Rules: no hex outside `tokens.css` / `tokens.ts` (a test enforces it); shadcn components use `bg-hover` for hover/focus washes, never `bg-accent`.
 
 ```ts
 // @outpost/ui/tokens — dependency-free (no React), safe to import from packages/ai
@@ -61,16 +63,10 @@ export const tokens: {
 };
 export type TokenName = "--bg-app" | "--bg-panel" | /* … every variable above … */ "--hover";
 
-/** Literal colours for canvas elements (elements store hex, not CSS vars). */
-export interface CanvasTheme {
-  canvas: string; text: string; textMuted: string;
-  card: { fill: string; stroke: string };
-  group: { fill: string; stroke: string; label: string };
-  connector: string; accent: string; accentSoft: string;
-  sticky: string; decision: { fill: string; stroke: string };
-  role: Record<"default" | "database" | "cache" | "decision" | "question" | "success" | "error", { fill: string; stroke: string }>;
-  font: { family: 2; labelSize: 18; noteSize: 13; roleSize: 11 }; // fontFamily 2 = Inter Tight
-}
+/** Literal colours for canvas elements (elements store hex, not CSS vars). Shape = Agent A's
+ *  `CanvasTheme` in @outpost/core/canvas-theme (8 tones + skeleton, chip, radius, strokeWidth);
+ *  a local mirror until agent/ai merges. canvasTheme.light deep-equals A's DEFAULT_CANVAS_THEME (tested).
+ *  Canvas-only values with no UI token: group fill #F4F5F7, connector #9AA3BD, sticky stroke #E1D9A6. */
 export const canvasTheme: { light: CanvasTheme; dark: CanvasTheme };
 export const canvasSwatches: { stroke: readonly string[]; fill: readonly string[] }; // inspector presets
 ```
@@ -92,7 +88,8 @@ export type LabelKey =
   | "dashboard.progressTitle"
   | "composer.placeholder.dashboard" | "composer.placeholder.board" | "composer.submit.dashboard"
   | "tool.box" | "tool.note" | "tool.arrow" | "tool.lineArrow" | "tool.pen" | "tool.text" | "tool.makeDiagram"
-  | "view.canvas" | "view.split" | "view.doc";
+  | "view.canvas" | "view.split" | "view.doc"
+  | "status.docNone" | "status.docSynced" | "card.withDoc";
   // more keys are added by B only; consumers never pass free strings
 
 export interface Labels {
@@ -100,10 +97,11 @@ export interface Labels {
   readonly technical: boolean;          // true in tech mode or when the user opts in
   t(key: LabelKey, vars?: Record<string, string | number>): string;
   count(key: "card" | "connector", n: number): string; // "1 box", "6 boxes" (Intl.PluralRules)
-  docActions: readonly DocAction[];     // footer buttons for this mode
+  docActions: readonly DocAction[];     // footer buttons for this mode (only built actions; ADR-018)
 }
-export type DocAction = "copyChecklist" | "sendToTasks" | "copySummary" | "copyMarkdown"
-  | "createTickets" | "copyPrDescription" | "makeFlashcards" | "makeQuiz" | "exportPlan" | "exportCitations" | "exportDocument";
+export interface DocAction { kind: "checklist" | "summary"; label: string; done: string } // e.g. "Send to tasks" / "Create tickets"; done = toast
+export const LABEL_KEYS: () => LabelKey[];  // every key, for tests and tooling
+export const BOARD_MODES: readonly BoardMode[]; // local mirror of @outpost/core until agent/ai merges
 
 export function LabelsProvider(props: { mode: BoardMode; technical?: boolean; locale?: "en"; children: React.ReactNode }): JSX.Element;
 export function useLabels(): Labels;                                  // nearest provider; default mode "personal"
@@ -140,14 +138,19 @@ export interface ScrollToContentOptions extends CameraOptions { fitToContent?: b
 export interface CanvasTransaction {
   readonly id: string;
   readonly label: string;       // e.g. "Make a diagram"; shown in the undo toast
+  readonly state: "open" | "committed" | "rolledBack";
   commit(): void;               // one undo step for everything done inside it
   rollback(): void;             // reverts everything done inside it; no undo entry
 }
 
-export interface InsertOptions {
-  appear?: "agent" | "none";    // "agent" = fade + scale from 0.96, 200 ms, once per session (not persisted)
-  select?: boolean;             // default false
+export interface WriteOptions {
   transaction?: CanvasTransaction;
+  history?: boolean;            // false = no undo entry (live previews); ignored inside a transaction
+}
+
+export interface InsertOptions extends WriteOptions {
+  appear?: "agent" | "none";    // "agent" stamps customData.createdBy = "agent"; the renderer fades those in once (ADR-017)
+  select?: boolean;             // default false
 }
 
 export interface CanvasHandle {
@@ -163,8 +166,8 @@ export interface CanvasHandle {
   // write
   beginTransaction(label: string): CanvasTransaction;
   insertElements(elements: readonly CanvasElement[], opts?: InsertOptions): void;  // ids must be unique; bound text after its container
-  updateElements(patches: readonly ({ id: string } & Partial<CanvasElement>)[], opts?: { transaction?: CanvasTransaction }): void;
-  removeElements(ids: readonly string[], opts?: { transaction?: CanvasTransaction }): void;
+  updateElements(patches: readonly ({ id: string } & Partial<CanvasElement>)[], opts?: WriteOptions): void;
+  removeElements(ids: readonly string[], opts?: WriteOptions): void;  // bound text goes with its container
   select(ids: readonly string[]): void;
 
   // camera — promises resolve when the move ends (immediately with reduced motion)
@@ -194,7 +197,28 @@ export function CanvasHandleProvider(props: { handle: CanvasHandle | null; child
 export function useCanvasHandle(): CanvasHandle | null;  // null until the canvas has mounted
 ```
 
-Availability: interface + mock in milestone B1 (first day of Wave 1); real adapter (`createCanvasHandle(api: SketchCanvasAPI, host)`) in B6.
+```ts
+// @outpost/canvas-kit/handle-adapter — the real handle over SketchCanvasAPI (used by DrawingEditor)
+export interface CanvasHost {
+  getSize(): { width: number; height: number };
+  getSafeArea?(): { offsets?: { top?: number; right?: number; bottom?: number; left?: number }; avoidRect?: Bounds | null };
+  setAgentCursor?(c: { x: number; y: number; label?: string } | null): void;
+  setAgentBusy?(busy: boolean, status?: string): void;
+  reducedMotion?(): boolean;
+  requestFrame?(cb: () => void): () => void;
+  wait?(ms: number): Promise<void>;
+}
+export function createCanvasHandle(api: SketchCanvasAPI, host: CanvasHost): { handle: CanvasHandle; notify(e: "change" | "viewport" | "selection"): void };
+
+// @outpost/canvas-kit/diagram-port — ADR-011
+export function toDiagramPort(handle: CanvasHandle): DiagramCanvasPort; // from @outpost/core/canvas-port
+//  upsertElements → insert into one open run transaction (appear "agent"), no undo entry yet
+//  commitElements → insert into that run and commit it: exactly one undo step
+//  removeElements → inside the open run, else history:false (never an undo entry)
+//  setAgentPresence → setAgentCursor + setAgentBusy
+```
+
+Status: shipped on `agent/ui` (12 unit tests in `packages/canvas-kit`). Transactions are local undo only; Yjs undo is not covered yet.
 
 ### B.4 Components others may use — `@outpost/ui/components/*`
 
