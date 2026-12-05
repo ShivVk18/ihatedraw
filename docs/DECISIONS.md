@@ -124,3 +124,14 @@ ADR-lite: date · decision · why · alternatives considered. Newest last. Statu
   - The labelled diagram is a placeholder frame with numbered parts until vision lands in Wave 2.
   - The medical/legal caveat is a footer chip under the diagram.
   - The disabled OpenAI, Anthropic and custom providers are deleted in Wave 2.
+
+### ADR-019 · 2026-12-05 · No sign-in
+- **Decision (human):** Outpost has no sign-in. That means no accounts, no organizations, no invites and no claim flow. Identity stays the per-device cookie (renamed per ADR-008). Sharing works through share links, as it does today. §5's User keeps the profile fields, which belong to the device user. Organization, Membership and team plans are out of scope until the human reopens this. ADR-014 (the Better Auth adapter) is void.
+- **Consequences:**
+  - The Wave 1 "second device" check becomes "a board shared by link opens on a second device".
+  - Realtime auth is owner-device or share token.
+  - Agent C's Wave 1 plan is revised.
+  - No Google OAuth or Resend accounts and no domain are needed for Wave 1.
+
+### ADR-020 · 2026-12-05 · AI test fixtures are written by hand
+- **Decision (human):** Agent A writes the cross-field fixtures by hand. There is no Gemini key and no recording step. The `< 8 s` target stays the goal: the live eval script is built but not run in Wave 1, and latency is unverified until a key is used.

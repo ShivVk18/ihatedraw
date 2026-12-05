@@ -204,7 +204,7 @@ outpost/
 
 **Rules:** apps import packages, never each other · only `packages/db` touches Prisma · every API input and agent op is a Zod schema in `packages/core` · secrets only server-side.
 
-**Hosting:** web → Vercel · realtime → Fly.io or Railway · worker → Railway/Fly.io (or Inngest/Trigger.dev) · Postgres → Neon or Supabase · files → Cloudflare R2 · queue + rate limits → Upstash Redis · auth → Better Auth (in our Postgres) or Clerk · errors/analytics → Sentry + PostHog.
+**Hosting:** web → Vercel · realtime → Fly.io or Railway · worker → Railway/Fly.io (or Inngest/Trigger.dev) · Postgres → Neon or Supabase · files → Cloudflare R2 · queue + rate limits → Upstash Redis · auth → none: no sign-in (ADR-019), identity is the per-device cookie · errors/analytics → Sentry + PostHog.
 
 **Data model (Prisma):** User(useCase, field, level, language, liteMode) · Organization(plan: free/student/pro/team/education) · Membership(role owner/admin/member/guest) · Workspace · Folder(parentId, color, icon, coverAssetId, pinned) · Board(title, mode: study/teaching/research/team/tech/business/design/personal, field, language, folderId, thumbnailAssetId, visibility, deletedAt) · Flashcard(boardId, front, back, sourceCardId, dueAt, ease) · BoardMember(role editor/commenter/viewer) · CanvasState(yState bytes) · DocState(yState bytes) · ElementLink(elementId, docBlockId, status) · Decision(question, options, chosen, reason, decidedBy, decidedAt, status) · Thread/Comment(anchorType, anchorId, resolvedAt) · AgentRun(prompt, mode, model, status, opsJson, tokensIn, tokensOut, durationMs) · Version(label, canvasAssetId, docAssetId) · Asset(storageKey, mime, bytes) · Integration(provider, encrypted tokens) · TicketLink(boardId, cardId, provider, externalId, url, status) · Usage(orgId, date, runs, tokens).
 
@@ -354,8 +354,8 @@ Give each sub-agent: this document + its brief + the current wave's tasks.
   - Done when this **cross-field test set** renders correctly, readable at 100 %, no overlaps, right diagram kind and correct terms: "URL shortener system design" (tech), "Krebs cycle" (biology), "Stages of mitosis" (biology), "SWOT for a local bakery" (business), "Customer journey for a food delivery app" (business), "Causes of the French Revolution" (history), "Mind map of photosynthesis" (school), "Steps to file an RTI application" (civic/legal), "Plan a 3-day Goa trip" (personal), "Blog ER diagram" (tech). Tests assert no overlapping boxes, nodes inside group bounds, bound edges; Fast < 8 s.
 - **B · New UI (§4):** tokens in `packages/ui`; dashboard; board screen with top bar, tool dock, dark composer, restyled Excalidraw; Canvas|Split|Doc switch (doc panel can be a placeholder), onboarding screens (use, field, level, language).
   - Done when: no screen shows Excalidraw's default UI or hand-drawn style; Playwright smoke tests pass; screenshots at 1440 and 390 px.
-- **C · Accounts, storage, hosting:** auth with organizations; device-cookie → user claim flow; Prisma models from §5; R2 uploads via signed URLs; realtime deployed off Vercel with auth on connect; env/secrets documented.
-  - Done when: a board opened on a second device shows the same content and images; migrations reversible; seed works.
+- **C · Storage, profile, hosting (no sign-in, ADR-019):** identity stays the per-device cookie (renamed per ADR-008); profile on the device user (use case, field, level, language, lite mode, technical words) with an API for onboarding; board mode/field/language; Prisma models from §5 that Wave 1 needs; R2 uploads via signed URLs (local driver for dev); realtime deployed off Vercel with auth on connect (owner device or share link); Postgres-backed integration tests in CI; env/secrets documented.
+  - Done when: a board shared by link opens on a second device with the same content and images; migrations reversible; seed works.
 - Merge C → A → B. 🛑 Checkpoint.
 
 ### Wave 2 — The board becomes Outpost (parallel)
