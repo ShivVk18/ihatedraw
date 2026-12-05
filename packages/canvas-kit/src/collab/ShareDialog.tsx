@@ -12,10 +12,7 @@ import {
 } from "@outpost/ui/components/dialog";
 import { Button } from "@outpost/ui/components/button";
 import { Input } from "@outpost/ui/components/input";
-import type { ShareSettingsDTO } from "@outpost/core/contracts";
-
-/** TODO(agent/infra merge): `ShareSettingsDTO.shareRole` from @outpost/core. */
-type ShareRole = "EDITOR" | "COMMENTER" | "VIEWER";
+import type { ShareRole, ShareSettingsDTO } from "@outpost/core/contracts";
 import { cn } from "@outpost/ui/lib/utils";
 
 export interface ShareDialogProps {

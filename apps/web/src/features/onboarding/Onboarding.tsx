@@ -18,7 +18,7 @@ import { Stepper } from "@outpost/ui/components/stepper";
 import { LogoTile } from "@/workspace/components/primitives";
 import { useProfile } from "@/features/profile/store";
 import { FIELD_SUGGESTIONS } from "@/features/profile/fields";
-import type { UseCase, UserLevel } from "@/features/profile/types";
+import type { Language, UseCase, UserLevel } from "@/features/profile/types";
 
 const USES: Array<{ value: UseCase; title: string; description: string; icon: ReactNode }> = [
   { value: "study", title: "Study", description: "Notes, revision, exams", icon: <BookOpen className="size-4" /> },
@@ -38,7 +38,7 @@ const LEVELS: Array<{ value: UserLevel; title: string; description: string }> = 
   { value: "professional", title: "Working", description: "Straight to the point" },
 ];
 
-const LANGUAGES: Array<{ value: string; title: string; description: string }> = [
+const LANGUAGES: Array<{ value: Language; title: string; description: string }> = [
   { value: "en", title: "English", description: "English" },
   { value: "hi", title: "हिन्दी", description: "Hindi" },
   { value: "hi-Latn", title: "Hinglish", description: "Hindi in English letters" },
@@ -55,8 +55,7 @@ export function Onboarding() {
   const [useCase, setUseCase] = useState<UseCase | null>(profile.useCase);
   const [field, setField] = useState(profile.field ?? "");
   const [level, setLevel] = useState<UserLevel | null>(profile.level);
-  const [language, setLanguage] = useState(profile.language || "en");
-  const [otherLanguage, setOtherLanguage] = useState("");
+  const [language, setLanguage] = useState<Language>(profile.language || "en");
   const [busy, setBusy] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -66,13 +65,12 @@ export function Onboarding() {
 
   const finish = async () => {
     setBusy(true);
-    const lang = language === "other" ? otherLanguage.trim() || "en" : language;
     await update({
       displayName: name.trim() || null,
       useCase,
       field: field.trim() || null,
       level,
-      language: lang,
+      language,
       onboarded: true,
     });
     router.replace("/");
@@ -192,24 +190,12 @@ export function Onboarding() {
                   Which language?
                 </h1>
               </legend>
-              <p className="mt-2 text-[14px] text-ink-3">Outpost answers in the language you write in. This is your default.</p>
+              <p className="mt-2 text-[14px] text-ink-3">This sets the menus. Outpost always answers in the language you write in.</p>
               <div className="mt-6 grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2">
-                {[...LANGUAGES, { value: "other", title: "Other", description: "Type your language" }].map((l) => (
-                  <OptionCard key={l.value} name="language" {...l} checked={language === l.value} onChange={setLanguage} />
+                {LANGUAGES.map((l) => (
+                  <OptionCard key={l.value} name="language" {...l} checked={language === l.value} onChange={(v) => setLanguage(v as Language)} />
                 ))}
               </div>
-              {language === "other" && (
-                <label className="mt-4 block max-w-sm">
-                  <span className="text-[13px] font-medium text-ink-2">Your language</span>
-                  <input
-                    value={otherLanguage}
-                    onChange={(e) => setOtherLanguage(e.target.value)}
-                    maxLength={35}
-                    placeholder="For example: Tamil"
-                    className="mt-1.5 h-11 w-full rounded-[12px] border border-border-strong bg-panel px-3.5 text-[14px] text-ink outline-none focus-visible:border-accent"
-                  />
-                </label>
-              )}
             </fieldset>
           )}
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useProfile } from "./store";
-import { USE_CASES, USER_LEVELS, type UseCase, type UserLevel } from "./types";
+import { USE_CASES, USER_LEVELS, type Language, type UseCase, type UserLevel } from "./types";
 
 const USE_LABEL: Record<UseCase, string> = {
   study: "Study",
@@ -15,7 +15,7 @@ const USE_LABEL: Record<UseCase, string> = {
   other: "Something else",
 };
 const LEVEL_LABEL: Record<UserLevel, string> = { school: "School", college: "College", professional: "Working" };
-const LANGS: Array<[string, string]> = [
+const LANGS: Array<[Language, string]> = [
   ["en", "English"],
   ["hi", "हिन्दी (Hindi)"],
   ["hi-Latn", "Hinglish"],
@@ -40,7 +40,6 @@ function Row({ title, description, children }: { title: string; description: str
 export function ProfileSettings() {
   const profile = useProfile((s) => s.profile);
   const update = useProfile((s) => s.update);
-  const langKnown = LANGS.some(([v]) => v === profile.language);
 
   return (
     <section aria-labelledby="settings-you" className="mb-6 rounded-lg bg-panel px-5 ring-1 ring-border">
@@ -97,13 +96,12 @@ export function ProfileSettings() {
         </select>
       </Row>
       <Row title="Language" description="Outpost answers in the language you write in; this is the default.">
-        <select aria-label="Language" value={profile.language} onChange={(e) => void update({ language: e.target.value })} className={control}>
+        <select aria-label="Language" value={profile.language} onChange={(e) => void update({ language: e.target.value as Language })} className={control}>
           {LANGS.map(([v, l]) => (
             <option key={v} value={v}>
               {l}
             </option>
           ))}
-          {!langKnown && <option value={profile.language}>{profile.language}</option>}
         </select>
       </Row>
       <Row title="Use technical words" description="Shows Spec, Node, Edge and Tickets instead of Doc, Box, Arrow and Checklist.">
