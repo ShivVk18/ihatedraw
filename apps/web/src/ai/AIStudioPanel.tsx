@@ -75,6 +75,8 @@ import type { AIGenerationMode } from "@outpost/ai/schema";
  * (A's createFixtureTransport; used by the E2E suite, ADR-020).
  */
 function fixtureTransport(): ModelTransport | null {
+  // Compiled out unless the E2E build sets NEXT_PUBLIC_E2E=1.
+  if (process.env.NEXT_PUBLIC_E2E !== "1") return null;
   const f = (globalThis as { __outpostDiagramFixture?: unknown }).__outpostDiagramFixture;
   return Array.isArray(f) && f.length > 0 ? createFixtureTransport(f.map(String)) : null;
 }

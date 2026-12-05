@@ -5,7 +5,7 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * E2E smoke tests (Agent B, ADR-015/016). They run against `next start` on
  * port 3500 with the `*_e2e` database only, never the dev database.
- * Build first with `NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1240 pnpm --filter @outpost/web build`,
+ * Build first with `NEXT_PUBLIC_E2E=1 NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1240 pnpm --filter @outpost/web build`,
  * then `pnpm --filter @outpost/web test:e2e`. Realtime runs on 1240 (C's test port).
  */
 const repoRoot = resolve(__dirname, "../..");

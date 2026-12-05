@@ -9,8 +9,12 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 | Step 0 | Orchestrator | Codebase map, CONTRACTS, DECISIONS, Phase 1 plan | Done | `chore/monorepo` | — | 2026-12-05 |
 | Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, merged to `main` (`0ad6e8a`) | — | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
 | Wave 1 | A · AI | Diagram engine (§7) | Merged to `main` (`f72f8ec`), 122 ai tests, 11 hand-written fixtures pass the geometry checks | — | Latency unverified (no key, ADR-020) | 2026-12-05 |
-| Wave 1 | B · Product UI | New UI (§4) | Merged to `main` (`7760edb`); post-merge integration in progress on `agent/ui` | — | AIStudioPanel migration, mock → real API swap | 2026-12-05 |
+| Wave 1 | B · Product UI | New UI (§4) | Merged to `main` (`af35f88`); 29 E2E pass (1440 + 390 px), platform E2E passes, live sync via invite verified | — | Other AI panel modes (expand, explain) still use the old engine | 2026-12-05 |
 | Wave 1 | C · Platform | Storage, profile, share grants, realtime auth (no sign-in) | Merged to `main` (`c8e303f`); two-device E2E passes; 4 reversible migrations | — | Dev DB not migrated yet (needs your OK); R2/Fly untested without accounts | 2026-12-05 |
+
+## Wave 1 checkpoint (2026-12-05)
+
+All three branches are merged. `pnpm check` 23/23, `pnpm test:int` 29/29, `pnpm build`, B's E2E 29 pass, C's two-device E2E passes. Open items: the dev DB is not migrated (needs your OK); R2, Fly and Gemini latency are unverified without accounts or a key; the old AI engine remains for expand/explain (removal is Wave 2).
 
 ## Baseline health (`main` @ `e9c43c3`, 2026-12-05)
 
