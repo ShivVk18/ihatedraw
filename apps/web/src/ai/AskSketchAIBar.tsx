@@ -8,6 +8,7 @@ import type { CommandExecutionResult } from "@outpost/ai/commands/executor";
 import { AI_PROVIDERS, useBYOKStore } from "./key-store";
 import type { CanvasCommand } from "@outpost/ai/commands/schema";
 import type { AIGenerationMode } from "@outpost/ai/schema";
+import { useLabels } from "@outpost/ui/labels";
 
 export interface AskSketchAIBarProps {
   hasSelection: boolean;
@@ -60,6 +61,7 @@ export function AskSketchAIBar({
   busy = false,
   className,
 }: AskSketchAIBarProps) {
+  const labels = useLabels();
   const [draft, setDraft] = useState("");
   const activeProvider = useBYOKStore((st) => st.activeProvider);
   const model = useBYOKStore((st) => st.models[st.activeProvider]);
@@ -186,6 +188,8 @@ export function AskSketchAIBar({
       )}
 
       <Composer
+        placeholder={labels.t("composer.placeholder.board")}
+        inputLabel={`Ask ${labels.t("agent.name")}`}
         value={draft}
         onChange={setDraft}
         onSubmit={(v) => void submitPrompt(v)}

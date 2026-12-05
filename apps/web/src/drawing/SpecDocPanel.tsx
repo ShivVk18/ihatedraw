@@ -9,6 +9,7 @@ import { StatusChip } from "@outpost/ui/components/status-chip";
 import { AgentPill } from "@outpost/ui/components/agent-pill";
 import { notify, notifyError } from "@/lib/notifications";
 import { cn } from "@outpost/ui/lib/utils";
+import { useLabels } from "@outpost/ui/labels";
 
 /* -------------------------------------------------------------- State */
 
@@ -30,7 +31,8 @@ export function useSpecState(
   selectedIds: Record<string, boolean>,
   agentBusy: boolean,
 ): SpecState {
-  const groups = useMemo(() => deriveSpec(elements), [elements]);
+  const technical = useLabels().technical;
+  const groups = useMemo(() => deriveSpec(elements, technical), [elements, technical]);
   const sections = useMemo(() => new Map(groups.flatMap((g) => g.sections.map((s) => [s.id, s] as const))), [groups]);
   const sectionIds = useMemo(() => new Set(sections.keys()), [sections]);
 
@@ -86,6 +88,7 @@ export interface SpecDocPanelProps {
 
 export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocusSection, className }: SpecDocPanelProps) {
   const { groups, fresh, activeId } = spec;
+  const labels = useLabels();
   const scrollRef = useRef<HTMLDivElement>(null);
   const total = groups.reduce((n, g) => n + g.sections.length, 0);
 
@@ -109,10 +112,10 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
   const lastFresh = [...fresh].at(-1);
 
   return (
-    <aside aria-label="Spec document" className={cn("flex min-h-0 flex-col overflow-hidden", className)}>
+    <aside aria-label={labels.t("doc.name")} className={cn("flex min-h-0 flex-col overflow-hidden", className)}>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-[30px] pt-[26px] pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <MonoLabel>Spec · linked to canvas</MonoLabel>
+          <MonoLabel>{labels.t("doc.kicker")}</MonoLabel>
           {fresh.size > 0 && (
             <StatusChip tone="accent" dot={false}>
               +{fresh.size} section{fresh.size === 1 ? "" : "s"}
@@ -126,7 +129,7 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
 
         {total === 0 ? (
           <div className="mt-8 rounded-[16px] border border-dashed border-border-strong px-5 py-6 text-[14px] leading-relaxed text-ink-3">
-            Add labeled cards, decisions or notes to the canvas. Each one becomes a numbered section here, linked both ways.
+            {labels.t("doc.empty")}
           </div>
         ) : (
           <div className="mt-7 space-y-7">
@@ -155,22 +158,22 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
       </div>
 
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-[30px] py-4">
-        <button
-          type="button"
-          disabled={total === 0}
-          onClick={() => void copy(specToTickets(groups), "Tickets copied as a Markdown checklist")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted hover:text-ink disabled:opacity-50"
-        >
-          <ListChecks className="size-4" strokeWidth={1.75} /> Create tickets
-        </button>
-        <button
-          type="button"
-          disabled={total === 0}
-          onClick={() => void copy(specToMarkdown(title, groups), "PR description copied")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted hover:text-ink disabled:opacity-50"
-        >
-          <ClipboardCopy className="size-4" strokeWidth={1.75} /> Copy PR description
-        </button>
+        {labels.docActions.map((action) => {
+          const Icon = action.kind === "checklist" ? ListChecks : ClipboardCopy;
+          return (
+            <button
+              key={action.label}
+              type="button"
+              disabled={total === 0}
+              onClick={() =>
+                void copy(action.kind === "checklist" ? specToTickets(groups, labels.technical) : specToMarkdown(title, groups), action.done)
+              }
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted hover:text-ink disabled:opacity-50"
+            >
+              <Icon className="size-4" strokeWidth={1.75} /> {action.label}
+            </button>
+          );
+        })}
       </div>
     </aside>
   );

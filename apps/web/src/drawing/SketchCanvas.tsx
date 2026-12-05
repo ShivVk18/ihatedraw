@@ -233,6 +233,12 @@ export function SketchCanvas({
   );
   const [files, setFiles] = useState<BinaryFiles>(() => ({ ...(initialData?.files ?? {}) }));
   const elementsRef = useRef<CanvasElement[]>(elements);
+  // Agent-made elements fade + scale in once, when they arrive in this session
+  // (not on reload). Keyed on customData.createdBy (ADR-017); the "ai_" id
+  // prefix is the old engine's marker. TODO(agent/ai merge): drop the prefix.
+  const [initialIds] = useState(() => new Set((initialData?.elements ?? []).map((e) => e.id)));
+  const appearsAsAgent = (el: CanvasElement) =>
+    !el.angle && !initialIds.has(el.id) && (el.customData?.createdBy === "agent" || el.id.startsWith("ai_"));
   const appStateRef = useRef<AppState>(appState);
   const filesRef = useRef<BinaryFiles>(files);
   const [activeTool, setActiveToolState] = useState<string>("selection");
@@ -561,7 +567,7 @@ export function SketchCanvas({
         height: Math.max(36, el.height),
         value: el.text ?? "",
         fontSize: el.fontSize ?? 16,
-        fontFamily: el.fontFamily ?? 1,
+        fontFamily: el.fontFamily ?? 2,
         textAlign: el.textAlign ?? "left",
         color: el.strokeColor,
         isBound: Boolean(el.containerId),
@@ -577,7 +583,7 @@ export function SketchCanvas({
         height: Math.max(32, el.height - 24),
         value: bound.text ?? "",
         fontSize: bound.fontSize ?? 16,
-        fontFamily: bound.fontFamily ?? (el.type === "sticky" ? 1 : 2),
+        fontFamily: bound.fontFamily ?? 2,
         textAlign: bound.textAlign ?? (el.type === "sticky" ? "left" : "center"),
         color: bound.strokeColor,
         isBound: true,
@@ -600,7 +606,7 @@ export function SketchCanvas({
       text: "",
       originalText: "",
       fontSize: 16,
-      fontFamily: isSticky ? 1 : appStateRef.current.currentItemFontFamily || 2,
+      fontFamily: appStateRef.current.currentItemFontFamily || 2,
       textAlign: isSticky ? "left" : "center",
       verticalAlign: isSticky ? "top" : "middle",
       containerId: el.id,
@@ -1444,7 +1450,7 @@ export function SketchCanvas({
               : undefined;
 
             return (
-              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined} className={el.id.startsWith("ai_") && !el.angle ? "ihd-agent-in" : undefined}>
+              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined} className={appearsAsAgent(el) ? "ihd-agent-in" : undefined}>
                 {el.type === "rectangle" && (
                   <rect
                     x={el.x}

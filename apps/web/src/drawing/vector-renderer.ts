@@ -8,12 +8,12 @@ import { canvasColors } from "@outpost/ui/tokens";
 
 export function fontStackForFamily(fontFamily?: number): string {
   switch (fontFamily) {
-    case 1:
-      return 'var(--font-kalam), "Kalam", "Caveat", "Comic Sans MS", cursive, sans-serif';
     case 3:
       return 'var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     case 5:
       return 'var(--font-instrument-serif), "Instrument Serif", Georgia, "Times New Roman", serif';
+    // Family 1 was the handwritten font; it renders as Inter Tight now (ADR-018).
+    case 1:
     case 2:
     default:
       return 'var(--font-inter-tight), "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';

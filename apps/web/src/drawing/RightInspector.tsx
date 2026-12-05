@@ -393,7 +393,7 @@ export function RightInspector({
                     <option value={2}>Sans</option>
                     <option value={6}>Display</option>
                     <option value={3}>Mono</option>
-                    <option value={5}>Sketch</option>
+                    <option value={5}>Serif</option>
                   </select>
                   <select
                     aria-label="Font weight"

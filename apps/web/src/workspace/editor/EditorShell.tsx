@@ -73,6 +73,8 @@ import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, useWorkspaceActions } from "../actions";
 import { EmptyArt, EmptyState, Kbd, LogoTile, relativeTime } from "../components/primitives";
+import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@outpost/ui/labels";
+import { resolveMode, useProfile } from "@/features/profile/store";
 
 /** sessionStorage key prefix for a prompt handed over from the Home composer. */
 export const PENDING_PROMPT_PREFIX = "sketchai:pending-prompt:";
@@ -121,11 +123,13 @@ function SaveIndicator({ status, updatedAt, onRetry }: { status: SaveStatus; upd
   }
 }
 
-const VIEW_OPTIONS = [
-  { value: "canvas", label: "Canvas" },
-  { value: "split", label: "Split" },
-  { value: "doc", label: "Spec doc" },
-] as const satisfies readonly { value: BoardView; label: string }[];
+function viewOptions(labels: Labels): readonly { value: BoardView; label: string }[] {
+  return [
+    { value: "canvas", label: labels.t("view.canvas") },
+    { value: "split", label: labels.t("view.split") },
+    { value: "doc", label: labels.t("view.doc") },
+  ];
+}
 
 /* ------------------------------------------------------------------ Title */
 
@@ -160,7 +164,20 @@ function TitleEditor({ value, onCommit, onCancel }: { value: string; onCommit: (
 
 /* ------------------------------------------------------------------ Shell */
 
+/** Board mode: the board's own mode once C's DrawingDTO carries it, else the profile's. */
 export function EditorShell({ drawingId }: { drawingId: string }) {
+  const profile = useProfile((s) => s.profile);
+  const [boardMode, setBoardMode] = useState<BoardMode | null>(null);
+  const mode = resolveMode(profile, boardMode);
+  return (
+    <LabelsProvider mode={mode} technical={profile.technicalWords}>
+      <EditorShellInner drawingId={drawingId} onBoardMode={setBoardMode} />
+    </LabelsProvider>
+  );
+}
+
+function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoardMode: (mode: BoardMode | null) => void }) {
+  const labels = useLabels();
   const [reloadToken, setReloadToken] = useState(0);
   const loadKey = `${drawingId}:${reloadToken}`;
   const [result, setResult] = useState<{ key: string; value: LoadResult } | null>(null);
@@ -213,6 +230,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           });
         }
         value = { state: "ready", drawing: mergedDrawing, files };
+        // TODO(agent/infra merge): DrawingMetaDTO.mode is typed in core.
+        onBoardMode((drawing as { mode?: BoardMode | null }).mode ?? null);
         if (!cancelled) setInTrash(drawing.inTrash);
       } catch (err) {
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
@@ -259,7 +278,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [drawingId, loadKey]);
+  }, [drawingId, loadKey, onBoardMode]);
 
   const reload = () => {
     setStatus("saved");
@@ -307,7 +326,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         description: "Changes are kept locally. Click Retry or check your connection.",
       });
     } else if (s === "conflict") {
-      notify.warning("Drawing changed elsewhere", {
+      notify.warning("Board changed elsewhere", {
         id: "autosave-conflict",
         description: "Choose whether to keep your changes or load the latest version.",
       });
@@ -339,7 +358,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       const fresh = await api.getDrawing(drawingId).catch(() => null);
       setInTrash(fresh?.inTrash ?? false);
     } catch (err) {
-      notifyError(err, "Couldn’t restore drawing");
+      notifyError(err, "Couldn’t restore board");
     }
   };
 
@@ -418,7 +437,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           {ready && (
             <SegmentedControl
               label="Board view"
-              options={VIEW_OPTIONS}
+              options={viewOptions(labels)}
               value={view}
               onChange={setView}
               className="max-lg:order-last max-lg:mx-auto"
@@ -470,7 +489,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                     <ImageIcon /> SVG image
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void doExport("json")}>
-                    <FileJson /> Scene file (.json)
+                    <FileJson /> Board file (.json)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -536,7 +555,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
       {ready && inTrash && (
         <div className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-3 rounded-full bg-changed px-4 py-2 text-[13px] text-changed-ink">
-          <Trash2 className="size-4" /> This drawing is in the trash. Changes are still saved.
+          <Trash2 className="size-4" /> This board is in the trash. Changes are still saved.
           <Button size="xs" variant="outline" onClick={() => void restore()}>
             <RotateCcw /> Restore
           </Button>
@@ -547,7 +566,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         {load.state === "loading" && (
           <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-border">
             <span className="flex items-center gap-2 rounded-full bg-panel px-3.5 py-1.5 font-mono text-[12px] text-ink-3 shadow-card">
-              <Loader2 className="size-3.5 animate-spin" /> Opening drawing…
+              <Loader2 className="size-3.5 animate-spin" /> Opening board…
             </span>
           </div>
         )}
@@ -555,7 +574,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           <div className="mx-auto max-w-lg px-6 pt-20">
             <EmptyState
               art={<EmptyArt kind={load.notFound ? "search" : "board"} />}
-              title={load.notFound ? "Drawing not found" : "Couldn’t open this drawing"}
+              title={load.notFound ? "Board not found" : "Couldn’t open this board"}
               description={load.notFound ? "It may have been deleted permanently." : load.message}
             >
               {!load.notFound && (
@@ -605,9 +624,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             )}
           >
             <div className="max-w-sm text-center">
-              <div className="text-[16px] font-semibold tracking-[-0.01em] text-ink">A blank canvas</div>
+              <div className="text-[16px] font-semibold tracking-[-0.01em] text-ink">A blank board</div>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-3">
-                Pick a tool on the left, or press <Kbd>R</Kbd> rectangle, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> for AI Create.
+                Pick a tool, or press <Kbd>R</Kbd> box, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> to make a diagram.
               </p>
             </div>
           </div>
@@ -640,7 +659,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       <AlertDialog open={status === "conflict"}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>This drawing changed somewhere else</AlertDialogTitle>
+            <AlertDialogTitle>This board changed somewhere else</AlertDialogTitle>
             <AlertDialogDescription>
               A newer version was saved from another tab or window. Your recent changes here have not been saved. Choose which
               version to keep.

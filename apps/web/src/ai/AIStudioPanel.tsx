@@ -64,13 +64,13 @@ interface PlayableSession {
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 const STAGE_LABELS: Record<Exclude<AIStage, "idle" | "done" | "error" | "cancelled">, string> = {
-  understanding: "Understanding prompt…",
-  structuring: "Structuring diagram…",
-  layout: "Calculating layout…",
-  nodes: "Creating nodes…",
-  connectors: "Drawing connectors…",
-  labels: "Rendering labels…",
-  finalizing: "Finalizing…",
+  understanding: "Reading your request…",
+  structuring: "Planning the diagram…",
+  layout: "Arranging boxes…",
+  nodes: "Adding boxes…",
+  connectors: "Drawing arrows…",
+  labels: "Writing labels…",
+  finalizing: "Finishing…",
 };
 
 export interface AIStudioPanelProps {
@@ -391,7 +391,7 @@ export function AIStudioPanel({
           customBaseUrl,
           mode,
           qualityMode,
-          prompt: prompt.trim() || "Explain these selected elements.",
+          prompt: prompt.trim() || "Explain the selected boxes.",
           contextSummary,
           signal: abort.signal,
           metrics,
@@ -441,7 +441,7 @@ export function AIStudioPanel({
 
   return (
     <section
-      aria-label="AI Create"
+      aria-label="Make a diagram"
       data-testid="ai-studio-panel"
       className="pointer-events-auto absolute top-3 left-[80px] z-20 flex max-h-[calc(100%-120px)] w-[340px] max-w-[calc(100%-96px)] flex-col overflow-hidden rounded-[20px] border border-border bg-panel shadow-lift"
     >
@@ -452,7 +452,7 @@ export function AIStudioPanel({
             <Wand2 className="size-3.5" />
           </span>
           <div>
-            <div className="text-[12.5px] font-semibold leading-tight">AI Create</div>
+            <div className="text-[12.5px] font-semibold leading-tight">Make a diagram</div>
             <div className="text-[10.5px] text-muted-foreground">
               {providerPreset.label} · {effectiveModel}
             </div>
@@ -463,7 +463,7 @@ export function AIStudioPanel({
             type="button"
             variant={prefsOpen ? "secondary" : "ghost"}
             size="icon-sm"
-            aria-label="AI Construction settings"
+            aria-label="Drawing settings"
             onClick={() => {
               setPrefsOpen((v) => !v);
               if (!prefsOpen) setSettingsOpen(false);
@@ -475,7 +475,7 @@ export function AIStudioPanel({
             type="button"
             variant={settingsOpen ? "secondary" : "ghost"}
             size="icon-sm"
-            aria-label="BYOK settings"
+            aria-label="Your AI key"
             onClick={() => {
               setSettingsOpen((v) => !v);
               if (!settingsOpen) setPrefsOpen(false);
@@ -483,7 +483,7 @@ export function AIStudioPanel({
           >
             <KeyRound className={cn("size-3.5", currentKey ? "text-success" : "text-warning")} />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close AI Studio" onClick={onClose}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X className="size-3.5" />
           </Button>
         </div>
@@ -492,7 +492,7 @@ export function AIStudioPanel({
       {/* AI Construction Preferences Drawer */}
       {prefsOpen && (
         <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-border bg-muted/50 px-3.5 py-3 text-[11.5px]">
-          <div className="font-semibold text-foreground">AI Construction</div>
+          <div className="font-semibold text-foreground">Drawing settings</div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <div className="mb-1 text-[10.5px] text-muted-foreground">Speed</div>
@@ -559,7 +559,7 @@ export function AIStudioPanel({
                 onChange={(e) => updatePrefs({ connectorAnimation: e.target.checked })}
                 className="accent-[var(--accent)]"
               />
-              <span>Connector anim</span>
+              <span>Animate arrows</span>
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
