@@ -443,7 +443,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           callbacks.current.onEmptyChange?.(empty);
         }
         const fp = sceneFingerprint(elements, appState, files);
-        if (lastFingerprint.current === null) {
+        // The canvas emits no onChange for an empty board on load, so on a new
+        // board the first onChange is already the user's first shape: save it.
+        const loadedEmpty = !drawing.sceneData.elements.some((el) => !(el as { isDeleted?: boolean }).isDeleted);
+        if (lastFingerprint.current === null && !(loadedEmpty && !empty)) {
           // First onChange reflects the loaded scene, not a user edit.
           lastFingerprint.current = fp;
           setCanvasElements(elements);
