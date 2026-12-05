@@ -99,7 +99,6 @@ export interface DrawingEditorProps {
   commentsOpen?: boolean;
   onCloseComments?: () => void;
   visibility?: "PRIVATE" | "SHARED";
-  shareToken?: string | null;
   aiOpen?: boolean;
   onToggleAi?: () => void;
   onAiContextAction?: (action: AiContextAction, selected: readonly CanvasElement[]) => void;
@@ -126,7 +125,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       historyOpen = false,
       onCloseHistory,
       visibility = "PRIVATE",
-      shareToken = null,
       aiOpen = false,
       onToggleAi,
       onAiContextAction,
@@ -280,7 +278,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       }
 
       const wsUrl = process.env.NEXT_PUBLIC_COLLAB_WS_URL ?? "ws://localhost:1234";
-      const auth = realtimeAuth(drawingId, shareToken);
+      const auth = realtimeAuth(drawingId);
       const room = new YjsCollabRoom({
         drawingId,
         wsUrl,
@@ -303,7 +301,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         room.destroy();
         if (collabRef.current === room) collabRef.current = null;
       };
-    }, [drawingId, visibility, shareToken, onPeersChange]);
+    }, [drawingId, visibility, onPeersChange]);
 
     // Own the queue's lifecycle: flush on tab hide / unmount, warn before
     // closing with unsaved changes. Each mount gets a fresh, live queue.

@@ -197,7 +197,6 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
   const [role, setRole] = useState<BoardRole>("OWNER");
-  const [shareToken, setShareToken] = useState<string | null>(null);
   const readOnly = role === "VIEWER" || role === "COMMENTER";
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
@@ -217,12 +216,10 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
         // Opened from a share link: refresh this device's grant first (C's join route).
         const invite = new URLSearchParams(window.location.search).get("invite");
         if (invite) {
-          setShareToken(invite);
-          await api.joinDrawing(drawingId, invite).catch(() => null);
+          await api.joinDrawing(drawingId, invite).catch(() => null); // bad or revoked links fall through to the normal load
         }
         const drawing = await api.getDrawing(drawingId);
-        // TODO(agent/infra merge): DrawingDTO.role is typed in core.
-        setRole((drawing as { role?: BoardRole }).role ?? "OWNER");
+        setRole(drawing.role ?? "OWNER");
         const files = await loadFiles(drawingId, drawing.fileIds);
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
         const mergedDrawing =
@@ -241,8 +238,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
           });
         }
         value = { state: "ready", drawing: mergedDrawing, files };
-        // TODO(agent/infra merge): DrawingMetaDTO.mode is typed in core.
-        onBoardMode((drawing as { mode?: BoardMode | null }).mode ?? null);
+        onBoardMode(drawing.mode ?? null);
         if (!cancelled) setInTrash(drawing.inTrash);
       } catch (err) {
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
@@ -623,7 +619,6 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
             theme={resolvedTheme === "dark" ? "dark" : "light"}
             canvasMode={canvasMode}
             readOnly={readOnly}
-            shareToken={shareToken}
             view={view}
             initialAiPrompt={pendingPrompt}
             updatedAt={meta?.updatedAt}

@@ -14,6 +14,7 @@ import { api, type FolderPatch } from "@/lib/api-client";
 import { FOLDER_COLORS } from "@outpost/core/contracts";
 import type {
   DrawingMetaDTO,
+  WorkspaceSnapshotDTO,
   FolderColor,
   FolderDTO,
   FolderIcon,
@@ -28,8 +29,7 @@ type LoadState = "idle" | "loading" | "ready" | "error";
 
 export type DrawingPatch = { title?: string; folderId?: string | null; isFavorite?: boolean };
 
-/** TODO(agent/infra merge): `WorkspaceSnapshotDTO["sharedWithMe"][number]` from @outpost/core. */
-export type SharedBoard = DrawingMetaDTO & { role: "OWNER" | "EDITOR" | "COMMENTER" | "VIEWER" };
+export type SharedBoard = NonNullable<WorkspaceSnapshotDTO["sharedWithMe"]>[number];
 
 interface WorkspaceState {
   folders: FolderMap;
