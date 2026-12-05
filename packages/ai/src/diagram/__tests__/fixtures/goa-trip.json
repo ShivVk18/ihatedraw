@@ -1,0 +1,94 @@
+{
+ "kind": "timeline",
+ "title": "3 Days in Goa",
+ "groups": [
+  {
+   "id": "d1",
+   "label": "Day 1"
+  },
+  {
+   "id": "d2",
+   "label": "Day 2"
+  },
+  {
+   "id": "d3",
+   "label": "Day 3"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "a1",
+   "label": "Land at Goa airport",
+   "role": "event",
+   "group": "d1",
+   "order": 0,
+   "date": "Day 1 · 10 am"
+  },
+  {
+   "id": "a2",
+   "label": "Check in at Calangute",
+   "role": "event",
+   "group": "d1",
+   "order": 1,
+   "date": "Day 1 · 1 pm"
+  },
+  {
+   "id": "a3",
+   "label": "Baga Beach sunset",
+   "role": "milestone",
+   "group": "d1",
+   "order": 2,
+   "date": "Day 1 · 6 pm"
+  },
+  {
+   "id": "b1",
+   "label": "Fort Aguada",
+   "role": "event",
+   "group": "d2",
+   "order": 3,
+   "date": "Day 2 · 9 am"
+  },
+  {
+   "id": "b2",
+   "label": "Old Goa churches",
+   "role": "event",
+   "group": "d2",
+   "order": 4,
+   "date": "Day 2 · 1 pm",
+   "note": "Basilica of Bom Jesus"
+  },
+  {
+   "id": "b3",
+   "label": "Dinner in Panaji",
+   "role": "event",
+   "group": "d2",
+   "order": 5,
+   "date": "Day 2 · 8 pm"
+  },
+  {
+   "id": "c1",
+   "label": "Spice plantation tour",
+   "role": "event",
+   "group": "d3",
+   "order": 6,
+   "date": "Day 3 · 10 am"
+  },
+  {
+   "id": "c2",
+   "label": "Shopping at Mapusa",
+   "role": "event",
+   "group": "d3",
+   "order": 7,
+   "date": "Day 3 · 2 pm"
+  },
+  {
+   "id": "c3",
+   "label": "Fly home",
+   "role": "milestone",
+   "group": "d3",
+   "order": 8,
+   "date": "Day 3 · 7 pm"
+  }
+ ],
+ "edges": []
+}

@@ -24,7 +24,128 @@ Realtime protocol (unchanged in Phase 1): Hocuspocus document name `drawing:<dra
 ---
 
 ## From Agent A
-_Empty. To be published before Wave 1 coding: `generateDiagram`, `layoutDiagram`, `toCanvasElements`, `animateInsert`, the Diagram Zod schema, and the agent op schemas._
+
+_Status: **landed on `agent/ai`** (Wave 1). Old `@outpost/ai/{schema,layout,render,diagram-model,diagram-session,streaming-session,…}` exports still work and are deprecated; they are removed in Wave 2, after B's panel moves over._
+
+### `@outpost/core/profile` — one source for profile and mode enums (ADR-013)
+```ts
+USE_CASES / useCaseSchema / UseCase        // study | teaching | research | team | tech | business | design | personal | other
+BOARD_MODES / boardModeSchema / BoardMode  // study | teaching | research | team | tech | business | design | personal
+USE_CASE_TO_MODE: Record<UseCase, BoardMode>;  modeForUseCase(useCase | null): BoardMode   // other → personal
+LEVELS / levelSchema (= userLevelSchema) / UserLevel   // school | college | professional
+LANGUAGES / languageSchema / Language      // en | hi | hi-Latn  (UI languages)
+userProfileSchema / UserProfile = UserProfileDTO
+  = { displayName: string|null; useCase: UseCase|null; field: string|null; level: UserLevel|null;
+      language: Language; liteMode: boolean; technicalWords: boolean; onboardedAt: string|null /* ISO */ }
+DEFAULT_USER_PROFILE
+updateUserProfileSchema (alias updateProfileSchema)   // every field optional + onboarded?: true; empty body rejected
+interface MeDTO { id: string; profile: UserProfileDTO }  // no accounts (ADR-019)
+```
+All of these are also re-exported from `@outpost/core/contracts`.
+
+### `@outpost/core/contracts` — additions (no auth, org or claim types: ADR-019)
+```ts
+BOARD_ROLES / boardRoleSchema / BoardRole     // OWNER | EDITOR | COMMENTER | VIEWER
+SHARE_ROLES / shareRoleSchema / ShareRole     // EDITOR | COMMENTER | VIEWER
+joinBoardSchema { shareToken }               // POST /api/drawings/:id/join → JoinBoardResultDTO = DrawingMetaDTO & { role }
+updateShareSchema  += shareRole?             ShareSettingsDTO += shareRole?
+createDrawingSchema / updateDrawingSchema += mode?, field?, language?
+updateBoardContextSchema { mode?, field?, language? }
+upsertBoardMemberSchema { email, role: BoardRole }   // upsertMemberSchema keeps OWNER|EDITOR|VIEWER until Prisma has COMMENTER
+DrawingMetaDTO (alias BoardMetaDTO) += mode?, field?, language?
+DrawingDTO += role?            WorkspaceSnapshotDTO += sharedWithMe?: (DrawingMetaDTO & { role })[]
+DrawingMemberDTO.role: BoardRole
+UPLOAD_PURPOSES / createUploadSchema { purpose: "board-file"|"thumbnail"|"cover", drawingId?, folderId?, fileId?, mime, bytes }
+  // checks size and MIME per purpose, and the ids each purpose needs
+UploadTicketDTO { assetId, url, method: "PUT", headers, expiresAt }
+UploadCompleteDTO { assetId, url, drawing?, folder? }
+realtimeTokenRequestSchema { drawingId }     RealtimeTokenDTO (alias RealtimeTokenResponse) { token, url, documentName, role, expiresAt }
+```
+The new DTO fields are **optional** so `apps/web` keeps compiling; C makes them required when its routes return them.
+
+### `@outpost/core/context`
+```ts
+languageTagSchema  // BCP 47 ("hi", "hi-Latn", "ta", "en-IN"): the AI may answer in any language
+agentContextSchema = { mode: BoardMode; field?: string (≤60); level: UserLevel; language: tag (default "en") }
+type AgentContext; type AgentContextInput   DEFAULT_AGENT_CONTEXT = { mode: "personal", level: "college", language: "en" }
+buildAgentContext({ board?: { mode?, field?, language? }, profile?: { field, level, language } }): AgentContext  // board wins
+```
+
+### `@outpost/core/canvas-types` — additions (ADR-017)
+`AgentElementMeta { createdBy?: "agent" | "user"; agentRunId?: string }` (stored in `customData`), `isAgentElement(el)`, `agentRunIdOf(el)`. `createDefaultAppState()` now uses `#F8F8FA` / `#16181D`.
+
+### `@outpost/core/canvas-theme` (ADR-012)
+```ts
+CANVAS_TONES = ["ink","neutral","accent","warm","positive","caution","muted","sticky"]; type CanvasTone
+interface ToneColors { fill; stroke; tag; strokeStyle: "solid" | "dashed" }
+interface CanvasTheme {
+  canvas; text; textMuted; group: { fill; stroke; label }; connector; accent; accentSoft; skeleton;
+  chip: { fill; stroke }; tone: Record<CanvasTone, ToneColors>;
+  font: { sans: 2; mono: 3; labelSize; noteSize; roleSize; groupSize; edgeLabelSize; titleSize };
+  radius: { card; group }; strokeWidth;
+}
+DEFAULT_CANVAS_THEME   // mirrors §4; B's `canvasTheme.light` must satisfy CanvasTheme
+```
+
+### `@outpost/core/canvas-port` (ADR-011)
+```ts
+interface DiagramCanvasPort {
+  getSceneElements(): readonly CanvasElement[];
+  upsertElements(elements: readonly CanvasElement[]): void;            // live, outside history
+  commitElements(elements: readonly CanvasElement[], opts: { label: string }): void;  // ONE undo step
+  removeElements(ids: readonly string[]): void;                         // live, outside history
+  scrollToContent: SketchCanvasAPI["scrollToContent"];
+  getViewport(): CanvasViewport;      // { x, y, width, height (scene coords), zoom }
+  setAgentPresence?(p: AgentPresence | null): void;   // { x, y, action }
+}
+```
+
+### `@outpost/core/diagram`
+`DIAGRAM_KINDS` (15: flowchart, process, cycle, mindMap, conceptMap, timeline, hierarchy, matrix, journey, labelled, causeEffect, argumentMap, architecture, er, sequence) · `diagramKindSchema` · `DIAGRAM_KIND_SPECS` (label, whenToUse, roles, defaultRole, groups, edgeLabelCap, edges, nodeRange, uses) · `rolesForKind(kind)` · `QUESTION_ROLE` · `DIAGRAM_LIMITS` · `edgeStyleSchema` (normal | dashed | bidirectional) · `diagramGroupSchema` / `diagramNodeSchema` / `diagramEdgeSchema` · `diagramSchema` (strict, after repair) · `diagramModelOutputSchema` (lenient model output). Types: `Diagram`, `DiagramNode`, `DiagramEdge`, `DiagramGroup`, `DiagramKind`, `EdgeStyle`.
+
+### `@outpost/ai/diagram` — the engine
+```ts
+// Model transport (browser BYOK now, worker in Wave 2)
+type ModelTransport = (req: ModelRequest) => Promise<ModelResponse>;
+interface ModelRequest { system; turns: ModelTurn[]; responseJsonSchema; quality: "fast"|"detailed"; temperature; signal? }
+interface ModelResponse { text; model; usage?: { inputTokens; outputTokens } }
+createGeminiTransport({ apiKey, model, fetch?, fallback? }): ModelTransport
+createFixtureTransport(responses: readonly string[]): ModelTransport & { calls: ModelRequest[] }
+class DiagramGenerationError { code: "MISSING_KEY"|"INVALID_KEY"|"ABORTED"|"INVALID_OUTPUT"|"RATE_LIMITED"|"PROVIDER_ERROR" }
+
+generateDiagram(prompt: string, context: AgentContextInput,
+  opts: { transport; quality?; kind?: DiagramKind; boardSummary?: string; signal? }):
+  Promise<{ diagram: Diagram; repairs: string[]; model: string; timings: { modelMs; repairMs; attempts: 1|2 } }>
+repairDiagram(raw: unknown /* JSON text or object */, opts?: { kind? }): { diagram; repairs }   // throws DiagramParseError
+
+layoutDiagram(diagram: Diagram, opts?: { origin?: Point; theme?: CanvasTheme }): Promise<DiagramGraph>
+placeDiagram(graph, existing: readonly CanvasElement[], viewport?): DiagramGraph   // beside content, never on top
+interface DiagramGraph { diagram; recipe: LayoutRecipeId; nodes: LaidOutNode[]; groups: LaidOutGroup[];
+  edges: LaidOutEdge[]; decorations: LaidOutDecoration[]; bounds: Box; drawOrder: string[] }
+checkGraph(graph): GeometryIssue[]    // the Wave 1 geometry rules; [] = pass
+
+toCanvasElements(graph, theme?: CanvasTheme, opts?: { diagramId?: string; agentRunId?: string }): RenderedDiagram
+interface RenderedDiagram { diagramId; agentRunId; elements: CanvasElement[]; skeletons: CanvasElement[];
+  steps: RenderStep[]; bounds: Box }
+// every element: customData { createdBy: "agent", agentRunId, diagramId, role, … }; ids still start "ai_"
+
+animateInsert(port: DiagramCanvasPort, rendered, opts?: { stepMs?; instant?; follow?; undoLabel?;
+  onStatus?(s, stepLabel?); onFirstCard?() }): InsertSession
+interface InsertSession { status; pause(); resume(); skip(); cancel(); done: Promise<{ status: "completed"|"cancelled"; ids }> }
+prepareReplay(rendered, scene): RenderedDiagram
+```
+Typical call (B's panel):
+```ts
+const port = toDiagramPort(handle);   // B, canvas-kit
+const { diagram } = await generateDiagram(prompt, buildAgentContext({ board, profile }),
+  { transport: createGeminiTransport({ apiKey, model }), kind, signal });
+const graph = placeDiagram(await layoutDiagram(diagram), port.getSceneElements(), port.getViewport());
+const session = animateInsert(port, toCanvasElements(graph, canvasTheme.light, { agentRunId }), { instant: reducedMotion });
+```
+Cancel keeps what was already drawn, as one undo step, and removes the placeholders.
+
+### Deferred to Wave 2 (names reserved)
+`@outpost/core/ops`: `agentOpSchema` (`addCard · updateCard · removeCard · connect · group · addDecision · askQuestion · writeSection · updateSection · linkCardToSection · addFlashcards · addQuiz`) and `agentRunSchema`.
 
 ## From Agent B
 _Empty. To be published before Wave 1 coding: the design token names, the tool dock and composer component APIs, and the canvas-kit `CanvasHandle` (setActiveTool, scrollToContent, insertElements)._
@@ -122,3 +243,8 @@ _Format: `- [from X → owner Y] what is needed, why, by which wave.`_
 - [from C → owner B] `api-client`: uploads move to `POST /api/uploads` → PUT → `complete`; onboarding calls `PATCH /api/me/profile`; the board mode picker uses `PATCH /api/drawings/:id`. Hide the free-text email "members" UI in the Share dialog (there are no accounts, ADR-019). Wave 1.
 - [from C → Orchestrator] Root `package.json` scripts: `db:seed`, `db:down`, `db:e2e:reset` (passthroughs to `@outpost/db`), `test:int` (`turbo run test:int`). `turbo.json`: a `test:int` task (depends on `^db:generate`, not cached), and `globalPassThroughEnv` += `DIRECT_DATABASE_URL`, `E2E_DATABASE_URL`, `COOKIE_SECRET`, `STORAGE_DRIVER`, `STORAGE_SIGNING_SECRET`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `REALTIME_JWT_SECRET`, `REALTIME_ALLOWED_ORIGINS`. Wave 1, before C milestone 1.
 - [from C → Orchestrator] `.gitignore` already ignores `.env*`, so `.env.e2e` stays local. Please add `.env.e2e` to the README setup steps when you next touch it. Wave 1.
+- [from A → owner B] Ship `toDiagramPort(handle): DiagramCanvasPort` in canvas-kit (ADR-011). `commitElements` must be exactly one undo step per AI run; `upsertElements` and `removeElements` stay out of history; `getViewport` returns the visible scene rect. Wave 1.
+- [from A → owner B] In `rerouteBoundArrows` (`@outpost/canvas-kit/bindings`), when an arrow has `elbowed: false`, move only its bound endpoints instead of re-routing it as an elbow. Cycle, mind map and sequence arrows are straight. Wave 1, nice-to-have.
+- [from A → owner B] Move `AIStudioPanel` (diagram, flowchart and mind map modes) to `@outpost/ai/diagram` after A merges (ADR-017): pass `buildAgentContext(...)`, a kind picker from `DIAGRAM_KIND_SPECS[k].label`, and `canvasTheme.light` as the theme. Use `customData.createdBy === "agent"` for the fade-in. The canvas must render: `pill` cards, `customData.chip` texts (edge labels, caveat, fishbone categories), `ellipse` pins with bound number text, and `customData.fontWeight` on text. Wave 1.
+- [from A → owner B] `canvasTheme.light` must satisfy `CanvasTheme` from `@outpost/core/canvas-theme` (shape changed from B's draft: `tone` with 8 tones instead of `role`, plus `skeleton`, `chip`, `radius`, `strokeWidth`, `font.titleSize/groupSize/edgeLabelSize`). Wave 1.
+- [from A → owner C] Prisma `Board.mode`, `User.useCase`, `User.level` and `User.language` use exactly `BOARD_MODES`, `USE_CASES`, `LEVELS` and `LANGUAGES` from `@outpost/core/profile`. Make the optional DTO fields (`mode`, `field`, `language`, `role`, `shareRole`, `sharedWithMe`) required once your routes return them. Wave 1.

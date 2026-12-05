@@ -64,8 +64,7 @@ function cssFontVar(name: string, fallback: string): string {
 
 function fontFamilyCss(fontFamily: number): string {
   switch (fontFamily) {
-    case 1:
-      return cssFontVar("--font-kalam", "'Comic Sans MS', cursive, sans-serif");
+    // Family 1 (formerly Kalam) renders as Inter Tight since ADR-017.
     case 3:
       return cssFontVar("--font-jetbrains-mono", "ui-monospace, monospace");
     default:
@@ -91,12 +90,15 @@ export function measureLineWidth(
   }
 
   // Deterministic fallback calibrated to Helvetica / generic sans metrics
-  const familyScale = fontFamily === 3 ? 0.62 : fontFamily === 1 ? 0.6 : 0.56;
+  const familyScale = fontFamily === 3 ? 0.62 : 0.56;
   const weightScale = fontWeight >= 600 ? 1.05 : 1.0;
   let width = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
+    // Combining marks (Devanagari matras, accents) add no width of their own.
+    if (/\p{M}/u.test(ch)) continue;
     if (ch === " ") width += fontSize * 0.28;
+    else if (/[\u0900-\u0DFF]/.test(ch)) width += fontSize * 0.66;
     else if ("ilIjtf1|!.,:;".includes(ch)) width += fontSize * 0.3;
     else if ("mwMW@#%&".includes(ch)) width += fontSize * 0.84;
     else if (ch >= "A" && ch <= "Z") width += fontSize * (familyScale + 0.12);

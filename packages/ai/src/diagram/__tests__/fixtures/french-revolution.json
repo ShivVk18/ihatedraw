@@ -1,0 +1,101 @@
+{
+ "kind": "fishbone",
+ "title": "Causes of the French Revolution",
+ "groups": [
+  {
+   "id": "pol",
+   "label": "Political"
+  },
+  {
+   "id": "eco",
+   "label": "Economic"
+  },
+  {
+   "id": "soc",
+   "label": "Social"
+  },
+  {
+   "id": "ideas",
+   "label": "Ideas"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "effect",
+   "label": "French Revolution, 1789",
+   "role": "effect"
+  },
+  {
+   "id": "p1",
+   "label": "Absolute monarchy",
+   "role": "cause",
+   "group": "pol"
+  },
+  {
+   "id": "p2",
+   "label": "Weak king Louis XVI",
+   "role": "cause",
+   "group": "pol"
+  },
+  {
+   "id": "p3",
+   "label": "Estates-General called",
+   "role": "cause",
+   "group": "pol",
+   "note": "May 1789"
+  },
+  {
+   "id": "e1",
+   "label": "Huge state debt",
+   "role": "cause",
+   "group": "eco",
+   "note": "wars, incl. American war"
+  },
+  {
+   "id": "e2",
+   "label": "Unfair taxes",
+   "role": "cause",
+   "group": "eco",
+   "note": "the Third Estate paid most"
+  },
+  {
+   "id": "e3",
+   "label": "High bread prices",
+   "role": "cause",
+   "group": "eco",
+   "note": "poor harvests 1788"
+  },
+  {
+   "id": "s1",
+   "label": "Three Estates system",
+   "role": "cause",
+   "group": "soc"
+  },
+  {
+   "id": "s2",
+   "label": "Privileged clergy, nobles",
+   "role": "cause",
+   "group": "soc"
+  },
+  {
+   "id": "s3",
+   "label": "Rising middle class",
+   "role": "cause",
+   "group": "soc"
+  },
+  {
+   "id": "i1",
+   "label": "Enlightenment ideas",
+   "role": "cause",
+   "group": "ideas",
+   "note": "Rousseau, Voltaire, Montesquieu"
+  },
+  {
+   "id": "i2",
+   "label": "American Revolution example",
+   "role": "cause",
+   "group": "ideas"
+  }
+ ],
+ "edges": []
+}

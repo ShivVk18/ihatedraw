@@ -1,0 +1,22 @@
+{
+ "prompt": "Mind map of photosynthesis",
+ "context": {
+  "mode": "study",
+  "field": "Biology",
+  "level": "school",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "mindMap"
+ ],
+ "requiredTerms": [
+  "Chlorophyll",
+  "Light reactions",
+  "Calvin cycle",
+  "Glucose",
+  "Oxygen",
+  "Carbon dioxide"
+ ],
+ "minNodes": 10,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

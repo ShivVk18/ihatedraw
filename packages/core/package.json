@@ -5,7 +5,12 @@
   "type": "module",
   "exports": {
     "./canvas-types": "./src/canvas-types.ts",
-    "./contracts": "./src/contracts.ts"
+    "./canvas-port": "./src/canvas-port.ts",
+    "./canvas-theme": "./src/canvas-theme.ts",
+    "./contracts": "./src/contracts.ts",
+    "./profile": "./src/profile.ts",
+    "./context": "./src/context.ts",
+    "./diagram": "./src/diagram.ts"
   },
   "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
   "dependencies": { "zod": "4.6.7" },

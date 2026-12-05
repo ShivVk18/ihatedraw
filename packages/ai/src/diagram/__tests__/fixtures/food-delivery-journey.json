@@ -1,0 +1,113 @@
+{
+ "kind": "journey",
+ "title": "Food Delivery Customer Journey",
+ "groups": [
+  {
+   "id": "discover",
+   "label": "Discover"
+  },
+  {
+   "id": "order",
+   "label": "Order"
+  },
+  {
+   "id": "track",
+   "label": "Track"
+  },
+  {
+   "id": "receive",
+   "label": "Receive"
+  },
+  {
+   "id": "review",
+   "label": "Review"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "d1",
+   "label": "Opens app when hungry",
+   "role": "action",
+   "group": "discover"
+  },
+  {
+   "id": "d2",
+   "label": "Home feed, offers",
+   "role": "touchpoint",
+   "group": "discover"
+  },
+  {
+   "id": "d3",
+   "label": "Too many choices",
+   "role": "pain",
+   "group": "discover"
+  },
+  {
+   "id": "o1",
+   "label": "Adds dishes to cart",
+   "role": "action",
+   "group": "order"
+  },
+  {
+   "id": "o2",
+   "label": "Checkout and UPI",
+   "role": "touchpoint",
+   "group": "order"
+  },
+  {
+   "id": "o3",
+   "label": "Surprise delivery fees",
+   "role": "pain",
+   "group": "order"
+  },
+  {
+   "id": "o4",
+   "label": "Show total early",
+   "role": "opportunity",
+   "group": "order"
+  },
+  {
+   "id": "t1",
+   "label": "Watches rider on map",
+   "role": "action",
+   "group": "track"
+  },
+  {
+   "id": "t2",
+   "label": "Will it arrive hot?",
+   "role": "thought",
+   "group": "track"
+  },
+  {
+   "id": "t3",
+   "label": "Live ETA updates",
+   "role": "opportunity",
+   "group": "track"
+  },
+  {
+   "id": "r1",
+   "label": "Meets rider at door",
+   "role": "action",
+   "group": "receive"
+  },
+  {
+   "id": "r2",
+   "label": "Missing item",
+   "role": "pain",
+   "group": "receive"
+  },
+  {
+   "id": "v1",
+   "label": "Rates food and rider",
+   "role": "action",
+   "group": "review"
+  },
+  {
+   "id": "v2",
+   "label": "One-tap reorder",
+   "role": "opportunity",
+   "group": "review"
+  }
+ ],
+ "edges": []
+}

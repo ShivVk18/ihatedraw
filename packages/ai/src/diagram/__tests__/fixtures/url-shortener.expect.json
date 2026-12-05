@@ -1,0 +1,21 @@
+{
+ "prompt": "URL shortener system design",
+ "context": {
+  "mode": "tech",
+  "field": "Computer science",
+  "level": "professional",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "architecture"
+ ],
+ "requiredTerms": [
+  "Cache",
+  "Database",
+  "Key Generator",
+  "Redirect",
+  "Analytics"
+ ],
+ "minNodes": 10,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

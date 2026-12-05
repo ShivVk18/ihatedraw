@@ -1,0 +1,91 @@
+{
+ "kind": "process",
+ "title": "Stages of Mitosis",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "in",
+   "label": "Replicated chromosomes",
+   "role": "input",
+   "note": "copied in S phase"
+  },
+  {
+   "id": "pro",
+   "label": "Prophase",
+   "role": "step",
+   "order": 0,
+   "note": "Chromosomes condense; spindle forms"
+  },
+  {
+   "id": "prometa",
+   "label": "Prometaphase",
+   "role": "step",
+   "order": 1,
+   "note": "Nuclear envelope breaks down"
+  },
+  {
+   "id": "meta",
+   "label": "Metaphase",
+   "role": "step",
+   "order": 2,
+   "note": "Chromosomes line up at the middle"
+  },
+  {
+   "id": "ana",
+   "label": "Anaphase",
+   "role": "step",
+   "order": 3,
+   "note": "Sister chromatids pulled apart"
+  },
+  {
+   "id": "telo",
+   "label": "Telophase",
+   "role": "step",
+   "order": 4,
+   "note": "Two nuclei form again"
+  },
+  {
+   "id": "cyto",
+   "label": "Cytokinesis",
+   "role": "step",
+   "order": 5,
+   "note": "Cytoplasm divides"
+  },
+  {
+   "id": "out",
+   "label": "Two daughter cells",
+   "role": "output",
+   "note": "Identical to the parent cell"
+  }
+ ],
+ "edges": [
+  {
+   "from": "pro",
+   "to": "prometa"
+  },
+  {
+   "from": "prometa",
+   "to": "meta"
+  },
+  {
+   "from": "meta",
+   "to": "ana"
+  },
+  {
+   "from": "ana",
+   "to": "telo"
+  },
+  {
+   "from": "telo",
+   "to": "cyto"
+  },
+  {
+   "from": "in",
+   "to": "pro"
+  },
+  {
+   "from": "cyto",
+   "to": "out"
+  }
+ ]
+}

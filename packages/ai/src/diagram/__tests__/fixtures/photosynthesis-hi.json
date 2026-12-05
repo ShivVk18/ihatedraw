@@ -1,0 +1,105 @@
+{
+ "kind": "mindMap",
+ "title": "प्रकाश संश्लेषण",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "c",
+   "label": "प्रकाश संश्लेषण",
+   "role": "centre"
+  },
+  {
+   "id": "where",
+   "label": "कहाँ होता है",
+   "role": "branch"
+  },
+  {
+   "id": "in",
+   "label": "क्या लगता है",
+   "role": "branch"
+  },
+  {
+   "id": "out",
+   "label": "क्या बनता है",
+   "role": "branch"
+  },
+  {
+   "id": "chloro",
+   "label": "हरितलवक (क्लोरोप्लास्ट)",
+   "role": "idea"
+  },
+  {
+   "id": "chl",
+   "label": "क्लोरोफिल",
+   "role": "idea",
+   "note": "हरा वर्णक, प्रकाश सोखता है"
+  },
+  {
+   "id": "sun",
+   "label": "सूर्य का प्रकाश",
+   "role": "idea"
+  },
+  {
+   "id": "water",
+   "label": "पानी",
+   "role": "idea"
+  },
+  {
+   "id": "co2",
+   "label": "कार्बन डाइऑक्साइड (CO₂)",
+   "role": "idea"
+  },
+  {
+   "id": "glu",
+   "label": "ग्लूकोज़",
+   "role": "idea"
+  },
+  {
+   "id": "o2",
+   "label": "ऑक्सीजन",
+   "role": "idea"
+  }
+ ],
+ "edges": [
+  {
+   "from": "c",
+   "to": "where"
+  },
+  {
+   "from": "c",
+   "to": "in"
+  },
+  {
+   "from": "c",
+   "to": "out"
+  },
+  {
+   "from": "where",
+   "to": "chloro"
+  },
+  {
+   "from": "where",
+   "to": "chl"
+  },
+  {
+   "from": "in",
+   "to": "sun"
+  },
+  {
+   "from": "in",
+   "to": "water"
+  },
+  {
+   "from": "in",
+   "to": "co2"
+  },
+  {
+   "from": "out",
+   "to": "glu"
+  },
+  {
+   "from": "out",
+   "to": "o2"
+  }
+ ]
+}

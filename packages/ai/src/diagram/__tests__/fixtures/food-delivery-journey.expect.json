@@ -1,0 +1,21 @@
+{
+ "prompt": "Customer journey for a food delivery app",
+ "context": {
+  "mode": "business",
+  "field": "Product",
+  "level": "professional",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "journey"
+ ],
+ "requiredTerms": [
+  "Discover",
+  "Order",
+  "Track",
+  "Receive",
+  "Review"
+ ],
+ "minNodes": 10,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

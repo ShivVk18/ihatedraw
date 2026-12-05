@@ -1,0 +1,160 @@
+{
+ "kind": "architecture",
+ "title": "URL Shortener",
+ "groups": [
+  {
+   "id": "clients",
+   "label": "Clients"
+  },
+  {
+   "id": "edge",
+   "label": "Edge"
+  },
+  {
+   "id": "services",
+   "label": "Services"
+  },
+  {
+   "id": "data",
+   "label": "Data"
+  },
+  {
+   "id": "analytics",
+   "label": "Analytics"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "web",
+   "label": "Web App",
+   "role": "client",
+   "group": "clients"
+  },
+  {
+   "id": "mobile",
+   "label": "Mobile App",
+   "role": "client",
+   "group": "clients"
+  },
+  {
+   "id": "lb",
+   "label": "Load Balancer",
+   "role": "gateway",
+   "group": "edge"
+  },
+  {
+   "id": "gw",
+   "label": "API Gateway",
+   "role": "gateway",
+   "group": "edge",
+   "note": "rate limiting, auth"
+  },
+  {
+   "id": "shorten",
+   "label": "Shorten Service",
+   "role": "service",
+   "group": "services"
+  },
+  {
+   "id": "redirect",
+   "label": "Redirect Service",
+   "role": "service",
+   "group": "services"
+  },
+  {
+   "id": "keygen",
+   "label": "Key Generator",
+   "role": "service",
+   "group": "services",
+   "note": "base62 IDs, pre-allocated ranges"
+  },
+  {
+   "id": "cache",
+   "label": "Redirect Cache",
+   "role": "cache",
+   "group": "data",
+   "note": "hot short codes, TTL 24h"
+  },
+  {
+   "id": "db",
+   "label": "URL Database",
+   "role": "database",
+   "group": "data",
+   "note": "code → long URL"
+  },
+  {
+   "id": "queue",
+   "label": "Click Events",
+   "role": "queue",
+   "group": "analytics"
+  },
+  {
+   "id": "worker",
+   "label": "Analytics Worker",
+   "role": "worker",
+   "group": "analytics"
+  },
+  {
+   "id": "warehouse",
+   "label": "Analytics Store",
+   "role": "database",
+   "group": "analytics"
+  }
+ ],
+ "edges": [
+  {
+   "from": "web",
+   "to": "lb"
+  },
+  {
+   "from": "mobile",
+   "to": "lb"
+  },
+  {
+   "from": "lb",
+   "to": "gw"
+  },
+  {
+   "from": "gw",
+   "to": "shorten",
+   "label": "POST /shorten"
+  },
+  {
+   "from": "gw",
+   "to": "redirect",
+   "label": "GET /:code"
+  },
+  {
+   "from": "shorten",
+   "to": "keygen"
+  },
+  {
+   "from": "shorten",
+   "to": "db"
+  },
+  {
+   "from": "redirect",
+   "to": "cache"
+  },
+  {
+   "from": "redirect",
+   "to": "db",
+   "label": "cache miss"
+  },
+  {
+   "from": "redirect",
+   "to": "queue",
+   "style": "dashed",
+   "label": "click event"
+  },
+  {
+   "from": "queue",
+   "to": "worker",
+   "style": "dashed"
+  },
+  {
+   "from": "worker",
+   "to": "warehouse"
+  }
+ ]
+}

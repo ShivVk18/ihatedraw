@@ -77,12 +77,12 @@ function baseShapeProps(
     width,
     height,
     angle: 0,
-    strokeColor: "#1f1d1a",
+    strokeColor: "#16181D",
     backgroundColor: "transparent",
     fillStyle: "solid",
     strokeWidth: 2,
     strokeStyle: "solid",
-    roughness: 1,
+    roughness: 0,
     opacity: 100,
     groupIds: [] as string[],
     frameId: null,
@@ -106,7 +106,7 @@ function createBoundTextElement(
   containerY: number,
   containerW: number,
   containerH: number,
-  fontFamily = 1,
+  fontFamily = 2,
 ): CanvasElement {
   const lines = text.split("\n");
   const maxChars = Math.max(...lines.map((l) => l.length), 1);
@@ -584,8 +584,8 @@ export class CanvasCommandExecutor {
         const id = makeCmdId(command.shape.slice(0, 4));
         const shapeEl = {
           ...baseShapeProps(id, command.shape, x, y, width, height),
-          backgroundColor: command.fill ?? "#e6eef5",
-          strokeColor: command.stroke ?? "#1f1d1a",
+          backgroundColor: command.fill ?? "#FFFFFF",
+          strokeColor: command.stroke ?? "#16181D",
           boundElements: [] as Array<{ id: string; type: "arrow" | "text" }>,
         } as unknown as CanvasElement;
 
@@ -625,7 +625,7 @@ export class CanvasCommandExecutor {
           text: command.text,
           originalText: command.text,
           fontSize: 18,
-          fontFamily: 1,
+          fontFamily: 2,
           textAlign: "left",
           verticalAlign: "top",
           containerId: null,
@@ -847,7 +847,7 @@ export class CanvasCommandExecutor {
           groupIds,
           customData: diagramId ? { diagramId } : undefined,
           backgroundColor: "#FFFFFF",
-          strokeColor: "#B8B5AD",
+          strokeColor: "#DADCE2",
           boundElements: [] as Array<{ id: string; type: "arrow" | "text" }>,
         } as unknown as CanvasElement;
 
