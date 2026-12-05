@@ -8,10 +8,9 @@
  * - setAgentPresence → setAgentCursor + setAgentBusy
  */
 import type { CanvasHandle, CanvasTransaction } from "./handle";
-// TODO(agent/ai merge): import from "@outpost/core/canvas-port".
-import type { DiagramCanvasPort } from "./canvas-port";
+import type { DiagramCanvasPort } from "@outpost/core/canvas-port";
 
-export type { DiagramCanvasPort } from "./canvas-port";
+export type { DiagramCanvasPort } from "@outpost/core/canvas-port";
 
 export function toDiagramPort(handle: CanvasHandle): DiagramCanvasPort {
   let run: CanvasTransaction | null = null;

@@ -5,6 +5,8 @@
  * which is why canvas code reads these values rather than CSS variables.
  */
 
+import type { CanvasTheme, ToneColors } from "@outpost/core/canvas-theme";
+
 export const lightTokens = {
   "--bg-app": "#ecedf0",
   "--bg-panel": "#ffffff",
@@ -103,44 +105,8 @@ export const themeColor = { light: lightTokens["--bg-app"], dark: darkTokens["--
 
 /* ------------------------------------------------------------------ Canvas */
 
-/**
- * TODO(agent/ai merge): delete this mirror, `import type { CanvasTheme } from
- * "@outpost/core/canvas-theme"` (ADR-012) and declare `canvasTheme` with
- * `satisfies { light: CanvasTheme; dark: CanvasTheme }`. Mirrors
- * agent/ai:packages/core/src/canvas-theme.ts exactly.
- */
-export const CANVAS_TONES = ["ink", "neutral", "accent", "warm", "positive", "caution", "muted", "sticky"] as const;
-export type CanvasTone = (typeof CANVAS_TONES)[number];
-export interface ToneColors {
-  fill: string;
-  stroke: string;
-  tag: string;
-  strokeStyle: "solid" | "dashed";
-}
-export interface CanvasTheme {
-  canvas: string;
-  text: string;
-  textMuted: string;
-  group: { fill: string; stroke: string; label: string };
-  connector: string;
-  accent: string;
-  accentSoft: string;
-  skeleton: string;
-  chip: { fill: string; stroke: string };
-  tone: Record<CanvasTone, ToneColors>;
-  font: {
-    sans: 2;
-    mono: 3;
-    labelSize: number;
-    noteSize: number;
-    roleSize: number;
-    groupSize: number;
-    edgeLabelSize: number;
-    titleSize: number;
-  };
-  radius: { card: number; group: number };
-  strokeWidth: number;
-}
+export type { CanvasTheme, CanvasTone, ToneColors } from "@outpost/core/canvas-theme";
+export { CANVAS_TONES } from "@outpost/core/canvas-theme";
 
 /** Canvas-only colours with no UI token (connector lines need more contrast than UI dividers). */
 interface CanvasExtras {

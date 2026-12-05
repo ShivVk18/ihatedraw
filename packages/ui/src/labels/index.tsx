@@ -7,9 +7,9 @@
  */
 import * as React from "react";
 
-/** TODO(agent/ai merge): import `BoardMode` from "@outpost/core/context" (ADR-013). */
-export const BOARD_MODES = ["study", "teaching", "research", "team", "tech", "business", "design", "personal"] as const;
-export type BoardMode = (typeof BOARD_MODES)[number];
+import { BOARD_MODES, type BoardMode } from "@outpost/core/profile";
+
+export { BOARD_MODES, type BoardMode };
 
 export type LabelKey =
   | "product.name"
