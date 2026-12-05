@@ -30,7 +30,7 @@ _Empty. To be published before Wave 1 coding: `generateDiagram`, `layoutDiagram`
 _Empty. To be published before Wave 1 coding: the design token names, the tool dock and composer component APIs, and the canvas-kit `CanvasHandle` (setActiveTool, scrollToContent, insertElements)._
 
 ## From Agent C
-_Wave 1, revised 2026-12-05 for no sign-in (ADR-019). Status: **draft until the plan is approved**. Consumers code against `*.mock.ts` until each item is marked "landed"._
+_Wave 1, revised 2026-12-05 for no sign-in (ADR-019). Status: **implemented on `agent/infra`** (landed when merged). Until A's schemas merge, C mirrors them in `apps/web/src/server/contracts-local.ts` with the same names._
 
 Conventions: JSON over `/api/**`; errors keep today's `ApiErrorBody` with `403 FORBIDDEN`, `404 NOT_FOUND`, `409 VERSION_CONFLICT`, `413 PAYLOAD_TOO_LARGE`, `415 UNSUPPORTED_MEDIA_TYPE`. Schema names in *italics* are A's, in `@outpost/core` (ADR-013). There is no sign-in: the caller is always the **device user** identified by the signed `outpost_uid` cookie.
 
@@ -43,20 +43,20 @@ getDeviceUserId(headers?: Headers): Promise<string | null>;
 /** Route handlers only: returns the device user, creating one if needed, plus the Set-Cookie values to append. */
 resolveDevice(req: Request): Promise<{ userId: string; setCookie: string[] }>;
 ```
-`handler()` in `apps/web/src/server/http.ts` keeps its shape: `fn({ req, ctx, userId })`.
+`handler()` in `apps/web/src/server/http.ts` keeps its shape: `fn({ req, ctx, userId })`. `apps/web/src/proxy.ts` sets the device cookie on the first page load (so the client's parallel first API calls share one device).
 `requireDrawingAccess(userId, drawingId, min: BoardRole): Promise<BoardRole>` in `server/services/access.ts` checks owner or a valid ShareGrant; it throws 403 or 404.
 
 ### API routes
 | Method | Path | Body → response | Notes |
 |---|---|---|---|
-| GET | `/api/me` | → *`MeDTO`* `{ id, profile: UserProfileDTO }` | `id` is safe to expose: the cookie is signed. B may namespace IndexedDB with it. |
-| PATCH | `/api/me/profile` | *`userProfileSchema`*`.partial()` + `onboarded?: true` → *`UserProfileDTO`* `{ displayName, useCase, field, level, language, liteMode, technicalWords, onboardedAt }` | Every field is optional (skippable onboarding, ADR-018) |
+| GET | `/api/me` | → *`MeDTO`* `{ user: { id, displayName }, profile: UserProfileDTO }` | `id` is safe to expose: the cookie is signed. B may namespace IndexedDB with it. |
+| PATCH | `/api/me/profile` | *`updateUserProfileSchema`* (partial profile + `onboarded?: true`) → *`UserProfileDTO`* `{ displayName, useCase, field, level, language, liteMode, technicalWords, onboardedAt }` | Every field is optional (skippable onboarding, ADR-018) |
 | POST | `/api/drawings/:id/join` | *`joinBoardSchema`* `{ shareToken }` → `DrawingMetaDTO` + `role` | Creates or refreshes the device's ShareGrant. 403 if the token is wrong or the board is private. The owner gets `role: "OWNER"`, with no grant. |
-| POST | `/api/uploads` | *`createUploadSchema`* `{ purpose: "board-file" \| "thumbnail" \| "cover", drawingId?, folderId?, fileId?, mime, bytes }` → *`UploadTicketDTO`* `{ assetId, url, method: "PUT", headers, expiresAt }` | Owner or EDITOR. Limits: `MAX_FILE_BYTES`, `MAX_THUMBNAIL_BYTES`, `ALLOWED_FILE_MIME_TYPES` |
+| POST | `/api/uploads` | *`createUploadSchema`* `{ purpose: "board-file" \| "thumbnail" \| "cover", boardId?, folderId?, fileId?, mime, bytes }` → *`UploadTicketDTO`* `{ assetId, url, method: "PUT", headers, expiresAt }` | Owner or EDITOR. Limits: `MAX_FILE_BYTES`, `MAX_THUMBNAIL_BYTES`, `ALLOWED_FILE_MIME_TYPES` |
 | POST | `/api/uploads/:assetId/complete` | → *`UploadCompleteDTO`* `{ assetId, url }` (+ the updated `DrawingMetaDTO` / `FolderDTO` for a thumbnail or cover) | 400 if the object is missing or the size/type mismatch |
-| POST | `/api/realtime/token` | *`realtimeTokenRequestSchema`* `{ drawingId }` → *`RealtimeTokenDTO`* `{ token, url, documentName, role, expiresAt }` | Owner or a grant holder (call `join` first) |
+| POST | `/api/realtime/token` | *`realtimeTokenRequestSchema`* `{ boardId, shareToken? }` → *`RealtimeTokenDTO`* `{ token, url, documentName, role, expiresAt }` | Owner or a grant holder; passing `shareToken` joins first |
 | GET/PUT | `/api/storage/local/[...key]?sig&exp` | raw bytes | **Dev and test only** (fs driver); 404 in production |
-| GET | `/api/dev/as-seed-user` | → 302 to `/`, sets the seed user's cookie | **Dev only**; 404 in production |
+| GET | `/api/dev/as-seed-user[?as=guest]` | → 302 to `/`, sets the seed demo (or guest) device cookie | **Dev only**; 404 in production unless `OUTPOST_DEV_ROUTES=1` |
 
 **Changed behaviour on existing routes:**
 - **Access is owner or grant.** These accept a valid grant at or above the listed role:
@@ -94,9 +94,11 @@ storageKeys: { boardFile(drawingId, fileId), thumbnail(drawingId, stamp), cover(
 
 ### DB access functions — `@outpost/db` (plain Node; for realtime and Agent A's worker)
 ```ts
-getUserProfile(userId: string): Promise<UserProfileRow | null>;          // A's agent context block (§6)
-getBoardContext(drawingId: string): Promise<{ id; title; ownerId; mode; field; language; sceneData } | null>;
-resolveBoardRole(userId: string, drawingId: string): Promise<BoardRole | null>; // owner or valid grant
+// import from "@outpost/db/repos"; `db` is `db` from "@outpost/db" or a transaction
+getUserProfile(db, userId: string): Promise<UserProfileRow | null>;          // A's agent context block (§6)
+getBoardContext(db, drawingId: string): Promise<{ id; title; ownerId; mode; field; language; sceneData } | null>;
+resolveBoardRole(db, userId: string, drawingId: string): Promise<BoardRole | null>; // owner or valid grant
+roleAtLeast(role, min): boolean; isGrantValid(board, grant): boolean;
 ```
 
 ### Realtime protocol (replaces the Phase 1 baseline)
@@ -108,7 +110,7 @@ resolveBoardRole(userId: string, drawingId: string): Promise<BoardRole | null>; 
 
 ### Test and seed scripts
 - `pnpm db:seed` (idempotent): the "Demo" device user (profile set), 3 boards across fields, 1 image, one SHARED board (a known token) with a second device user holding an EDITOR grant.
-- `pnpm --filter @outpost/db db:e2e:reset`: reads `E2E_DATABASE_URL` from the root `.env.e2e` or the env, refuses any name that doesn't end in `_e2e`, then runs `migrate reset` + seed. It exports the seed ids and share token for B's specs as `@outpost/db/testing/seed-ids`.
+- `pnpm --filter @outpost/db db:e2e:reset`: reads `E2E_DATABASE_URL` from the root `.env.e2e` or the env, refuses any name that doesn't end in `_e2e`, then runs `migrate reset` + seed. It exports the seed ids and share token for B's specs as `SEED` from `@outpost/db/seed-ids`. Root env: `.env.e2e` with `E2E_DATABASE_URL`. C's own e2e: `pnpm --filter @outpost/web test:e2e:platform` (port 3600).
 
 ## Requests
 _Format: `- [from X → owner Y] what is needed, why, by which wave.`_
