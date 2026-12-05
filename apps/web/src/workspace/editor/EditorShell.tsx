@@ -436,7 +436,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
                   aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
                   aria-pressed={isFavorite}
                   onClick={() => void actions.toggleFavorite(drawingId)}
-                  className="grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-panel"
+                  className="grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-panel max-sm:hidden"
                 >
                   <Star className={cn("size-3.5", isFavorite ? "fill-warning text-warning" : "text-ink-4")} strokeWidth={1.75} />
                 </button>
@@ -486,7 +486,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
                   <button
                     type="button"
                     aria-label="Export"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                    className="max-sm:hidden inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                   >
                     <Download className="size-4" strokeWidth={1.75} /> <span className="max-sm:hidden">Export</span>
                   </button>
@@ -525,6 +525,15 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem onSelect={() => setRenaming(true)}>
                     <Pencil /> Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void actions.toggleFavorite(drawingId)}>
+                    <Star /> {isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void doExport("png")}>
+                    <Download /> Download PNG
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void doExport("svg")}>
+                    <Download /> Download SVG
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={async () => {

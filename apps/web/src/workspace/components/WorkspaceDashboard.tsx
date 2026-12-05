@@ -178,14 +178,16 @@ function Progress() {
       };
     }),
   );
-  const recent = useWorkspace(
+  const recentIds = useWorkspace(
     useShallow((s) =>
       Object.values(s.drawings)
         .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
         .slice(0, 3)
-        .map((d) => ({ id: d.id, title: d.title, updatedAt: d.updatedAt })),
+        .map((d) => d.id),
     ),
   );
+  const drawings = useWorkspace((s) => s.drawings);
+  const recent = recentIds.flatMap((id) => (drawings[id] ? [drawings[id]] : []));
   const latest = recent[0] ?? null;
   const shipping = labels.mode === "team" || labels.mode === "tech";
 

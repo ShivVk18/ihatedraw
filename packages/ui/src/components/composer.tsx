@@ -190,7 +190,7 @@ function ComposerActions({
             <button
               type="button"
               aria-label="Choose model"
-              className="inline-flex h-8 items-center gap-1 rounded-[10px] px-2 font-mono text-[11.5px] text-on-ink-3 transition-colors duration-150 hover:bg-white/10 hover:text-panel"
+              className="inline-flex h-8 max-sm:hidden items-center gap-1 rounded-[10px] px-2 font-mono text-[11.5px] text-on-ink-3 transition-colors duration-150 hover:bg-white/10 hover:text-panel"
             >
               <span className="max-w-[120px] truncate">{current?.label ?? "Model"}</span>
               <ChevronDown className="size-3.5" strokeWidth={2} />

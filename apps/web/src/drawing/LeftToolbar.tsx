@@ -121,9 +121,10 @@ export function LeftToolbar({
 
   return (
     <ToolDock
-      aria-label="Drawing tools"
+      aria-label="Tools"
       data-testid="left-toolbar"
-      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2"
+      orientation="responsive"
+      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2 max-sm:top-auto max-sm:right-3 max-sm:bottom-[84px] max-sm:max-h-none"
     >
       <ToolDockButton label="Select" shortcut="V" icon={MousePointer2} active={activeTool === "selection"} onClick={() => onSelectTool("selection")} />
       <ToolDockButton label="Pan" shortcut="H" icon={Hand} active={activeTool === "hand"} onClick={() => onSelectTool("hand")} />
