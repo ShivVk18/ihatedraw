@@ -676,8 +676,13 @@ export function translateLayout(layout: DiagramLayout, origin: Point): DiagramLa
  * Lays out a repaired diagram spec. Coordinates are absolute, with the
  * diagram's top-left corner at `origin`.
  */
-export async function layoutDiagram(spec: DiagramSpec, origin: Point = { x: 0, y: 0 }): Promise<DiagramLayout> {
-  const sizes = new Map(spec.nodes.map((n) => [n.id, measureDiagramNode(n)]));
+export async function layoutDiagram(
+  spec: DiagramSpec,
+  origin: Point = { x: 0, y: 0 },
+  /** Pre-measured card sizes (the Wave 1 engine passes its own). */
+  measured?: ReadonlyMap<string, { width: number; height: number }>,
+): Promise<DiagramLayout> {
+  const sizes = new Map(spec.nodes.map((n) => [n.id, measured?.get(n.id) ?? measureDiagramNode(n)]));
   const orderedGroups = orderGroups(spec);
 
   let best = await buildCandidate(spec, orderedGroups, sizes, false);

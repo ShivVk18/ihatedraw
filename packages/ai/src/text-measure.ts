@@ -95,7 +95,10 @@ export function measureLineWidth(
   let width = 0;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
+    // Combining marks (Devanagari matras, accents) add no width of their own.
+    if (/\p{M}/u.test(ch)) continue;
     if (ch === " ") width += fontSize * 0.28;
+    else if (/[\u0900-\u0DFF]/.test(ch)) width += fontSize * 0.66;
     else if ("ilIjtf1|!.,:;".includes(ch)) width += fontSize * 0.3;
     else if ("mwMW@#%&".includes(ch)) width += fontSize * 0.84;
     else if (ch >= "A" && ch <= "Z") width += fontSize * (familyScale + 0.12);
