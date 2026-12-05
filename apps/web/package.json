@@ -10,7 +10,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit --passWithNoTests",
-    "test:int": "vitest run --project int"
+    "test:int": "vitest run --project int",
+    "test:e2e:platform": "playwright test --config e2e/platform/playwright.config.ts"
   },
   "dependencies": {
     "@outpost/ai": "workspace:*",
