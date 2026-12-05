@@ -96,12 +96,19 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
     for (const model of models) {
       let res = await call(model, config);
       // Older models reject thinkingLevel or responseJsonSchema: adapt once and retry.
-      for (let adapt = 0; adapt < 2 && res.status === 400; adapt++) {
+      for (let adapt = 0; adapt < 3 && res.status === 400; adapt++) {
         const text = await res.clone().text();
         if (/thinking/i.test(text) && "thinkingConfig" in config) {
           const { thinkingConfig: _drop, ...rest } = config;
           void _drop;
           config = rest;
+        } else if (/too many states|schema.*(too (large|complex)|exceed)/i.test(text) && ("responseJsonSchema" in config || "responseSchema" in config)) {
+          // Gemini can't compile the schema: fall back to plain JSON mode. The prompt
+          // describes the format, and repair + validation still guard the result.
+          const { responseJsonSchema: _a, responseSchema: _b, ...rest } = config as Record<string, unknown>;
+          void _a;
+          void _b;
+          config = rest as typeof config;
         } else if (/responseJsonSchema|response_json_schema/i.test(text) && "responseJsonSchema" in config) {
           const { responseJsonSchema: schema, ...rest } = config;
           config = { ...rest, responseSchema: toOpenApiSchema(schema) };

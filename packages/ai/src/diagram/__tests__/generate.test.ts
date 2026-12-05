@@ -92,6 +92,26 @@ describe("Gemini transport", () => {
     expect(last.generationConfig.responseSchema.type).toBe("OBJECT");
   });
 
+  it("drops the schema when Gemini says it has too many states", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("The specified schema produces a constraint that has too many states for serving.", { status: 400 }))
+      .mockResolvedValueOnce(ok("{}"));
+    const t = createGeminiTransport({ apiKey: "k", model: "m", fetch: fetch as unknown as typeof globalThis.fetch });
+    await t(req);
+    const last = JSON.parse(String(fetch.mock.calls[1]![1].body));
+    expect(last.generationConfig.responseJsonSchema).toBeUndefined();
+    expect(last.generationConfig.responseSchema).toBeUndefined();
+    expect(last.generationConfig.responseMimeType).toBe("application/json");
+  });
+
+  it("puts no array bounds in the response schema (Gemini rejects them as too many states)", () => {
+    for (const k of [undefined, ...DIAGRAM_KINDS]) {
+      const json = JSON.stringify(diagramResponseJsonSchema(k));
+      expect(json).not.toMatch(/minItems|maxItems/);
+    }
+  });
+
   it("falls back on 503 and maps errors", async () => {
     const busy = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(ok("{}"));
     const t = createGeminiTransport({ apiKey: "k", model: "my-model", fetch: busy as unknown as typeof globalThis.fetch });

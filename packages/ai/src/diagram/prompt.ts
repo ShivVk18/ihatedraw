@@ -117,8 +117,10 @@ export function buildRepairMessage(detail: string): string {
 
 /**
  * JSON Schema for the model's structured output (Gemini `responseJsonSchema`).
- * Lengths are enforced by repair, not here, so the model is never forced to
- * truncate mid-word. When the user forces a kind, kind and roles are narrowed.
+ * Lengths and counts are enforced by repair, not here: the model is never forced
+ * to truncate mid-word, and array bounds (minItems/maxItems) make Gemini reject
+ * the schema with "too many states for serving". When the user forces a kind,
+ * kind and roles are narrowed.
  */
 export function diagramResponseJsonSchema(kind?: DiagramKind): Record<string, unknown> {
   const str = { type: "string" };
@@ -130,13 +132,10 @@ export function diagramResponseJsonSchema(kind?: DiagramKind): Record<string, un
       title: str,
       groups: {
         type: "array",
-        maxItems: L.maxGroups,
         items: { type: "object", properties: { id: str, label: str }, required: ["id", "label"] },
       },
       nodes: {
         type: "array",
-        minItems: L.minNodes,
-        maxItems: L.maxNodes,
         items: {
           type: "object",
           properties: {
@@ -147,7 +146,7 @@ export function diagramResponseJsonSchema(kind?: DiagramKind): Record<string, un
             note: str,
             order: { type: "integer" },
             date: str,
-            fields: { type: "array", items: str, maxItems: L.maxFields },
+            fields: { type: "array", items: str },
           },
           required: ["id", "label", "role"],
         },
