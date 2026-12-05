@@ -459,9 +459,15 @@ export function SketchCanvas({
     [redo, undo],
   );
 
+  // Call through a ref: callers pass an inline callback, and depending on it would
+  // re-fire on every render (the editor sets state in it, which loops).
+  const onApiReadyRef = useRef(onApiReady);
   useEffect(() => {
-    onApiReady?.(api);
-  }, [api, onApiReady]);
+    onApiReadyRef.current = onApiReady;
+  });
+  useEffect(() => {
+    onApiReadyRef.current?.(api);
+  }, [api]);
 
   useEffect(() => {
     appStateRef.current = { ...appStateRef.current, theme };
