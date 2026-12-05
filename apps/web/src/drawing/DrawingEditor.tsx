@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Drawing engine: hosts the SketchAI vector canvas (SketchCanvas)
+ * Drawing engine: hosts the Outpost vector canvas (SketchCanvas)
  * and owns autosave, file uploads, thumbnails and export for one drawing. It
  * knows nothing about folders or the workspace store — it talks to the outside
  * world through props.

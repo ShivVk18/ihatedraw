@@ -1,5 +1,5 @@
 /**
- * Pure SVG / PNG vector renderer for SketchAI's CanvasElement model.
+ * Pure SVG / PNG vector renderer for Outpost's CanvasElement model.
  * Used both for export (SVG & PNG) and thumbnail generation without any
  * external canvas library dependency.
  */

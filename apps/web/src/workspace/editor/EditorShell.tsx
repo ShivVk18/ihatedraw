@@ -321,7 +321,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const folderName = useWorkspace((s) => (folderId ? s.folders[folderId]?.name : undefined));
 
   useEffect(() => {
-    if (title) document.title = `${title} · SketchAI`;
+    if (title) document.title = `${title} · Outpost`;
   }, [title]);
 
   const doExport = async (format: "png" | "svg" | "json") => {
@@ -362,7 +362,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               </TooltipTrigger>
               <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
             </Tooltip>
-            <Link href="/" aria-label="SketchAI home" className="shrink-0 rounded-[12px] max-sm:hidden">
+            <Link href="/" aria-label="Outpost home" className="shrink-0 rounded-[12px] max-sm:hidden">
               <LogoTile withWordmark={false} className="lg:hidden" />
               <LogoTile className="max-lg:hidden" />
             </Link>

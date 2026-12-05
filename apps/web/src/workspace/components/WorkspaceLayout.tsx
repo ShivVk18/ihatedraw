@@ -56,7 +56,7 @@ function AppHeader() {
             <Menu className="size-4" strokeWidth={1.75} />
           </button>
         )}
-        <Link href="/" aria-label="SketchAI home" className="rounded-[12px]">
+        <Link href="/" aria-label="Outpost home" className="rounded-[12px]">
           <LogoTile />
         </Link>
       </div>

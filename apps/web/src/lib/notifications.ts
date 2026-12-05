@@ -75,7 +75,7 @@ export function notifyError(
   options?: ExternalToast & { dedupeKey?: string },
 ): string | number | undefined {
   if (process.env.NODE_ENV !== "production") {
-    console.error(`[SketchAI] ${title}`, err);
+    console.error(`[Outpost] ${title}`, err);
   }
   const description = options?.description ?? sanitizeErrorMessage(err);
   const key = options?.dedupeKey ?? `${title}::${description}`;

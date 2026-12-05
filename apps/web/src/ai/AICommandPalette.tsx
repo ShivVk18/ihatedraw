@@ -44,7 +44,7 @@ export function AICommandPalette({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Create a diagram with SketchAI…" />
+      <CommandInput placeholder="Make a diagram with Outpost…" />
       <CommandList>
         <CommandEmpty>No matching studio commands.</CommandEmpty>
         <CommandGroup heading="Create">

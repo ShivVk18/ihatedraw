@@ -238,7 +238,7 @@ export function AIStudioPanel({
     setStage("nodes");
     playRendered(rendered, metrics, () => {
       const snap = metrics.snapshot();
-      console.info("[sketchai] diagram generated", {
+      console.info("[outpost] diagram generated", {
         model,
         quality: qualityMode,
         attempts: timings.attempts,
@@ -281,7 +281,7 @@ export function AIStudioPanel({
     if (!prompt.trim()) {
       notify.warning("Enter a prompt", {
         id: "ai-empty-prompt",
-        description: "Describe the diagram you want SketchAI to create.",
+        description: "Describe the diagram you want Outpost to make.",
       });
       return;
     }

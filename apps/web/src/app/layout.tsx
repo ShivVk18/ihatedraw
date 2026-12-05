@@ -37,8 +37,8 @@ const kalam = Kalam({
 });
 
 export const metadata: Metadata = {
-  title: { default: "SketchAI", template: "%s · SketchAI" },
-  description: "An infinite, AI-native, collaborative visual workspace",
+  title: { default: "Outpost", template: "%s · Outpost" },
+  description: "Dump your thoughts. Outpost makes them clear.",
 };
 
 export const viewport: Viewport = {

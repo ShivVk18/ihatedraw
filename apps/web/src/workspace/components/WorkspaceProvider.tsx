@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { LabelsProvider } from "@outpost/ui/labels";
+import { useMode, useProfile } from "@/features/profile/store";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { useWorkspaceActions } from "../actions";
@@ -31,6 +33,20 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const inEditor = pathname.startsWith("/d/");
   const pendingG = useRef<number | null>(null);
+
+  const router = useRouter();
+  const profileStatus = useProfile((s) => s.status);
+  const onboarded = useProfile((s) => Boolean(s.profile.onboardedAt));
+  const { mode, technical } = useMode();
+
+  useEffect(() => {
+    void useProfile.getState().load();
+  }, []);
+
+  // First run: ask what Outpost is for. Boards opened from a link are never interrupted.
+  useEffect(() => {
+    if (profileStatus === "ready" && !onboarded && !inEditor && pathname !== "/welcome") router.replace("/welcome");
+  }, [profileStatus, onboarded, inEditor, pathname, router]);
 
   useEffect(() => {
     void useUi.persist.rehydrate();
@@ -104,12 +120,12 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, [actions, currentFolderId, inEditor, pathname]);
 
   return (
-    <>
+    <LabelsProvider mode={mode} technical={technical}>
       {children}
       <CommandPalette />
       <MoveDialog />
       <ShortcutsDialog />
       <CustomizeFolderDialog />
-    </>
+    </LabelsProvider>
   );
 }

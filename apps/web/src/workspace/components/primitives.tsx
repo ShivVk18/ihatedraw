@@ -61,7 +61,7 @@ export function LogoTile({ className, withWordmark = true }: { className?: strin
           <circle cx="5" cy="17.2" r="1.3" className="fill-white" />
         </svg>
       </span>
-      {withWordmark && <span className="text-[16px] font-semibold tracking-[-0.03em] text-ink">sketchai</span>}
+      {withWordmark && <span className="text-[16px] font-semibold tracking-[-0.03em] text-ink">outpost</span>}
     </span>
   );
 }

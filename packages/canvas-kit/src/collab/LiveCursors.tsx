@@ -48,7 +48,7 @@ export function LiveCursors({ peers }: LiveCursorsProps) {
           className="absolute top-0 left-0 transition-transform duration-100 ease-out"
         >
           <span className="inline-flex items-center gap-1 rounded border border-accent/40 bg-panel px-1.5 py-0.5 text-[10px] font-medium text-accent-hover shadow-xs">
-            SketchAI ({peer.name}) · {peer.aiCursor!.action}
+            Outpost ({peer.name}) · {peer.aiCursor!.action}
           </span>
         </div>
       ))}
