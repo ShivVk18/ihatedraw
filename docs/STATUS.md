@@ -10,7 +10,7 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 | Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, merged to `main` (`0ad6e8a`) | — | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
 | Wave 1 | A · AI | Diagram engine (§7) | Implementing (plan approved; hand-written fixtures, ADR-020) | `agent/ai` | — | 2026-12-05 |
 | Wave 1 | B · Product UI | New UI (§4) | Implementing (plan approved; no sign-in screens, ADR-019) | `agent/ui` | — | 2026-12-05 |
-| Wave 1 | C · Platform | Storage, profile, hosting (no sign-in) | Revising plan for ADR-019 | `agent/infra` | — | 2026-12-05 |
+| Wave 1 | C · Platform | Storage, profile, share grants, hosting (no sign-in) | Implementing (revised plan approved) | `agent/infra` | — | 2026-12-05 |
 
 ## Baseline health (`main` @ `e9c43c3`, 2026-12-05)
 
