@@ -48,7 +48,7 @@ function buildSystemPrompt(mode: AIGenerationMode): string {
   ].join(" ");
 }
 
-function mapHttpError(status: number, bodyText: string, providerLabel: string): AIProviderError {
+export function mapHttpError(status: number, bodyText: string, providerLabel: string): AIProviderError {
   if (status === 401 || status === 403) {
     return new AIProviderError("INVALID_KEY", `${providerLabel}: Invalid or unauthorized API key.`);
   }
@@ -98,7 +98,7 @@ async function fetchWithTransientRetry(
  * that preview model is still overloaded (503/429/404), automatically falls
  * back through the remaining Gemini models before surfacing an error.
  */
-async function fetchGeminiWithFallback(
+export async function fetchGeminiWithFallback(
   primaryModel: string,
   endpointSuffix: "generateContent" | "streamGenerateContent?alt=sse",
   init: RequestInit,

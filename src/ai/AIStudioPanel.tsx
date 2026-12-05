@@ -26,6 +26,7 @@ import {
   AI_PROVIDERS,
   ENABLED_AI_PROVIDERS,
   isHigherLatencyModel,
+  resolveModelForQuality,
   useBYOKStore,
   type AIProviderId,
   type GenerationQualityMode,
@@ -47,6 +48,20 @@ import {
   type ConstructionStyle,
 } from "./construction-prefs";
 import type { AIGenerationMode } from "./schema";
+import { generateDiagramSpec } from "./diagram-model";
+import { layoutDiagram } from "./layout";
+import { renderDiagram, type RenderedDiagram } from "./render";
+import { DiagramDrawSession, cloneRenderForReplay } from "./diagram-session";
+
+/** What the playback controls drive: legacy streaming or the v2 diagram session. */
+interface PlayableSession {
+  pause(): void;
+  resume(): void;
+  skip(): void;
+  cancel(): void;
+}
+
+const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 const STAGE_LABELS: Record<Exclude<AIStage, "idle" | "done" | "error" | "cancelled">, string> = {
   understanding: "Understanding prompt…",
@@ -66,8 +81,10 @@ export interface AIStudioPanelProps {
   existingElements?: readonly CanvasElement[];
   onClose: () => void;
   onApplyElements?: (elements: CanvasElement[], mode?: "append" | "replace_selected") => void;
-  onUpsertElements: (elements: CanvasElement[]) => void;
+  onUpsertElements: (elements: CanvasElement[], opts?: { follow?: boolean }) => void;
   onCommitElements?: (elements: CanvasElement[]) => void;
+  /** Frames the camera on a diagram that is being drawn. */
+  onFrameElements?: (elements: CanvasElement[]) => void;
   onExecuteCommandPrompt?: (prompt: string) => Promise<boolean>;
   onBeforeAiMutate?: () => void;
   onRemoveElementsById: (ids: string[]) => void;
@@ -85,6 +102,7 @@ export function AIStudioPanel({
   onClose,
   onUpsertElements,
   onCommitElements,
+  onFrameElements,
   onBeforeAiMutate,
   onRemoveElementsById,
   onCursorUpdate,
@@ -117,7 +135,9 @@ export function AIStudioPanel({
   const [lastGeneratedIds, setLastGeneratedIds] = useState<string[]>([]);
   const [metricsSnapshot, setMetricsSnapshot] = useState<GenerationMetricsSnapshot | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const sessionRef = useRef<StreamingConstructionSession | null>(null);
+  const sessionRef = useRef<PlayableSession | null>(null);
+  /** Last v2 render, so Replay re-animates it without another model call. */
+  const lastRenderRef = useRef<RenderedDiagram | null>(null);
 
   useEffect(() => {
     void loadConstructionPrefs().then(setPrefs);
@@ -142,10 +162,120 @@ export function AIStudioPanel({
 
   const currentKey = keys[activeProvider];
   const currentModel = models[activeProvider];
+  const effectiveModel = resolveModelForQuality(activeProvider, currentModel, qualityMode);
   const providerPreset = AI_PROVIDERS[activeProvider];
   const isConstructing = constructionStatus === "running" || constructionStatus === "paused";
   const isBusy =
     (stage !== "idle" && stage !== "done" && stage !== "error" && stage !== "cancelled") || isConstructing;
+
+  /** Runs a draw session over a rendered diagram (fresh run or Replay). */
+  const playRendered = (
+    rendered: RenderedDiagram,
+    metrics: GenerationMetricsTracker | null,
+    onDone?: () => void,
+  ) => {
+    const session = new DiagramDrawSession(rendered, prefs, isReducedMotionActive(prefs), {
+      onUpsert: (batch) => onUpsertElements(batch, { follow: false }),
+      onCommit: (els) => onCommitElements?.(els),
+      onFrame: (els) => onFrameElements?.(els),
+      onCursor: onCursorUpdate,
+      onAwareness: onAwarenessBroadcast,
+      onFirstNode: () => metrics?.markFirstVisibleNode(),
+      onStatus: (status, label) => {
+        setConstructionStatus(status);
+        setConstructionAction(label ?? "");
+        if (status === "completed") {
+          setLastGeneratedIds(session.getAllIds());
+          if (metrics) setMetricsSnapshot(metrics.finish());
+          setStage("done");
+          onDone?.();
+        }
+        if (status === "cancelled") {
+          setLastGeneratedIds(session.getDrawnIds());
+          setStage("cancelled");
+        }
+      },
+    });
+    sessionRef.current = session;
+    session.start();
+  };
+
+  /**
+   * Diagram spec v2: model → JSON spec → repair → ELK layout → render →
+   * skeleton + step-by-step drawing. The model only decides what is drawn.
+   */
+  const runDiagramPipeline = async (abort: AbortController, metrics: GenerationMetricsTracker) => {
+    const origin = findAvailableDiagramOrigin(existingElements);
+    const diagramId = createDiagramId();
+    const model = effectiveModel;
+
+    setStage("structuring");
+    setConstructionAction(qualityMode === "detailed" ? "Designing (detailed)…" : "Designing…");
+    const { spec, timings } = await generateDiagramSpec({
+      provider: activeProvider,
+      apiKey: currentKey,
+      model,
+      quality: qualityMode,
+      prompt: prompt.trim(),
+      customBaseUrl,
+      signal: abort.signal,
+    });
+    metrics.markModelCompleted();
+    if (abort.signal.aborted) return;
+
+    setStage("layout");
+    const t0 = nowMs();
+    const layout = await layoutDiagram(spec, origin);
+    const layoutMs = nowMs() - t0;
+    metrics.addLayoutTime(layoutMs);
+    if (abort.signal.aborted) return;
+
+    const t1 = nowMs();
+    const rendered = renderDiagram(layout, diagramId);
+    const renderMs = nowMs() - t1;
+    lastRenderRef.current = rendered;
+
+    setStage("nodes");
+    playRendered(rendered, metrics, () => {
+      const snap = metrics.snapshot();
+      console.info("[sketchai] diagram generated", {
+        model,
+        quality: qualityMode,
+        attempts: timings.attempts,
+        modelMs: Math.round(timings.modelMs),
+        parseMs: Math.round(timings.parseMs),
+        layoutMs: Math.round(layoutMs),
+        renderMs: Math.round(renderMs),
+        firstNodeMs: snap.time_to_first_visible_node,
+        totalMs: snap.total_generation_time,
+        nodes: spec.nodes.length,
+        groups: spec.groups.length,
+        edges: spec.edges.length,
+        layout: layout.variant,
+      });
+    });
+  };
+
+  const handleReplay = () => {
+    const last = lastRenderRef.current;
+    if (!last || lastGeneratedIds.length === 0) {
+      void handleGenerate();
+      return;
+    }
+    sessionRef.current?.cancel();
+    // Hide the current drawing (not an undo step), then draw it again.
+    // Versions must beat whatever the user's edits since then produced.
+    const ids = new Set(last.elements.map((el) => el.id));
+    const current = Math.max(0, ...existingElements.filter((el) => ids.has(el.id)).map((el) => el.version));
+    const replay = cloneRenderForReplay(last, current + 2);
+    onUpsertElements(
+      replay.elements.map((el) => ({ ...el, isDeleted: true, version: el.version - 1 })),
+      { follow: false },
+    );
+    setErrorMsg(null);
+    setMetricsSnapshot(null);
+    playRendered(replay, null);
+  };
 
   const handleGenerate = async () => {
     if (!prompt.trim()) {
@@ -183,12 +313,36 @@ export function AIStudioPanel({
     const metrics = new GenerationMetricsTracker();
     const isCreationMode =
       mode === "diagram" || mode === "flowchart" || mode === "mindmap" || mode === "illustration";
-    // Save a recovery snapshot before any AI canvas mutation; never pre-delete selected diagrams.
+    // Save a recovery snapshot (and the undo checkpoint for this run) before
+    // any AI canvas mutation; never pre-delete selected diagrams.
     onBeforeAiMutate?.();
+
+    if (mode === "diagram") {
+      try {
+        await runDiagramPipeline(abort, metrics);
+      } catch (err) {
+        sessionRef.current?.cancel();
+        if (
+          (err instanceof AIProviderError && err.code === "ABORTED") ||
+          (err instanceof DOMException && err.name === "AbortError")
+        ) {
+          setConstructionStatus("cancelled");
+          setStage("cancelled");
+          return;
+        }
+        const message = err instanceof Error ? err.message : "AI generation failed.";
+        setConstructionStatus("idle");
+        setErrorMsg(message);
+        setStage("error");
+        notifyError(err, "AI diagram generation failed");
+      }
+      return;
+    }
 
     const origin = isCreationMode ? findAvailableDiagramOrigin(existingElements) : undefined;
     const diagramId = createDiagramId();
 
+    lastRenderRef.current = null;
     const session = new StreamingConstructionSession(
       mode,
       prefs,
@@ -233,7 +387,7 @@ export function AIStudioPanel({
         {
           provider: activeProvider,
           apiKey: currentKey,
-          model: currentModel,
+          model: effectiveModel,
           customBaseUrl,
           mode,
           qualityMode,
@@ -300,7 +454,7 @@ export function AIStudioPanel({
           <div>
             <div className="text-[12.5px] font-semibold leading-tight">AI Create</div>
             <div className="text-[10.5px] text-muted-foreground">
-              {providerPreset.label} · {currentModel}
+              {providerPreset.label} · {effectiveModel}
             </div>
           </div>
         </div>
@@ -662,6 +816,10 @@ export function AIStudioPanel({
                   variant="ghost"
                   size="xs"
                   onClick={() => {
+                    if (lastRenderRef.current) {
+                      handleReplay();
+                      return;
+                    }
                     if (lastGeneratedIds.length > 0) onRemoveElementsById(lastGeneratedIds);
                     void handleGenerate();
                   }}

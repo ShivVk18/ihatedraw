@@ -1,0 +1,28 @@
+{
+  "title": "Blog ER Diagram",
+  "groups": [
+    { "id": "people", "label": "People" },
+    { "id": "content", "label": "Content" },
+    { "id": "taxonomy", "label": "Taxonomy" }
+  ],
+  "nodes": [
+    { "id": "user", "label": "User", "type": "database", "group": "people", "note": "id, email, name" },
+    { "id": "profile", "label": "Profile", "type": "database", "group": "people", "note": "bio, avatar_url" },
+    { "id": "post", "label": "Post", "type": "database", "group": "content", "note": "id, author_id, title, body" },
+    { "id": "comment", "label": "Comment", "type": "database", "group": "content", "note": "post_id, user_id, body" },
+    { "id": "media", "label": "Media", "type": "database", "group": "content", "note": "post_id, url" },
+    { "id": "tag", "label": "Tag", "type": "database", "group": "taxonomy" },
+    { "id": "posttag", "label": "Post Tag", "type": "database", "group": "taxonomy", "note": "post_id, tag_id" },
+    { "id": "category", "label": "Category", "type": "database", "group": "mystery" }
+  ],
+  "edges": [
+    { "from": "user", "to": "profile", "label": "1 : 1", "kind": "sync" },
+    { "from": "user", "to": "post", "label": "1 : N", "kind": "sync" },
+    { "from": "user", "to": "comment", "kind": "sync" },
+    { "from": "post", "to": "comment", "label": "1 : N", "kind": "sync" },
+    { "from": "post", "to": "media", "kind": "sync" },
+    { "from": "post", "to": "posttag", "kind": "sync" },
+    { "from": "tag", "to": "posttag", "kind": "sync" },
+    { "from": "category", "to": "post", "kind": "sync" }
+  ]
+}

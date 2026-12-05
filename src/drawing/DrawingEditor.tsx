@@ -657,7 +657,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       ex.updateScene({ elements: updated, appState: { selectedElementIds: {} }, captureUpdate: "IMMEDIATELY" });
     }, []);
 
-    const handleUpsertAiElements = useCallback((batch: CanvasElement[]) => {
+    const handleUpsertAiElements = useCallback((batch: CanvasElement[], opts?: { follow?: boolean }) => {
       const ex = apiRef.current;
       if (!ex) return;
       const byId = new Map(batch.map((el) => [el.id, el]));
@@ -678,9 +678,55 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         elements: [...addedGroups, ...updated, ...addedForeground],
         captureUpdate: "NEVER",
       });
-      if (added.length > 0) {
+      if (added.length > 0 && opts?.follow !== false) {
         ex.scrollToContent(added, { fitToContent: false, animate: true });
       }
+    }, []);
+
+    /** Clear of the tool dock (left) and the agent composer (bottom). */
+    const aiCanvasOffsets = useMemo(() => ({ left: 96, right: 32, top: 32, bottom: 104 }), []);
+
+    /** Where the AI panel floats over the canvas, so fits can avoid it. */
+    const aiPanelRect = useCallback(() => {
+      if (typeof document === "undefined") return null;
+      const panel = document.querySelector('[data-testid="ai-studio-panel"]');
+      const host = document.querySelector('[data-testid="sketch-canvas-host"]');
+      if (!panel || !host) return null;
+      const p = panel.getBoundingClientRect();
+      const h = host.getBoundingClientRect();
+      return { x: p.left - h.left, y: p.top - h.top, width: p.width, height: p.height };
+    }, []);
+
+    /** Frames a diagram that is being drawn so the whole run stays in view. */
+    const handleFrameAiElements = useCallback(
+      (els: CanvasElement[]) => {
+        apiRef.current?.scrollToContent(els, {
+          fitToViewport: true,
+          viewportZoomFactor: 0.9,
+          minZoom: 0.45,
+          maxZoom: 1,
+          animate: true,
+          duration: 400,
+          canvasOffsets: aiCanvasOffsets,
+          avoidRect: aiPanelRect(),
+        });
+      },
+      [aiCanvasOffsets, aiPanelRect],
+    );
+
+    /**
+     * Undo checkpoint taken when an AI run starts. Live updates and the final
+     * commit don't push history, so one Undo removes the whole run.
+     */
+    const handleBeginAiRun = useCallback(() => {
+      const ex = apiRef.current;
+      if (!ex) return;
+      // Clearing the selection also closes the inspector so the result is visible.
+      ex.updateScene({
+        elements: ex.getSceneElementsIncludingDeleted(),
+        appState: { selectedElementIds: {} },
+        captureUpdate: "IMMEDIATELY",
+      });
     }, []);
 
     const handleCommitAiElements = useCallback((batch: CanvasElement[]) => {
@@ -701,19 +747,23 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       const addedGroups = added.filter((el) => el.id.includes("_grp_") || el.id.includes("_grplbl_"));
       const addedForeground = added.filter((el) => !el.id.includes("_grp_") && !el.id.includes("_grplbl_"));
       lastAiElementIdsRef.current = batch.map((el) => el.id);
+      // The undo checkpoint was taken at run start (handleBeginAiRun).
       ex.updateScene({
         elements: [...addedGroups, ...updated, ...addedForeground],
-        captureUpdate: "IMMEDIATELY",
+        captureUpdate: "NEVER",
       });
       ex.scrollToContent(batch, {
+        fitToContent: true,
         fitToViewport: true,
-        viewportZoomFactor: 0.88,
+        viewportZoomFactor: 0.92,
         minZoom: 0.45,
-        maxZoom: 1.4,
+        maxZoom: 1,
         animate: true,
-        canvasOffsets: { left: aiOpen ? 404 : 60, right: 268, top: 56, bottom: 72 },
+        duration: 400,
+        canvasOffsets: aiCanvasOffsets,
+        avoidRect: aiPanelRect(),
       });
-    }, [aiOpen]);
+    }, [aiCanvasOffsets, aiPanelRect]);
 
     const handleSelectGenerated = useCallback((ids: string[]) => {
       const ex = apiRef.current;
@@ -1030,7 +1080,11 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onUpsertElements={handleUpsertAiElements}
             onCommitElements={handleCommitAiElements}
             onExecuteCommandPrompt={handleExecutePrompt}
-            onBeforeAiMutate={() => saveRecoverySnapshot("Before AI generation")}
+            onBeforeAiMutate={() => {
+              saveRecoverySnapshot("Before AI generation");
+              handleBeginAiRun();
+            }}
+            onFrameElements={handleFrameAiElements}
             onRemoveElementsById={handleRemoveElementsById}
             onCursorUpdate={setAiCursor}
             onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}

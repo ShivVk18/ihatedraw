@@ -36,7 +36,7 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
     id: "gemini",
     label: "Google Gemini",
     defaultModel: "gemini-3-flash-preview",
-    models: ["gemini-3-flash-preview", "gemini-3.1-flash-lite"],
+    models: ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3-pro-preview"],
     placeholder: "AIza...",
   },
   anthropic: {
@@ -58,6 +58,21 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
     placeholder: "Bearer key (optional for local)",
   },
 };
+
+/** Pro model used for Gemini "Detailed" generations. */
+export const GEMINI_DETAILED_MODEL = "gemini-3-pro-preview";
+
+/**
+ * Gemini: Fast runs a Flash model (the picked one, or the default Flash when
+ * a Pro model is picked); Detailed runs Pro (the picked one, or the default
+ * Pro). Other providers always use the picked model.
+ */
+export function resolveModelForQuality(provider: AIProviderId, selected: string, quality: GenerationQualityMode): string {
+  if (provider !== "gemini") return selected;
+  const isPro = /pro/i.test(selected);
+  if (quality === "detailed") return isPro ? selected : GEMINI_DETAILED_MODEL;
+  return isPro ? AI_PROVIDERS.gemini.defaultModel : selected;
+}
 
 interface BYOKState {
   activeProvider: AIProviderId;

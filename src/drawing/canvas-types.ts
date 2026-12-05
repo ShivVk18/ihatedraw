@@ -169,7 +169,14 @@ export interface SketchCanvasAPI {
       minZoom?: number;
       maxZoom?: number;
       animate?: boolean;
+      /** Animation length in ms when `animate` is set (default 300). */
+      duration?: number;
       canvasOffsets?: { left?: number; right?: number; top?: number; bottom?: number };
+      /**
+       * Screen rect (relative to the canvas) covered by a floating panel. The
+       * fit uses whichever free area (beside or below it) gives the larger zoom.
+       */
+      avoidRect?: { x: number; y: number; width: number; height: number } | null;
     },
   ) => void;
   undo: () => boolean;

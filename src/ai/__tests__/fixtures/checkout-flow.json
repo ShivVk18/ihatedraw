@@ -1,0 +1,37 @@
+{
+  "title": "E-commerce Checkout",
+  "groups": [
+    { "id": "client", "label": "Shopper" },
+    { "id": "edge", "label": "Edge" },
+    { "id": "checkout", "label": "Checkout Services" },
+    { "id": "external", "label": "Payment Providers" },
+    { "id": "async", "label": "Fulfilment" }
+  ],
+  "nodes": [
+    { "id": "browser", "label": "Storefront", "type": "client", "group": "client" },
+    { "id": "gateway", "label": "API Gateway", "type": "gateway", "group": "edge", "note": "auth + rate limits" },
+    { "id": "cart", "label": "Cart Service", "type": "service", "group": "checkout" },
+    { "id": "checkout", "label": "Checkout Service", "type": "service", "group": "checkout", "note": "idempotency keys" },
+    { "id": "inventory", "label": "Inventory Service", "type": "service", "group": "checkout" },
+    { "id": "orders", "label": "Orders DB", "type": "database", "group": "checkout" },
+    { "id": "psp", "label": "Stripe", "type": "external", "group": "external" },
+    { "id": "fraud", "label": "Fraud Check", "type": "external", "group": "external" },
+    { "id": "bus", "label": "Order Events", "type": "queue", "group": "async" },
+    { "id": "fulfil", "label": "Fulfilment Worker", "type": "worker", "group": "async" },
+    { "id": "email", "label": "Email Notifier", "type": "worker", "group": "async" }
+  ],
+  "edges": [
+    { "from": "browser", "to": "gateway", "label": "POST /checkout", "kind": "sync" },
+    { "from": "gateway", "to": "cart", "kind": "sync" },
+    { "from": "gateway", "to": "checkout", "kind": "sync" },
+    { "from": "checkout", "to": "inventory", "label": "reserve stock", "kind": "sync" },
+    { "from": "checkout", "to": "orders", "kind": "sync" },
+    { "from": "cart", "to": "checkout", "kind": "sync" },
+    { "from": "checkout", "to": "fraud", "kind": "sync" },
+    { "from": "checkout", "to": "psp", "label": "charge card", "kind": "sync" },
+    { "from": "checkout", "to": "bus", "label": "order placed", "kind": "async" },
+    { "from": "bus", "to": "fulfil", "label": "extra label", "kind": "async" },
+    { "from": "bus", "to": "email", "kind": "async" },
+    { "from": "checkout", "to": "checkout", "kind": "sync" }
+  ]
+}

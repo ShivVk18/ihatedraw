@@ -38,9 +38,23 @@ const CONTAINER_TYPES = new Set([
   "sticky",
 ]);
 
-const isAiGroupChrome = (id: string) => id.includes("_grp_") || id.includes("_grplbl_");
+const roleOf = (el: CanvasElement) => (typeof el.customData?.role === "string" ? el.customData.role : "");
+
+const isAiGroupChrome = (el: CanvasElement) =>
+  ["group", "groupLabel", "skeleton"].includes(roleOf(el)) || el.id.includes("_grp_") || el.id.includes("_grplbl_");
+
+/** Node type recorded by the diagram renderer, mapped to the spec's labels. */
+function diagramTypeLabel(el: CanvasElement): string | null {
+  const t = el.customData?.nodeType;
+  if (typeof t !== "string") return null;
+  if (t === "database" || t === "cache" || t === "queue") return "store";
+  if (t === "client" || t === "external") return "client";
+  return "service";
+}
 
 function inferTypeLabel(el: CanvasElement, text: string): string {
+  const fromDiagram = diagramTypeLabel(el);
+  if (fromDiagram) return fromDiagram;
   if (el.type === "sticky") return "note";
   if (el.type === "diamond") return "decision";
   if (el.type === "text") return "text";
@@ -71,17 +85,25 @@ export function deriveSpec(elements: readonly CanvasElement[]): SpecGroup[] {
   const live = elements.filter((el) => !el.isDeleted);
   const byId = new Map(live.map((el) => [el.id, el]));
 
-  // Container id → its bound label text.
+  // Container id → its bound label text. Diagram cards hold a type tag,
+  // a label and a note: the label is the title, the note becomes body text.
   const labelOf = new Map<string, string>();
+  const noteOf = new Map<string, string>();
   for (const el of live) {
-    if (el.type === "text" && el.containerId && el.text) labelOf.set(el.containerId, el.text);
+    if (el.type !== "text" || !el.containerId || !el.text) continue;
+    const role = roleOf(el);
+    if (role === "type") continue;
+    if (role === "note") noteOf.set(el.containerId, el.text);
+    else if (role === "label" || !labelOf.has(el.containerId) || !role) labelOf.set(el.containerId, el.text);
   }
 
   const candidates: { el: CanvasElement; text: string }[] = [];
   for (const el of live) {
-    if (isAiGroupChrome(el.id)) continue;
+    if (isAiGroupChrome(el)) continue;
     if (CONTAINER_TYPES.has(el.type)) {
-      const text = labelOf.get(el.id)?.trim();
+      const label = labelOf.get(el.id)?.trim();
+      const note = noteOf.get(el.id)?.trim();
+      const text = label && note ? `${label}\n${note}` : label;
       if (text) candidates.push({ el, text });
     } else if (el.type === "text" && !el.containerId && el.text?.trim()) {
       candidates.push({ el, text: el.text.trim() });

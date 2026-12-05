@@ -1,0 +1,40 @@
+{
+  "title": "URL Shortener",
+  "groups": [
+    { "id": "clients", "label": "Clients" },
+    { "id": "edge", "label": "Edge" },
+    { "id": "services", "label": "Services" },
+    { "id": "data", "label": "Data" },
+    { "id": "analytics", "label": "Analytics" }
+  ],
+  "nodes": [
+    { "id": "web", "label": "Web App", "type": "client", "group": "clients" },
+    { "id": "mobile", "label": "Mobile App", "type": "client", "group": "clients" },
+    { "id": "lb", "label": "Load Balancer", "type": "edge", "group": "edge" },
+    { "id": "gw", "label": "API Gateway", "type": "gateway", "group": "edge", "note": "rate limiting" },
+    { "id": "shorten", "label": "Shorten Service", "type": "service", "group": "services" },
+    { "id": "redirect", "label": "Redirect Service", "type": "service", "group": "services" },
+    { "id": "keygen", "label": "Key Generator", "type": "service", "group": "services", "note": "base62 IDs" },
+    { "id": "cache", "label": "Redis Cache", "type": "cache", "group": "data", "note": "TTL 24h" },
+    { "id": "db", "label": "URL Database", "type": "database", "group": "data", "note": "read replicas" },
+    { "id": "events", "label": "Click Events", "type": "queue", "group": "analytics" },
+    { "id": "worker", "label": "Stats Worker", "type": "worker", "group": "analytics" },
+    { "id": "olap", "label": "Analytics Store", "type": "database", "group": "analytics" }
+  ],
+  "edges": [
+    { "from": "web", "to": "lb", "kind": "sync" },
+    { "from": "mobile", "to": "lb", "kind": "sync" },
+    { "from": "lb", "to": "gw", "kind": "sync" },
+    { "from": "gw", "to": "shorten", "label": "POST /shorten", "kind": "sync" },
+    { "from": "gw", "to": "redirect", "label": "GET /:code", "kind": "sync" },
+    { "from": "shorten", "to": "keygen", "kind": "sync" },
+    { "from": "shorten", "to": "db", "kind": "sync" },
+    { "from": "redirect", "to": "cache", "kind": "sync" },
+    { "from": "cache", "to": "db", "label": "cache miss", "kind": "sync" },
+    { "from": "redirect", "to": "events", "label": "click event", "kind": "async" },
+    { "from": "events", "to": "worker", "kind": "async" },
+    { "from": "worker", "to": "olap", "kind": "sync" },
+    { "from": "web", "to": "lb", "kind": "sync" },
+    { "from": "ghost", "to": "db", "kind": "sync" }
+  ]
+}

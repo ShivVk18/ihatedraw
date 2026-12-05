@@ -271,16 +271,24 @@ export function CanvasSectionTags({
         const width = el.width * zoom;
         if (width < 64) return null;
         const on = s.id === spec.activeId || spec.fresh.has(s.id);
+        // AI diagram cards print their own type tag, and the group name sits
+        // top-left of the container: show just the section number on the right.
+        const isDiagramCard = el.customData?.role === "node";
         return (
           <div
             key={s.id}
             style={{ transform: `translate3d(${left}px, ${top - 22}px, 0)`, width }}
-            className="absolute top-0 left-0 flex items-center justify-between gap-2 px-1 font-mono text-[11px] leading-4"
+            className={cn(
+              "absolute top-0 left-0 flex items-center gap-2 px-1 font-mono text-[11px] leading-4",
+              isDiagramCard ? "justify-end" : "justify-between",
+            )}
           >
-            <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-brand-ink" : "text-ink-4")}>
-              {spec.fresh.has(s.id) && <span className="hatch inline-block h-3 w-5 shrink-0 rounded-[3px]" />}
-              {s.typeLabel}
-            </span>
+            {!isDiagramCard && (
+              <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-brand-ink" : "text-ink-4")}>
+                {spec.fresh.has(s.id) && <span className="hatch inline-block h-3 w-5 shrink-0 rounded-[3px]" />}
+                {s.typeLabel}
+              </span>
+            )}
             <span className={cn("shrink-0", on ? "text-brand-ink" : "text-ink-4")}>§{s.number}</span>
           </div>
         );

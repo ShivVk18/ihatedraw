@@ -252,7 +252,11 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
           `<tspan x="${textX.toFixed(2)}" y="${(startY + idx * step).toFixed(2)}">${escapeXml(line || " ")}</tspan>`,
       )
       .join("");
-    inner = `<text font-family="${escapeXml(fontStackForFamily(el.fontFamily))}" font-size="${fontSize}" fill="${escapeXml(stroke)}" text-anchor="${anchor}">${tspans}</text>`;
+    const weight = typeof el.customData?.fontWeight === "number" ? ` font-weight="${el.customData.fontWeight}"` : "";
+    const chip = el.customData?.chip
+      ? `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="6" ry="6" fill="#FFFFFF" />`
+      : "";
+    inner = `${chip}<text font-family="${escapeXml(fontStackForFamily(el.fontFamily))}" font-size="${fontSize}"${weight} fill="${escapeXml(stroke)}" text-anchor="${anchor}">${tspans}</text>`;
   } else if (el.type === "image" && el.fileId) {
     const file = files[el.fileId];
     if (file?.dataURL) {

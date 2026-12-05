@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { expandMoveSet, rerouteBoundArrows } from "./bindings";
 import {
   createDefaultAppState,
   type AppState,
@@ -236,6 +237,7 @@ export function SketchCanvas({
   const [activeTool, setActiveToolState] = useState<string>("selection");
   const activeToolRef = useRef<string>("selection");
 
+  const cameraAnimRef = useRef<number | null>(null);
   const undoStackRef = useRef<CanvasElement[][]>([]);
   const redoStackRef = useRef<CanvasElement[][]>([]);
   const spaceDownRef = useRef(false);
@@ -371,21 +373,39 @@ export function SketchCanvas({
         }
         const cw = container.clientWidth || 800;
         const ch = container.clientHeight || 600;
-        const leftOff = opts?.canvasOffsets?.left ?? 40;
-        const rightOff = opts?.canvasOffsets?.right ?? 40;
-        const topOff = opts?.canvasOffsets?.top ?? 40;
-        const bottomOff = opts?.canvasOffsets?.bottom ?? 40;
-        const availW = Math.max(120, cw - leftOff - rightOff);
-        const availH = Math.max(120, ch - topOff - bottomOff);
-
-        let zoomVal = appStateRef.current.zoom.value;
-        if (opts?.fitToContent || opts?.fitToViewport) {
-          const contentW = Math.max(1, maxX - minX);
-          const contentH = Math.max(1, maxY - minY);
-          const factor = opts?.viewportZoomFactor ?? 0.85;
-          const rawZoom = Math.min(availW / contentW, availH / contentH) * factor;
-          zoomVal = Math.max(opts?.minZoom ?? 0.2, Math.min(opts?.maxZoom ?? 2, Number(rawZoom.toFixed(2))));
+        const base = {
+          left: opts?.canvasOffsets?.left ?? 40,
+          right: opts?.canvasOffsets?.right ?? 40,
+          top: opts?.canvasOffsets?.top ?? 40,
+          bottom: opts?.canvasOffsets?.bottom ?? 40,
+        };
+        const contentW = Math.max(1, maxX - minX);
+        const contentH = Math.max(1, maxY - minY);
+        const fitting = Boolean(opts?.fitToContent || opts?.fitToViewport);
+        const zoomFor = (o: typeof base) => {
+          const w = Math.max(120, cw - o.left - o.right);
+          const h = Math.max(120, ch - o.top - o.bottom);
+          const raw = Math.min(w / contentW, h / contentH) * (opts?.viewportZoomFactor ?? 0.85);
+          return Math.max(opts?.minZoom ?? 0.2, Math.min(opts?.maxZoom ?? 2, Number(raw.toFixed(2))));
+        };
+        // Free areas around a floating panel: beside it or below it.
+        const candidates = [base];
+        const avoid = opts?.avoidRect;
+        if (avoid) {
+          candidates.length = 0;
+          candidates.push(
+            { ...base, left: Math.max(base.left, avoid.x + avoid.width + 16) },
+            { ...base, top: Math.max(base.top, avoid.y + avoid.height + 16) },
+          );
         }
+        const offsets = fitting
+          ? candidates.reduce((a, b) => (zoomFor(b) > zoomFor(a) ? b : a))
+          : candidates[0]!;
+        const leftOff = offsets.left;
+        const topOff = offsets.top;
+        const availW = Math.max(120, cw - offsets.left - offsets.right);
+        const availH = Math.max(120, ch - offsets.top - offsets.bottom);
+        const zoomVal = fitting ? zoomFor(offsets) : appStateRef.current.zoom.value;
 
         const cx = (minX + maxX) / 2;
         const cy = (minY + maxY) / 2;
@@ -394,14 +414,37 @@ export function SketchCanvas({
         const nextScrollX = centerScreenX / zoomVal - cx;
         const nextScrollY = centerScreenY / zoomVal - cy;
 
-        appStateRef.current = {
-          ...appStateRef.current,
-          scrollX: nextScrollX,
-          scrollY: nextScrollY,
-          zoom: { value: zoomVal },
+        const apply = (sx: number, sy: number, z: number) => {
+          appStateRef.current = { ...appStateRef.current, scrollX: sx, scrollY: sy, zoom: { value: z } };
+          setAppState(appStateRef.current);
+          onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
         };
-        setAppState(appStateRef.current);
-        onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+        if (cameraAnimRef.current !== null) cancelAnimationFrame(cameraAnimRef.current);
+        cameraAnimRef.current = null;
+        const reduceMotion =
+          typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (!opts?.animate || reduceMotion || typeof requestAnimationFrame === "undefined") {
+          apply(nextScrollX, nextScrollY, zoomVal);
+          return;
+        }
+        // Tween in screen space: interpolate zoom and the world point at the
+        // target screen centre so the motion reads as one smooth glide.
+        const from = appStateRef.current;
+        const z0 = from.zoom.value;
+        const startCx = centerScreenX / z0 - from.scrollX;
+        const startCy = centerScreenY / z0 - from.scrollY;
+        const duration = Math.max(1, opts.duration ?? 300);
+        const t0 = performance.now();
+        const step = (now: number) => {
+          const t = Math.min(1, (now - t0) / duration);
+          const k = 1 - Math.pow(1 - t, 3);
+          const z = z0 + (zoomVal - z0) * k;
+          const wx = startCx + (cx - startCx) * k;
+          const wy = startCy + (cy - startCy) * k;
+          apply(centerScreenX / z - wx, centerScreenY / z - wy, z);
+          cameraAnimRef.current = t < 1 ? requestAnimationFrame(step) : null;
+        };
+        cameraAnimRef.current = requestAnimationFrame(step);
       },
       undo,
       redo,
@@ -503,9 +546,11 @@ export function SketchCanvas({
 
   const openTextEditorFor = useCallback((el: CanvasElement) => {
     // If shape has a bound text element, edit that bound text; otherwise create one
-    const bound = elementsRef.current.find(
+    const boundTexts = elementsRef.current.filter(
       (other) => !other.isDeleted && other.type === "text" && other.containerId === el.id,
     );
+    // Diagram cards hold several texts (type tag, label, note): edit the label.
+    const bound = boundTexts.find((t) => t.customData?.role === "label") ?? boundTexts[0];
     if (el.type === "text") {
       setEditingText({
         elementId: el.id,
@@ -775,6 +820,11 @@ export function SketchCanvas({
   }, [commitScene, editingText, redo, undo, viewModeEnabled]);
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    // The user takes the camera: stop any running camera animation.
+    if (cameraAnimRef.current !== null) {
+      cancelAnimationFrame(cameraAnimRef.current);
+      cameraAnimRef.current = null;
+    }
     if (editingText) {
       commitInlineText();
     }
@@ -834,13 +884,12 @@ export function SketchCanvas({
         setAppState(appStateRef.current);
         onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
 
-        // Prepare move for all selected elements + their bound text
-        const moveIds = new Set(Object.keys(nextSel).filter((k) => nextSel[k]));
-        for (const el of elementsRef.current) {
-          if (el.type === "text" && el.containerId && moveIds.has(el.containerId)) {
-            moveIds.add(el.id);
-          }
-        }
+        // Prepare move for all selected elements + bound text, frame children
+        // and arrows connected at both ends.
+        const moveIds = expandMoveSet(
+          elementsRef.current,
+          Object.keys(nextSel).filter((k) => nextSel[k]),
+        );
         const origMap = new Map<string, CanvasElement>();
         for (const el of elementsRef.current) {
           if (moveIds.has(el.id) && !el.locked) origMap.set(el.id, { ...el });
@@ -1029,11 +1078,13 @@ export function SketchCanvas({
       const dx = pt.x - drag.startX;
       const dy = pt.y - drag.startY;
       if (Math.abs(dx) > 1 || Math.abs(dy) > 1) drag.moved = true;
-      const nextEls = elementsRef.current.map((el) => {
+      const translated = elementsRef.current.map((el) => {
         const orig = drag.origElements.get(el.id);
         if (!orig) return el;
         return bumpEl({ ...orig, x: orig.x + dx, y: orig.y + dy });
       });
+      // Arrows bound to one moving element re-route to follow it.
+      const nextEls = rerouteBoundArrows(translated, new Set(drag.origElements.keys()));
       elementsRef.current = nextEls;
       setElements(nextEls);
       return;
@@ -1060,7 +1111,7 @@ export function SketchCanvas({
       const sx = nw / Math.max(1, origBox.w);
       const sy = nh / Math.max(1, origBox.h);
 
-      const nextEls = elementsRef.current.map((el) => {
+      const resized = elementsRef.current.map((el) => {
         const orig = origElements.get(el.id);
         if (!orig) return el;
         const relX = orig.x - origBox.x;
@@ -1077,6 +1128,7 @@ export function SketchCanvas({
           ...(nextPts ? { points: nextPts } : {}),
         });
       });
+      const nextEls = rerouteBoundArrows(resized, new Set(origElements.keys()));
       elementsRef.current = nextEls;
       setElements(nextEls);
       return;
@@ -1235,6 +1287,11 @@ export function SketchCanvas({
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    // The user takes the camera: stop any running camera animation.
+    if (cameraAnimRef.current !== null) {
+      cancelAnimationFrame(cameraAnimRef.current);
+      cameraAnimRef.current = null;
+    }
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
       const rect = containerRef.current?.getBoundingClientRect();
@@ -1540,10 +1597,14 @@ export function SketchCanvas({
                         )}
                     </>
                   )}
+                {el.type === "text" && editingText?.elementId !== el.id && Boolean(el.customData?.chip) && (
+                  <rect x={el.x} y={el.y} width={el.width} height={el.height} rx={6} fill="#FFFFFF" />
+                )}
                 {el.type === "text" && editingText?.elementId !== el.id && (
                   <text
                     fontFamily={fontStackForFamily(el.fontFamily)}
                     fontSize={el.fontSize ?? 16}
+                    fontWeight={typeof el.customData?.fontWeight === "number" ? el.customData.fontWeight : undefined}
                     fill={stroke}
                     textAnchor={
                       el.textAlign === "left"

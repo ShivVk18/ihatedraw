@@ -55,14 +55,21 @@ function getCanvasCtx(): CanvasRenderingContext2D | null {
   return cachedCanvasCtx;
 }
 
+/** Resolves a next/font CSS variable (hashed family names) when running in the app. */
+function cssFontVar(name: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return v ? `${v}, ${fallback}` : fallback;
+}
+
 function fontFamilyCss(fontFamily: number): string {
   switch (fontFamily) {
     case 1:
-      return "Virgil, 'Comic Sans MS', cursive, sans-serif";
+      return cssFontVar("--font-kalam", "'Comic Sans MS', cursive, sans-serif");
     case 3:
-      return "Cascadia, 'IBM Plex Mono', monospace";
+      return cssFontVar("--font-jetbrains-mono", "ui-monospace, monospace");
     default:
-      return "Helvetica, Manrope, system-ui, sans-serif";
+      return cssFontVar("--font-inter-tight", "system-ui, sans-serif");
   }
 }
 
