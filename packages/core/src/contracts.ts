@@ -3,6 +3,35 @@
  * DTO shapes returned by the API (used client-side). Kept framework-agnostic.
  */
 import { z } from "zod";
+import { boardModeSchema, languageSchema, type BoardMode, type Language } from "./profile";
+
+export {
+  USE_CASES,
+  useCaseSchema,
+  BOARD_MODES,
+  boardModeSchema,
+  USE_CASE_TO_MODE,
+  modeForUseCase,
+  LEVELS,
+  levelSchema,
+  userLevelSchema,
+  LANGUAGES,
+  languageSchema,
+  userProfileSchema,
+  updateUserProfileSchema,
+  updateProfileSchema,
+  DEFAULT_USER_PROFILE,
+} from "./profile";
+export type {
+  UseCase,
+  BoardMode,
+  UserLevel,
+  Language,
+  UserProfile,
+  UserProfileDTO,
+  UpdateUserProfileInput,
+  MeDTO,
+} from "./profile";
 
 export const NAME_MAX = 120;
 
@@ -171,7 +200,16 @@ export interface DrawingMetaDTO {
   lastOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Board mode (§5). Optional until Agent C's Board model lands; then always set. */
+  mode?: BoardMode;
+  /** Board field, e.g. "Biology". */
+  field?: string | null;
+  /** Board language (UI language set). */
+  language?: Language;
 }
+
+/** Board is the §3 name for a drawing. */
+export type BoardMetaDTO = DrawingMetaDTO;
 
 export interface DrawingDTO extends DrawingMetaDTO {
   sceneData: SceneData;
@@ -250,6 +288,30 @@ export const updateShareSchema = z.object({
   rotateToken: z.boolean().optional(),
 });
 
+/** Per-board roles. COMMENTER can comment but not edit (Wave 1). */
+export const BOARD_ROLES = ["OWNER", "EDITOR", "COMMENTER", "VIEWER"] as const;
+export const boardRoleSchema = z.enum(BOARD_ROLES);
+export type BoardRole = z.infer<typeof boardRoleSchema>;
+
+/** Board settings a user may change (mode, field, language). */
+export const updateBoardContextSchema = z
+  .object({
+    mode: boardModeSchema,
+    field: z.string().trim().max(60).nullable(),
+    language: languageSchema,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Nothing to update");
+
+/**
+ * Legacy: the share dialog's member form. Its role list stays OWNER/EDITOR/VIEWER
+ * until the Prisma enum has COMMENTER; then Agent C switches to `upsertBoardMemberSchema`.
+ */
+export const upsertBoardMemberSchema = z.object({
+  email: z.string().trim().email().max(160),
+  role: boardRoleSchema,
+});
+
 export const upsertMemberSchema = z.object({
   email: z.string().trim().email().max(160),
   role: z.enum(["OWNER", "EDITOR", "VIEWER"]),
@@ -266,7 +328,7 @@ export const createCommentSchema = z.object({
 export interface DrawingMemberDTO {
   id: string;
   email: string;
-  role: "OWNER" | "EDITOR" | "VIEWER";
+  role: BoardRole;
   createdAt: string;
 }
 
@@ -299,3 +361,81 @@ export type ApiErrorCode =
   | "PAYLOAD_TOO_LARGE"
   | "UNSUPPORTED_MEDIA_TYPE"
   | "INTERNAL";
+
+/* ----------------------------------------------------------------------------
+ * Uploads (signed URLs, Agent C) and realtime tokens
+ * ------------------------------------------------------------------------- */
+
+export const UPLOAD_PURPOSES = ["board-file", "thumbnail", "cover"] as const;
+export const uploadPurposeSchema = z.enum(UPLOAD_PURPOSES);
+export type UploadPurpose = z.infer<typeof uploadPurposeSchema>;
+
+const UPLOAD_LIMITS: Record<UploadPurpose, { maxBytes: number; mime: readonly string[] }> = {
+  "board-file": { maxBytes: MAX_FILE_BYTES, mime: ALLOWED_FILE_MIME_TYPES },
+  thumbnail: { maxBytes: MAX_THUMBNAIL_BYTES, mime: ["image/png", "image/jpeg", "image/webp"] },
+  cover: { maxBytes: MAX_COVER_BYTES, mime: ALLOWED_COVER_MIME_TYPES },
+};
+
+/** POST /api/uploads → UploadTicketDTO. */
+export const createUploadSchema = z
+  .object({
+    purpose: uploadPurposeSchema,
+    boardId: id.optional(),
+    folderId: id.optional(),
+    fileId: fileIdSchema.optional(),
+    mime: z.string().trim().min(1).max(100),
+    bytes: z.number().int().positive(),
+  })
+  .superRefine((v, ctx) => {
+    const limit = UPLOAD_LIMITS[v.purpose];
+    if (v.bytes > limit.maxBytes) {
+      ctx.addIssue({ code: "custom", path: ["bytes"], message: `File is larger than ${limit.maxBytes} bytes` });
+    }
+    if (!limit.mime.includes(v.mime)) {
+      ctx.addIssue({ code: "custom", path: ["mime"], message: `Unsupported file type ${v.mime}` });
+    }
+    if (v.purpose === "board-file" && (!v.boardId || !v.fileId)) {
+      ctx.addIssue({ code: "custom", path: ["boardId"], message: "board-file needs boardId and fileId" });
+    }
+    if (v.purpose === "thumbnail" && !v.boardId) {
+      ctx.addIssue({ code: "custom", path: ["boardId"], message: "thumbnail needs boardId" });
+    }
+    if (v.purpose === "cover" && !v.folderId) {
+      ctx.addIssue({ code: "custom", path: ["folderId"], message: "cover needs folderId" });
+    }
+  });
+export type CreateUploadInput = z.infer<typeof createUploadSchema>;
+
+export interface UploadTicketDTO {
+  assetId: string;
+  url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+  expiresAt: string;
+}
+
+/** POST /api/uploads/:assetId/complete. */
+export interface UploadCompleteDTO {
+  assetId: string;
+  url: string;
+  /** Set for thumbnails. */
+  drawing?: DrawingMetaDTO;
+  /** Set for folder covers. */
+  folder?: FolderDTO;
+}
+
+/** POST /api/realtime/token. */
+export const realtimeTokenRequestSchema = z.object({
+  boardId: id,
+  shareToken: z.string().trim().min(1).max(200).optional(),
+});
+export type RealtimeTokenRequest = z.infer<typeof realtimeTokenRequestSchema>;
+
+export interface RealtimeTokenDTO {
+  token: string;
+  url: string;
+  /** "board:<boardId>". */
+  documentName: string;
+  role: BoardRole;
+  expiresAt: string;
+}

@@ -106,6 +106,25 @@ export interface CanvasElement {
   name?: string | null;
 }
 
+/**
+ * `customData` keys every agent-made element carries (ADR-017). The UI uses
+ * them (not the `ai_` id prefix) for the fade-in and the "made by AI" hatch.
+ */
+export interface AgentElementMeta {
+  createdBy?: "agent" | "user";
+  /** Id of the agent run that made the element; one run = one undo step. */
+  agentRunId?: string;
+}
+
+export function isAgentElement(el: Pick<CanvasElement, "customData">): boolean {
+  return el.customData?.createdBy === "agent";
+}
+
+export function agentRunIdOf(el: Pick<CanvasElement, "customData">): string | null {
+  const v = el.customData?.agentRunId;
+  return typeof v === "string" ? v : null;
+}
+
 export type NonDeleted<T extends CanvasElement> = T & { isDeleted: false };
 
 export interface BinaryFileData {
@@ -186,7 +205,7 @@ export interface SketchCanvasAPI {
 export function createDefaultAppState(overrides?: Partial<AppState>): AppState {
   return {
     theme: "light",
-    viewBackgroundColor: "#FAF9F6",
+    viewBackgroundColor: "#F8F8FA",
     gridSize: 20,
     gridStep: 5,
     gridModeEnabled: true,
@@ -195,7 +214,7 @@ export function createDefaultAppState(overrides?: Partial<AppState>): AppState {
     scrollY: 0,
     zoom: { value: 1 },
     selectedElementIds: {},
-    currentItemStrokeColor: "#2B2A28",
+    currentItemStrokeColor: "#16181D",
     currentItemBackgroundColor: "#FFFFFF",
     currentItemFillStyle: "solid",
     currentItemStrokeWidth: 2,
