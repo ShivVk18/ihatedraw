@@ -41,7 +41,7 @@ ADR-lite: date · decision · why · alternatives considered. Newest last. Statu
 - **Status:** Accepted 2026-12-05.
 
 ### ADR-007 · 2026-12-05 · One root `.env` in dev
-- **Decision:** keep the single `.env` and `.env.test` at the repo root. `apps/web/next.config.ts` calls `loadEnvConfig(repoRoot)` from `@next/env`. `packages/db/prisma.config.ts` and `apps/realtime` load the root file with `dotenv`. Production uses each host's own env settings.
+- **Decision:** keep the single `.env` and `.env.test` at the repo root. `apps/web/next.config.ts` loads it with `dotenv` and resolves a relative `STORAGE_DIR` against the repo root. (`loadEnvConfig` from `@next/env` was tried and rejected: it resets Next's env cache, so build workers lost `DATABASE_URL`. Next keeps variables that `next.config` sets.) `packages/db/prisma.config.ts` and `apps/realtime` load the root file with `dotenv`. Production uses each host's own env settings.
 - **Why:** your current `.env` keeps working without being moved or copied, and there is one place to edit.
 - **Alternatives:** a `.env` per app (duplicated secrets); symlinks (fragile on Windows and in CI).
 - **Status:** Accepted 2026-12-05.
@@ -49,4 +49,14 @@ ADR-lite: date · decision · why · alternatives considered. Newest last. Statu
 ### ADR-008 · 2026-12-05 · Rename the product to "Outpost" later
 - **Decision:** Phase 1 renames only the package names (`@outpost/*`, root package `outpost`). User-visible strings, the cookie name and the IndexedDB names keep "SketchAI" until Wave 1 Agent B handles UI copy, and Agent C handles the cookie and IndexedDB key migration.
 - **Why:** renaming persisted keys loses users' local data unless it comes with a migration. Phase 1 is "no behaviour change".
+- **Status:** Accepted 2026-12-05.
+
+### ADR-009 · 2026-12-05 · Phase 1 lands as one move commit, not twelve
+- **Decision:** the move (file moves, import rewrites, package manifests, config) is one commit. CI, README and docs are separate commits.
+- **Why:** the planned steps 2–9 depend on each other: no single step builds without the rest. Commits that don't build break `git bisect`. Every file was moved with `git mv`, so `git log --follow` still finds its history.
+- **Alternatives:** twelve commits, most of them red.
+- **Status:** Accepted 2026-12-05.
+
+### ADR-010 · 2026-12-05 · CI on Node 24
+- **Decision:** CI uses Node 24 (the current LTS). PLAN.md said Node 20, which reached end of life in April 2026. The README still says Node 20+ is the minimum.
 - **Status:** Accepted 2026-12-05.

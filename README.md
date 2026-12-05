@@ -18,64 +18,62 @@ Next.js 16 (App Router, Turbopack) · React 19 · TypeScript (strict) · Tailwin
 
 ## Setup
 
-Requirements: Node 20+, `pnpm`, and PostgreSQL 14+.
+Requirements: Node 20+, `pnpm` 11, and PostgreSQL 14+.
 
 ```bash
 pnpm install
-cp .env.example .env               # configure DATABASE_URL and STORAGE_DIR
+cp .env.example .env               # one .env at the repo root; set DATABASE_URL
 createdb ihatedraw
-pnpm setup                         # apply migrations + generate Prisma client + copy static assets
-pnpm db:seed                       # optional: seed an example workspace (only runs when empty)
-pnpm dev                           # http://localhost:3000
+pnpm setup                         # apply migrations + generate the Prisma client
+pnpm dev                           # web on http://localhost:3000 + realtime on ws://localhost:1234
 ```
 
-| Variable       | Purpose                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | PostgreSQL connection string                                                                        |
-| `STORAGE_DIR`  | Directory for image blobs and thumbnails (default `./storage`). Back it up together with the database. |
+| Variable                    | Purpose                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`              | PostgreSQL connection string                                                                |
+| `STORAGE_DIR`               | Image blobs and thumbnails (default `./storage`, relative to the repo root). Back it up with the database. |
+| `COLLAB_PORT`               | Realtime (Hocuspocus) server port (default `1234`)                                          |
+| `NEXT_PUBLIC_COLLAB_WS_URL` | Realtime URL the browser connects to (default `ws://localhost:1234`)                        |
 
 ## Scripts
 
-| Script                                                     | What it does                                                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------- |
-| `pnpm dev` / `build` / `start`                             | Next.js dev server, production build, and production start     |
-| `pnpm typecheck` / `lint`                                  | `next typegen && tsc --noEmit` / ESLint                        |
-| `pnpm test`                                                | Vitest: unit + PostgreSQL service integration tests            |
-| `pnpm test:e2e`                                            | Playwright end-to-end suite against a production build         |
-| `pnpm db:migrate`                                          | Create/apply a Prisma migration in development                 |
-| `pnpm db:deploy` / `db:generate` / `db:studio` / `db:seed` | Prisma deployment and database helpers                         |
+Run from the repo root. Tasks run through Turborepo across every package.
 
-### Test Databases
-
-- `pnpm test` reads `.env.test` (copy from `.env.example` and point `DATABASE_URL` at a test database such as `ihatedraw_test`). Tables are truncated between tests.
-- `pnpm test:e2e` uses `ihatedraw_e2e`, or `E2E_DATABASE_URL` if set.
+| Script                                        | What it does                                                         |
+| --------------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm dev`                                    | Web (Next.js) and realtime (Hocuspocus) dev servers together         |
+| `pnpm build` / `start`                        | Production build of the web app / start it                           |
+| `pnpm typecheck` / `lint` / `test`            | TypeScript, ESLint and Vitest in every package                       |
+| `pnpm check`                                  | All three, as CI runs them                                           |
+| `pnpm realtime:dev`                           | Realtime server only                                                 |
+| `pnpm db:migrate`                             | Create/apply a Prisma migration in development                       |
+| `pnpm db:deploy` / `db:generate` / `db:studio`| Prisma deployment and database helpers                               |
 
 ## Architecture
 
+pnpm workspaces + Turborepo. Internal packages ship TypeScript source (no build step).
+Apps import packages, never each other; only `packages/db` touches Prisma.
+
 ```
-src/
-├── app/                      Next.js App Router pages & REST API routes
-│   ├── (workspace)/          /, /folders/[id], /projects, /recent, /favorites, /trash, /settings
-│   ├── d/[drawingId]/        Full-screen drawing editor
-│   └── api/                  REST route handlers → services
-├── ai/                       AI diagramming & layout pipeline
-│   ├── key-store.ts          Volatile in-memory BYOK store (never persisted)
-│   ├── providers.ts          Google Gemini streaming & structured JSON client
-│   ├── graph-validator.ts    Graph normalization & validation
-│   ├── elk-layout.ts         Hierarchical ELK layout & orthogonal connector routing
-│   ├── compiler.ts           Structured graph → canvas elements
-│   ├── streaming-session.ts  Progressive construction & replay controller
-│   └── AIStudioPanel.tsx     AI Create panel & playback controls
-├── drawing/                  Canvas workspace & manual editing UI
-│   ├── DrawingEditor.tsx     Autosave, undo/redo, snapshots, export, and tool state
-│   ├── LeftToolbar.tsx       Tool rail (Select, Hand, Pen, Marker, Shapes, Text, Connector)
-│   ├── RightInspector.tsx    Properties inspector & PenPropertiesSection
-│   ├── save-queue.ts         Debounced, serialised, conflict-aware save queue
-│   └── io.ts                 PNG / SVG / JSON export & scene import
-├── local/                    Dexie IndexedDB persistence, snapshots & offline sync queue
-├── server/                   Server-only Prisma + filesystem BlobStore services
-├── workspace/                Zustand workspace store, folder tree, drag & drop, EditorShell
-└── lib/                      Shared contracts (Zod), API client, and global notifications
+apps/
+├── web/                      Next.js App Router app (Vercel; project root directory = apps/web)
+│   └── src/
+│       ├── app/              Pages: (workspace)/ dashboard & folders, d/[drawingId] board, api/ REST routes
+│       ├── ai/               AI UI: Create panel, ask bar, command palette, key store (in-memory BYOK)
+│       ├── drawing/          Board: native SVG canvas, toolbars, inspector, autosave queue, export/import, spec panel
+│       ├── workspace/        Zustand workspace store, folder tree, drag & drop, EditorShell
+│       ├── local/            Dexie IndexedDB offline cache, snapshots, sync queue
+│       ├── server/           Server-only services, filesystem BlobStore, route helpers
+│       └── lib/              API client, notifications
+└── realtime/                 Hocuspocus (Yjs) WebSocket server; checks share access in Postgres
+packages/
+├── core/                     Shared types: canvas element model, Zod API contracts
+├── ai/                       Gemini client, prompts, ELK layout & routing, compiler, step-by-step construction, NL edit commands
+├── db/                       Prisma schema, migrations and client
+├── ui/                       shadcn/ui + design-system components
+├── canvas-kit/               Yjs collaboration room, live cursors, comments, share dialog, arrow bindings
+└── config/                   Shared tsconfig and ESLint config
+docs/                         OUTPOST.md (plan), STATUS.md, CONTRACTS.md, DECISIONS.md
 ```
 
 ## Keyboard Shortcuts
@@ -93,6 +91,6 @@ src/
 
 ## Known Limitations
 
-- Single local user (`local-user` in `src/server/services/user.ts`) until multi-user authentication is wired.
+- No accounts yet: each browser gets its own workspace through a per-device cookie (`apps/web/src/server/services/user.ts`).
 - Trashed items remain until manually deleted or emptied from Trash.
 - Deleted canvas image blobs are retained for the lifetime of the drawing to preserve reload undo history.

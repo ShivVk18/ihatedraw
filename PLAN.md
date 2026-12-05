@@ -8,6 +8,7 @@
 - Every current feature works.
 - CI runs typecheck, lint and test.
 
+**Status:** done and verified 2026-12-05; see docs/STATUS.md → "Health after Phase 1".
 **Branch:** `chore/monorepo`, merged to `main` after verification. History is kept with `git mv`.
 
 ### Target layout after Phase 1

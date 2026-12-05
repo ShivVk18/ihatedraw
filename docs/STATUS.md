@@ -6,8 +6,8 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 
 | Wave | Agent | Task | Status | Branch | Blockers | Last update |
 |---|---|---|---|---|---|---|
-| Step 0 | Orchestrator | Codebase map, CONTRACTS, DECISIONS, Phase 1 plan | Done, waiting for "go" | `main` (docs only, uncommitted) | Needs your approval of `PLAN.md` | 2026-12-05 |
-| Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Not started | `chore/monorepo` (proposed) | Waiting for "go" | 2026-12-05 |
+| Step 0 | Orchestrator | Codebase map, CONTRACTS, DECISIONS, Phase 1 plan | Done | `chore/monorepo` | — | 2026-12-05 |
+| Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, verified; waiting for "go" to merge | `chore/monorepo` | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
 | Wave 1 | A · AI | Diagram engine (§7) | Not started | `agent/ai` | Phase 1 | — |
 | Wave 1 | B · Product UI | New UI (§4) | Not started | `agent/ui` | Phase 1 | — |
 | Wave 1 | C · Platform | Accounts, storage, hosting | Not started | `agent/infra` | Phase 1 | — |
@@ -25,6 +25,20 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 
 Size: 181 tracked files, about 29.6k lines of TS/TSX/CSS, excluding the lockfile. 101 commits.
 
+## Health after Phase 1 (`chore/monorepo`, 2026-12-05)
+
+| Check | Result |
+|---|---|
+| `pnpm check` (typecheck + lint + test, 16 Turbo tasks, 8 packages) | Pass. Lint has 0 problems; tests 34/34, the same as baseline |
+| `pnpm build` | Pass, the same 30 routes as baseline |
+| `pnpm dev` | Web and realtime both start |
+| Realtime server | **Starts and syncs** (debt #1 fixed): two pages on a shared board exchange Yjs frames |
+| `prisma migrate status` from `packages/db` | "Database schema is up to date", so the 3 migrations moved without checksum drift |
+| Smoke test, baseline (`main` on :3300) vs. new (:3100) | 21/21 checks pass on both: 6 workspace pages, folder and board CRUD, rename, draw → autosave → reload, image upload and fetch, thumbnail, trash and restore for boards and folders, activity feed, no page errors |
+| Screenshots, dashboard and board at 1440 px, before vs. after | 0.00% of pixels differ, so the Tailwind `@source` change dropped no styles |
+| CI | `.github/workflows/ci.yml` runs `pnpm check` on PRs and on pushes to `main` |
+| Not verified | AI generation (needs a Gemini key; that code moved without logic changes) and PNG/SVG/JSON export (client-only; the code moved unchanged) |
+
 ## Where the orchestrator doc (§1) is out of date
 
 Wave planning has to account for these. They do not block Phase 1.
@@ -38,7 +52,7 @@ Wave planning has to account for these. They do not block Phase 1.
 | Every API "works" | The Next.js app works. The collab server does not start (debt #1). |
 | `pnpm db:seed` README bug | Confirmed: the script and the seed file were removed in `43f3cea`. The README also lists `pnpm test:e2e`, which does not exist. |
 
-## Map of what exists
+## Map of what exists (paths as of `main` before Phase 1; see README → Architecture for the new layout)
 
 ### App routes (`src/app`)
 - `(workspace)/`: `/` dashboard, `/folders/[folderId]`, `/projects`, `/recent`, `/favorites`, `/trash`, `/settings`. The layout is `WorkspaceLayout` with the sidebar and the ⌘K palette.
@@ -67,13 +81,13 @@ Wave planning has to account for these. They do not block Phase 1.
 
 ## Tech debt (prioritised)
 
-1. **The collab server cannot start.** `server/collab-server.ts` imports `src/server/db.ts`, which does `import "server-only"`. Outside Next's `react-server` condition, that package throws. Real-time collaboration has never worked in this build. Fixed in Phase 1 (see PLAN.md).
-2. **No CI and almost no tests.** `992b5d8` deleted 33 test files (server services, save queue, persistence, tree, notifications). Only the AI pipeline is tested. Phase 1 adds CI. Restoring tests belongs to each agent's Wave 1 scope.
+1. **The collab server cannot start.** `server/collab-server.ts` imports `src/server/db.ts`, which does `import "server-only"`. Outside Next's `react-server` condition, that package throws. Real-time collaboration has never worked in this build. **Fixed in Phase 1** (ADR-006).
+2. **No CI and almost no tests.** `992b5d8` deleted 33 test files (server services, save queue, persistence, tree, notifications). Only the AI pipeline is tested. Phase 1 added CI. Restoring tests belongs to each agent's Wave 1 scope.
 3. **Gemini is called from the browser with the user's key.** §6 wants server-side calls with a shared key and quotas. Agent A + C, Wave 2.
 4. **Local-disk blob storage** (`FileSystemBlobStore`) and a separate WebSocket server cannot run on Vercel. Agent C, Wave 1. The `BlobStore` interface is already abstract, so swapping in R2 is cheap.
 5. **Identity is a per-device cookie** (`sketchai_uid`) with an in-memory `ensureUser` cache. `DrawingMember` uses free-text emails that are not tied to users. Agent C, Wave 1.
 6. **The Spec panel is derived and read-only.** No DocState, no ElementLink persistence. Agent C + B, Wave 2.
 7. **Large files**: `SketchCanvas.tsx` (1.8k lines), `commands/executor.ts` (1.4k), `DrawingEditor.tsx` (1.2k). They are risky to change in parallel, so ownership is split along them in Wave 1.
-8. **README drift**: `db:seed`, `test:e2e`, "single local user" text, and the SketchAI name. Phase 1 fixes `db:seed` and the scripts table. The Outpost rename happens later (ADR-006).
+8. **README drift**: `db:seed`, `test:e2e`, "single local user" text, and the SketchAI name. Phase 1 fixed `db:seed`, `test:e2e` and the scripts table. The Outpost rename happens later (ADR-006).
 9. **Old naming** in code: the `sketchai_uid` cookie, `sketchai_yjs_*` IndexedDB names, `AskSketchAIBar`. A rename changes persisted keys, so it gets its own migration later, not Phase 1.
 10. **The `--accent`/`--border` token clash** with shadcn. Agent B decides the final token naming in Wave 1.
