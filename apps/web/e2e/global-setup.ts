@@ -2,20 +2,15 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 
 /**
- * Applies migrations to the *_e2e database (until C's `db:e2e:reset` lands).
- * Refuses any other database. If the database is unreachable, specs skip.
+ * Resets and seeds the *_e2e database with C's script (it refuses any other
+ * database). If the database is unreachable, specs skip.
  */
 export default function globalSetup() {
-  const url = process.env.E2E_DATABASE_URL ?? "";
   if (process.env.E2E_SKIP_REASON) return;
-  if (!/_e2e(\?|$)/.test(url)) {
-    process.env.E2E_SKIP_REASON = "refusing a non-*_e2e database";
-    return;
-  }
   try {
-    execFileSync("pnpm", ["--filter", "@outpost/db", "exec", "prisma", "migrate", "deploy"], {
+    execFileSync("pnpm", ["--filter", "@outpost/db", "db:e2e:reset"], {
       cwd: resolve(__dirname, "../../.."),
-      env: { ...process.env, DATABASE_URL: url },
+      env: process.env,
       stdio: "pipe",
     });
   } catch (err) {

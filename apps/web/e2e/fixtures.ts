@@ -41,25 +41,15 @@ export type ProfileSeed = {
 };
 
 /**
- * Seeds the device user's profile before the app loads. Uses the profile
- * mock's storage today; switches to PATCH /api/me/profile when C's API lands.
+ * Seeds the device user's profile through PATCH /api/me/profile. `page.request`
+ * shares the browser context's cookies, so the page sees the same device user.
  */
 export async function seedProfile(page: Page, request: APIRequestContext | null, profile: ProfileSeed) {
-  void request;
-  await page.addInitScript((p) => {
-    const now = new Date().toISOString();
-    const stored = {
-      displayName: p.displayName ?? null,
-      useCase: p.useCase ?? null,
-      field: p.field ?? null,
-      level: p.level ?? null,
-      language: p.language ?? "en",
-      liteMode: false,
-      technicalWords: p.technicalWords ?? false,
-      onboardedAt: p.onboarded === false ? null : now,
-    };
-    window.localStorage.setItem("outpost:profile-mock", JSON.stringify(stored));
-  }, profile);
+  const { onboarded, ...rest } = profile;
+  const res = await (request ?? page.request).patch("/api/me/profile", {
+    data: { ...rest, ...(onboarded === false ? {} : { onboarded: true }) },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
 }
 
 /** A box with a label and a sticky note with text: enough to exercise cards and fonts. */
