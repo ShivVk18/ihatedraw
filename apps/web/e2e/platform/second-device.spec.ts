@@ -38,7 +38,7 @@ test("a board shared by link opens on a second device with the same content and 
   );
   const ticket = await ok<{ assetId: string; url: string; headers: Record<string, string> }>(
     await pageA.request.post("/api/uploads", {
-      data: { purpose: "board-file", boardId: board.id, fileId: FILE_ID, mime: "image/png", bytes: PNG.byteLength },
+      data: { purpose: "board-file", drawingId: board.id, fileId: FILE_ID, mime: "image/png", bytes: PNG.byteLength },
     }),
   );
   const put = await pageA.request.put(ticket.url, { data: PNG, headers: ticket.headers });

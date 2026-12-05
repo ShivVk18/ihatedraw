@@ -23,8 +23,8 @@ describe("profile and board mode", () => {
     expect(saved).toMatchObject({ displayName: "Asha", useCase: "study", field: "Biology", level: "college", language: "hi", liteMode: true });
     expect(typeof saved.onboardedAt).toBe("string");
 
-    const after = await jsonOf<{ user: { displayName: string } }>(await call(me.GET, { device }));
-    expect(after.user.displayName).toBe("Asha");
+    const after = await jsonOf<{ profile: { displayName: string } }>(await call(me.GET, { device }));
+    expect(after.profile.displayName).toBe("Asha");
   });
 
   it.each([

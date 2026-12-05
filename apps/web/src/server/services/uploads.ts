@@ -26,7 +26,7 @@ export async function createUpload(userId: string, input: CreateUploadInput): Pr
     folderId = input.folderId!;
     storageKey = storageKeys.cover(folderId, randomUUID(), COVER_EXT[input.mime] ?? "bin");
   } else {
-    drawingId = input.boardId!;
+    drawingId = input.drawingId!;
     await requireDrawingAccess(userId, drawingId, "EDITOR");
     ownerId = (await db.drawing.findUniqueOrThrow({ where: { id: drawingId }, select: { ownerId: true } })).ownerId;
     storageKey =

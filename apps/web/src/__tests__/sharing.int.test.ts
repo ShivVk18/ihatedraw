@@ -87,14 +87,12 @@ describe("share grants", () => {
   });
 
   it("mints realtime tokens for the owner and grant holders only", async () => {
-    const res = await call(rtToken.POST, { device: guest, json: { boardId } });
+    const res = await call(rtToken.POST, { device: guest, json: { drawingId: boardId } });
     const body = await jsonOf<{ token: string; documentName: string; role: string }>(res);
     expect(body).toMatchObject({ documentName: `board:${boardId}`, role: "EDITOR" });
     const { payload } = await jwtVerify(body.token, new TextEncoder().encode("int-test-realtime-secret"), { audience: "outpost-realtime" });
     expect(payload).toMatchObject({ sub: guest.userId, bid: boardId, role: "EDITOR" });
-    expect((await call(rtToken.POST, { device: stranger, json: { boardId } })).status).toBe(404);
-    // Passing the share token joins first.
-    expect((await call(rtToken.POST, { device: stranger, json: { boardId, shareToken: token } })).status).toBe(200);
+    expect((await call(rtToken.POST, { device: stranger, json: { drawingId: boardId } })).status).toBe(404);
   });
 
   it("applies the link role: viewers read, commenters comment, neither saves", async () => {

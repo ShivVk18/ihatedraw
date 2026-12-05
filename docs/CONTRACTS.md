@@ -49,12 +49,12 @@ resolveDevice(req: Request): Promise<{ userId: string; setCookie: string[] }>;
 ### API routes
 | Method | Path | Body → response | Notes |
 |---|---|---|---|
-| GET | `/api/me` | → *`MeDTO`* `{ user: { id, displayName }, profile: UserProfileDTO }` | `id` is safe to expose: the cookie is signed. B may namespace IndexedDB with it. |
+| GET | `/api/me` | → *`MeDTO`* `{ id, profile: UserProfileDTO }` | `id` is safe to expose: the cookie is signed. B may namespace IndexedDB with it. |
 | PATCH | `/api/me/profile` | *`updateUserProfileSchema`* (partial profile + `onboarded?: true`) → *`UserProfileDTO`* `{ displayName, useCase, field, level, language, liteMode, technicalWords, onboardedAt }` | Every field is optional (skippable onboarding, ADR-018) |
 | POST | `/api/drawings/:id/join` | *`joinBoardSchema`* `{ shareToken }` → `DrawingMetaDTO` + `role` | Creates or refreshes the device's ShareGrant. 403 if the token is wrong or the board is private. The owner gets `role: "OWNER"`, with no grant. |
-| POST | `/api/uploads` | *`createUploadSchema`* `{ purpose: "board-file" \| "thumbnail" \| "cover", boardId?, folderId?, fileId?, mime, bytes }` → *`UploadTicketDTO`* `{ assetId, url, method: "PUT", headers, expiresAt }` | Owner or EDITOR. Limits: `MAX_FILE_BYTES`, `MAX_THUMBNAIL_BYTES`, `ALLOWED_FILE_MIME_TYPES` |
+| POST | `/api/uploads` | *`createUploadSchema`* `{ purpose: "board-file" \| "thumbnail" \| "cover", drawingId?, folderId?, fileId?, mime, bytes }` → *`UploadTicketDTO`* `{ assetId, url, method: "PUT", headers, expiresAt }` | Owner or EDITOR. Limits: `MAX_FILE_BYTES`, `MAX_THUMBNAIL_BYTES`, `ALLOWED_FILE_MIME_TYPES` |
 | POST | `/api/uploads/:assetId/complete` | → *`UploadCompleteDTO`* `{ assetId, url }` (+ the updated `DrawingMetaDTO` / `FolderDTO` for a thumbnail or cover) | 400 if the object is missing or the size/type mismatch |
-| POST | `/api/realtime/token` | *`realtimeTokenRequestSchema`* `{ boardId, shareToken? }` → *`RealtimeTokenDTO`* `{ token, url, documentName, role, expiresAt }` | Owner or a grant holder; passing `shareToken` joins first |
+| POST | `/api/realtime/token` | *`realtimeTokenRequestSchema`* `{ drawingId }` → *`RealtimeTokenDTO`* `{ token, url, documentName, role, expiresAt }` | Owner or a grant holder (call `join` first) |
 | GET/PUT | `/api/storage/local/[...key]?sig&exp` | raw bytes | **Dev and test only** (fs driver); 404 in production |
 | GET | `/api/dev/as-seed-user[?as=guest]` | → 302 to `/`, sets the seed demo (or guest) device cookie | **Dev only**; 404 in production unless `OUTPOST_DEV_ROUTES=1` |
 

@@ -1,6 +1,6 @@
 /**
  * Local copies of Agent A's Wave 1 contracts (ADR-013), with the same names and
- * shapes as `ead2add` on agent/ai (`@outpost/core/profile`, `@outpost/core/contracts`).
+ * shapes as `ead2add` + `c115710` on agent/ai (`@outpost/core/profile`, `@outpost/core/contracts`).
  * The merge order is C → A → B, so this branch can't import them yet.
  *
  * TODO(agent-c, after A merges): delete this file and import from
@@ -101,7 +101,8 @@ export const updateUserProfileSchema = userProfileSchema
 export type UpdateUserProfileInput = z.infer<typeof updateUserProfileSchema>;
 
 export interface MeDTO {
-  user: { id: string; displayName: string | null };
+  /** The device user's id. Safe to expose (the cookie is signed). */
+  id: string;
   profile: UserProfileDTO;
 }
 
@@ -137,7 +138,7 @@ export const UPLOAD_LIMITS: Record<UploadPurpose, { maxBytes: number; mime: read
 export const createUploadSchema = z
   .object({
     purpose: uploadPurposeSchema,
-    boardId: id.optional(),
+    drawingId: id.optional(),
     folderId: id.optional(),
     fileId: fileIdSchema.optional(),
     mime: z.string().trim().min(1).max(100),
@@ -151,11 +152,11 @@ export const createUploadSchema = z
     if (!limit.mime.includes(v.mime)) {
       ctx.addIssue({ code: "custom", path: ["mime"], message: `Unsupported file type ${v.mime}` });
     }
-    if (v.purpose === "board-file" && (!v.boardId || !v.fileId)) {
-      ctx.addIssue({ code: "custom", path: ["boardId"], message: "board-file needs boardId and fileId" });
+    if (v.purpose === "board-file" && (!v.drawingId || !v.fileId)) {
+      ctx.addIssue({ code: "custom", path: ["drawingId"], message: "board-file needs drawingId and fileId" });
     }
-    if (v.purpose === "thumbnail" && !v.boardId) {
-      ctx.addIssue({ code: "custom", path: ["boardId"], message: "thumbnail needs boardId" });
+    if (v.purpose === "thumbnail" && !v.drawingId) {
+      ctx.addIssue({ code: "custom", path: ["drawingId"], message: "thumbnail needs drawingId" });
     }
     if (v.purpose === "cover" && !v.folderId) {
       ctx.addIssue({ code: "custom", path: ["folderId"], message: "cover needs folderId" });
@@ -179,8 +180,7 @@ export interface UploadCompleteDTO {
 }
 
 export const realtimeTokenRequestSchema = z.object({
-  boardId: id,
-  shareToken: z.string().trim().min(1).max(200).optional(),
+  drawingId: id,
 });
 export type RealtimeTokenRequest = z.infer<typeof realtimeTokenRequestSchema>;
 
@@ -192,7 +192,7 @@ export interface RealtimeTokenDTO {
   expiresAt: string;
 }
 
-/* ---- Requested from A by C (not on agent/ai yet) ------------------------- */
+/* ---- c115710 (A): share links ------------------------------------------- */
 
 /** POST /api/drawings/:id/join */
 export const joinBoardSchema = z.object({ shareToken: z.string().trim().min(1).max(200) });

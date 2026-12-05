@@ -96,7 +96,7 @@ function toProfileDTO(row: ProfileRow): UserProfileDTO {
 export async function getMe(userId: string): Promise<MeDTO> {
   const row = await db.user.findUniqueOrThrow({ where: { id: userId }, select: profileSelect });
   const profile = toProfileDTO(row);
-  return { user: { id: userId, displayName: profile.displayName }, profile };
+  return { id: userId, profile };
 }
 
 export async function updateProfile(userId: string, input: UpdateUserProfileInput): Promise<UserProfileDTO> {

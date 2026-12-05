@@ -39,7 +39,7 @@ describe("signed uploads (fs driver)", () => {
     const device = await newDevice();
     const boardId = await newBoard(device);
     const data = bytes(1000);
-    const { ticket, put } = await upload(device, { purpose: "board-file", boardId, fileId: "hash1", mime: "image/png", bytes: 1000 }, data);
+    const { ticket, put } = await upload(device, { purpose: "board-file", drawingId: boardId, fileId: "hash1", mime: "image/png", bytes: 1000 }, data);
     expect(put.status).toBe(200);
     expect(await db.asset.findUnique({ where: { id: ticket.assetId } })).toMatchObject({ status: "PENDING" });
 
@@ -61,7 +61,7 @@ describe("signed uploads (fs driver)", () => {
     const device = await newDevice();
     const boardId = await newBoard(device);
     const ticket = await jsonOf<{ assetId: string; url: string; headers: Record<string, string> }>(
-      await call(uploads.POST, { device, json: { purpose: "board-file", boardId, fileId: "h2", mime: "image/png", bytes: 10 } }),
+      await call(uploads.POST, { device, json: { purpose: "board-file", drawingId: boardId, fileId: "h2", mime: "image/png", bytes: 10 } }),
     );
     expect((await hitLocal(ticket.url, { method: "PUT", body: bytes(11), headers: ticket.headers })).status).toBe(400);
     expect((await hitLocal(ticket.url, { method: "PUT", body: bytes(10), headers: { "Content-Type": "image/svg+xml" } })).status).toBe(403);
@@ -77,8 +77,8 @@ describe("signed uploads (fs driver)", () => {
 
   it.each([
     [{ purpose: "board-file", mime: "image/png", bytes: 10, fileId: "x" }, "no board"],
-    [{ purpose: "board-file", mime: "application/pdf", bytes: 10, fileId: "x", boardId: "b" }, "a type not allowed"],
-    [{ purpose: "thumbnail", mime: "image/png", bytes: 3 * 1024 * 1024, boardId: "b" }, "too big"],
+    [{ purpose: "board-file", mime: "application/pdf", bytes: 10, fileId: "x", drawingId: "b" }, "a type not allowed"],
+    [{ purpose: "thumbnail", mime: "image/png", bytes: 3 * 1024 * 1024, drawingId: "b" }, "too big"],
   ] as [Record<string, unknown>, string][])("refuses %j (%s)", async (body) => {
     const device = await newDevice();
     expect((await call(uploads.POST, { device, json: body })).status).toBe(400);
@@ -88,7 +88,7 @@ describe("signed uploads (fs driver)", () => {
     const owner = await newDevice();
     const other = await newDevice();
     const boardId = await newBoard(owner);
-    const res = await call(uploads.POST, { device: other, json: { purpose: "thumbnail", boardId, mime: "image/png", bytes: 10 } });
+    const res = await call(uploads.POST, { device: other, json: { purpose: "thumbnail", drawingId: boardId, mime: "image/png", bytes: 10 } });
     expect(res.status).toBe(404);
   });
 
@@ -96,7 +96,7 @@ describe("signed uploads (fs driver)", () => {
     const device = await newDevice();
     const boardId = await newBoard(device);
     for (const n of [10, 20]) {
-      const { ticket } = await upload(device, { purpose: "thumbnail", boardId, mime: "image/png", bytes: n }, bytes(n));
+      const { ticket } = await upload(device, { purpose: "thumbnail", drawingId: boardId, mime: "image/png", bytes: n }, bytes(n));
       const done = await jsonOf<{ drawing: { thumbnailUrl: string } }>(await call(complete.POST, { device, params: { assetId: ticket.assetId } }));
       expect(done.drawing.thumbnailUrl).toBe(`/api/drawings/${boardId}/thumbnail?v=${ticket.assetId}`);
     }

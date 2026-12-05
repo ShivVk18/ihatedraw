@@ -16,7 +16,7 @@ describe("device identity", () => {
     expect(set).toContain("HttpOnly");
     const userId = verifyDeviceCookieValue(cookieValue(set));
     expect(userId).toBeTruthy();
-    expect((await jsonOf<{ user: { id: string } }>(res)).user.id).toBe(userId);
+    expect((await jsonOf<{ id: string }>(res)).id).toBe(userId);
     expect(await db.user.count({ where: { id: userId! } })).toBe(1);
   });
 
@@ -26,7 +26,7 @@ describe("device identity", () => {
     await db.drawing.create({ data: { title: "Old board", ownerId: legacyId, sceneData: { elements: [], appState: {} } } });
 
     const res = await call(me.GET, { cookie: `${LEGACY_DEVICE_COOKIE}=${legacyId}` });
-    expect((await jsonOf<{ user: { id: string } }>(res)).user.id).toBe(legacyId);
+    expect((await jsonOf<{ id: string }>(res)).id).toBe(legacyId);
     const cookies = setCookies(res);
     expect(verifyDeviceCookieValue(cookieValue(cookies.find((c) => c.startsWith(`${DEVICE_COOKIE}=`))!))).toBe(legacyId);
     expect(cookies.find((c) => c.startsWith(`${LEGACY_DEVICE_COOKIE}=`))).toContain("Max-Age=0");
@@ -35,8 +35,8 @@ describe("device identity", () => {
 
   it("treats a tampered cookie as a new device", async () => {
     const res = await call(me.GET, { cookie: `${DEVICE_COOKIE}=u_attacker00000000000000.forged` });
-    const body = await jsonOf<{ user: { id: string } }>(res);
-    expect(body.user.id).not.toBe("u_attacker00000000000000");
+    const body = await jsonOf<{ id: string }>(res);
+    expect(body.id).not.toBe("u_attacker00000000000000");
     expect(setCookies(res)).toHaveLength(1);
   });
 
