@@ -1,0 +1,23 @@
+{
+  "name": "@outpost/canvas-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./bindings": "./src/bindings.ts",
+    "./collab/yjs-room": "./src/collab/yjs-room.ts",
+    "./collab/*": "./src/collab/*.tsx"
+  },
+  "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
+  "dependencies": {
+    "@hocuspocus/provider": "^4.9.0",
+    "@outpost/core": "workspace:*",
+    "@outpost/ui": "workspace:*",
+    "lucide-react": "^1.77.0",
+    "sonner": "^2.0.8",
+    "y-indexeddb": "^9.0.12",
+    "yjs": "^13.6.33"
+  },
+  "peerDependencies": { "react": "19.3.0", "react-dom": "19.3.0" },
+  "devDependencies": { "react": "19.3.0", "react-dom": "19.3.0", "@types/react": "^19", "@types/react-dom": "^19", "@outpost/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
+}

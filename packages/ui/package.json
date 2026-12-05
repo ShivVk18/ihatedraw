@@ -1,0 +1,22 @@
+{
+  "name": "@outpost/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./components/*": "./src/components/*.tsx",
+    "./lib/utils": "./src/lib/utils.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "cmdk": "^1.1.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.77.0",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.8.1",
+    "sonner": "^2.0.8"
+  },
+  "peerDependencies": { "next": "16.4.6", "react": "19.3.0", "react-dom": "19.3.0" },
+  "devDependencies": { "next": "16.4.6", "react": "19.3.0", "react-dom": "19.3.0", "@types/react": "^19", "@types/react-dom": "^19", "@outpost/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
+}

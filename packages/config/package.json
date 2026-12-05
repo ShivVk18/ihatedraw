@@ -1,0 +1,16 @@
+{
+  "name": "@outpost/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint.mjs",
+    "./tsconfig/*": "./tsconfig/*"
+  },
+  "dependencies": {
+    "eslint-config-next": "16.4.6"
+  },
+  "peerDependencies": {
+    "eslint": "^9"
+  }
+}

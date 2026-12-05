@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -11,14 +11,14 @@
 !.yarn/versions
 
 # testing
-/coverage
+coverage/
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build/
 
 # misc
 .DS_Store
@@ -44,13 +44,16 @@ next-env.d.ts
 # local data
 /storage
 /.storage-test
-/src/generated
+/packages/db/src/generated
 .env
 .env.test
-/public/excalidraw-assets
+
 /.storage-e2e
-/test-results
-/playwright-report
+test-results/
+playwright-report/
 
 # pnpm store (local)
 /.pnpm-store
+
+# turbo
+.turbo
