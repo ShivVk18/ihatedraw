@@ -76,3 +76,20 @@ export function sampleElements() {
     el("t2", "text", 392, 120, 136, 60, { text: "Needs sunlight and water", originalText: "Needs sunlight and water", fontSize: 16, fontFamily: 1, textAlign: "left", verticalAlign: "top", containerId: "s1", strokeColor: "#16181D" }),
   ];
 }
+
+/** Elements shaped like Agent A's `toCanvasElements` output: pill card, label chip, numbered pin, font weights. */
+export function diagramElements() {
+  const base = sampleElements()[0]!;
+  const el = (id: string, type: string, x: number, y: number, w: number, h: number, extra: Record<string, unknown> = {}) => ({
+    ...base, id, type, x, y, width: w, height: h, boundElements: null, customData: { createdBy: "agent" }, ...extra,
+  });
+  const text = (id: string, value: string, x: number, y: number, w: number, h: number, extra: Record<string, unknown> = {}) =>
+    el(id, "text", x, y, w, h, { text: value, originalText: value, fontSize: 13, fontFamily: 2, textAlign: "center", verticalAlign: "middle", strokeColor: "#16181D", ...extra });
+  return [
+    el("p1", "pill", 120, 120, 200, 56, { roundness: { type: 3, value: 28 }, boundElements: [{ id: "p1t", type: "text" }] }),
+    text("p1t", "Start", 130, 130, 180, 36, { fontSize: 18, containerId: "p1", customData: { createdBy: "agent", fontWeight: 600 } }),
+    text("c1", "if paid", 380, 136, 70, 24, { customData: { createdBy: "agent", fontWeight: 500, chip: true } }),
+    el("pin1", "ellipse", 520, 130, 24, 24, { backgroundColor: "#2F5BFF", strokeColor: "#2F5BFF", boundElements: [{ id: "pin1n", type: "text" }] }),
+    text("pin1n", "1", 520, 130, 24, 24, { fontSize: 12, strokeColor: "#FFFFFF", containerId: "pin1", customData: { createdBy: "agent", fontWeight: 700 } }),
+  ];
+}

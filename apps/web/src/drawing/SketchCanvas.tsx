@@ -19,7 +19,7 @@ import {
   polygonPointsForShape,
   strokeDashArrayForStyle,
 } from "./vector-renderer";
-import { canvasColors } from "@outpost/ui/tokens";
+import { canvasColors, canvasTheme } from "@outpost/ui/tokens";
 
 export type GridStyle = "crosshair" | "dots" | "lines" | "none";
 
@@ -1605,7 +1605,16 @@ export function SketchCanvas({
                     </>
                   )}
                 {el.type === "text" && editingText?.elementId !== el.id && Boolean(el.customData?.chip) && (
-                  <rect x={el.x} y={el.y} width={el.width} height={el.height} rx={6} fill={canvasColors.white} />
+                  <rect
+                    x={el.x}
+                    y={el.y}
+                    width={el.width}
+                    height={el.height}
+                    rx={Math.min(el.height / 2, 12)}
+                    fill={canvasTheme.light.chip.fill}
+                    stroke={canvasTheme.light.chip.stroke}
+                    strokeWidth={1}
+                  />
                 )}
                 {el.type === "text" && editingText?.elementId !== el.id && (
                   <text

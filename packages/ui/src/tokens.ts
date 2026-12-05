@@ -104,52 +104,88 @@ export const themeColor = { light: lightTokens["--bg-app"], dark: darkTokens["--
 /* ------------------------------------------------------------------ Canvas */
 
 /**
- * TODO(agent/ai merge): satisfy `CanvasTheme` from `@outpost/core` (ADR-012)
- * with `satisfies`, and delete this local mirror.
+ * TODO(agent/ai merge): delete this mirror, `import type { CanvasTheme } from
+ * "@outpost/core/canvas-theme"` (ADR-012) and declare `canvasTheme` with
+ * `satisfies { light: CanvasTheme; dark: CanvasTheme }`. Mirrors
+ * agent/ai:packages/core/src/canvas-theme.ts exactly.
  */
+export const CANVAS_TONES = ["ink", "neutral", "accent", "warm", "positive", "caution", "muted", "sticky"] as const;
+export type CanvasTone = (typeof CANVAS_TONES)[number];
+export interface ToneColors {
+  fill: string;
+  stroke: string;
+  tag: string;
+  strokeStyle: "solid" | "dashed";
+}
 export interface CanvasTheme {
   canvas: string;
   text: string;
   textMuted: string;
-  card: { fill: string; stroke: string };
   group: { fill: string; stroke: string; label: string };
   connector: string;
   accent: string;
   accentSoft: string;
-  sticky: { fill: string; stroke: string };
-  decision: { fill: string; stroke: string };
-  role: Record<"default" | "database" | "cache" | "decision" | "question" | "success" | "error", { fill: string; stroke: string }>;
-  font: { family: 2; labelSize: 18; noteSize: 13; roleSize: 11 };
+  skeleton: string;
+  chip: { fill: string; stroke: string };
+  tone: Record<CanvasTone, ToneColors>;
+  font: {
+    sans: 2;
+    mono: 3;
+    labelSize: number;
+    noteSize: number;
+    roleSize: number;
+    groupSize: number;
+    edgeLabelSize: number;
+    titleSize: number;
+  };
+  radius: { card: number; group: number };
+  strokeWidth: number;
 }
 
-function canvasThemeFrom(t: Record<TokenName, string>, extra: { stickyStroke: string; errorBg: string; groupFill: string }): CanvasTheme {
+/** Canvas-only colours with no UI token (connector lines need more contrast than UI dividers). */
+interface CanvasExtras {
+  groupFill: string;
+  connector: string;
+  stickyStroke: string;
+}
+
+function canvasThemeFrom(t: Record<TokenName, string>, x: CanvasExtras): CanvasTheme {
+  const c = (v: string) => v.toUpperCase();
+  const tone = (fill: string, stroke: string, tag: string, strokeStyle: "solid" | "dashed" = "solid"): ToneColors => ({
+    fill: c(fill),
+    stroke: c(stroke),
+    tag: c(tag),
+    strokeStyle,
+  });
   return {
-    canvas: t["--canvas-bg"],
-    text: t["--ink"],
-    textMuted: t["--ink-3"],
-    card: { fill: t["--bg-panel"], stroke: t["--border-strong"] },
-    group: { fill: extra.groupFill, stroke: t["--border"], label: t["--ink-3"] },
-    connector: t["--connector"],
-    accent: t["--accent"],
-    accentSoft: t["--accent-soft"],
-    sticky: { fill: t["--sticky"], stroke: extra.stickyStroke },
-    decision: { fill: t["--decision"], stroke: t["--decision-line"] },
-    role: {
-      default: { fill: t["--bg-panel"], stroke: t["--border-strong"] },
-      database: { fill: t["--database"], stroke: t["--border-strong"] },
-      cache: { fill: t["--cache"], stroke: t["--decision-line"] },
-      decision: { fill: t["--decision"], stroke: t["--decision-line"] },
-      question: { fill: t["--accent-soft"], stroke: t["--accent"] },
-      success: { fill: t["--status-synced-bg"], stroke: t["--border-strong"] },
-      error: { fill: extra.errorBg, stroke: t["--border-strong"] },
+    canvas: c(t["--canvas-bg"]),
+    text: c(t["--ink"]),
+    textMuted: c(t["--ink-3"]),
+    group: { fill: c(x.groupFill), stroke: c(t["--border"]), label: c(t["--ink-2"]) },
+    connector: c(x.connector),
+    accent: c(t["--accent"]),
+    accentSoft: c(t["--accent-soft"]),
+    skeleton: c(t["--border"]),
+    chip: { fill: c(t["--bg-panel"]), stroke: c(t["--border"]) },
+    tone: {
+      ink: tone(t["--bg-panel"], t["--ink"], t["--ink-3"]),
+      neutral: tone(t["--bg-panel"], t["--border-strong"], t["--ink-3"]),
+      accent: tone(t["--accent-soft"], t["--accent"], t["--accent-hover"]),
+      warm: tone(t["--decision"], t["--decision-line"], t["--status-changed-ink"]),
+      positive: tone(t["--status-synced-bg"], t["--status-synced-ink"], t["--status-synced-ink"]),
+      caution: tone(t["--status-changed-bg"], t["--status-changed-ink"], t["--status-changed-ink"]),
+      muted: tone(t["--bg-muted"], t["--folder-stone"], t["--ink-3"], "dashed"),
+      sticky: tone(t["--sticky"], x.stickyStroke, t["--ink-3"]),
     },
-    font: { family: 2, labelSize: 18, noteSize: 13, roleSize: 11 },
+    font: { sans: 2, mono: 3, labelSize: 18, noteSize: 13, roleSize: 11, groupSize: 13, edgeLabelSize: 13, titleSize: 22 },
+    radius: { card: 16, group: 16 },
+    strokeWidth: 1.5,
   };
 }
 
 export const canvasTheme: { light: CanvasTheme; dark: CanvasTheme } = {
-  light: canvasThemeFrom(lightTokens, { stickyStroke: "#efe3a0", errorBg: "#fdecee", groupFill: "#f4f5f7" }),
-  dark: canvasThemeFrom(darkTokens, { stickyStroke: "#5a5530", errorBg: "#3a1d22", groupFill: "#1b1d23" }),
+  light: canvasThemeFrom(lightTokens, { groupFill: "#f4f5f7", connector: "#9aa3bd", stickyStroke: "#e1d9a6" }),
+  dark: canvasThemeFrom(darkTokens, { groupFill: "#1b1d23", connector: "#5d6684", stickyStroke: "#5a5530" }),
 };
 
 /** Literal colours the native canvas writes into new elements. */

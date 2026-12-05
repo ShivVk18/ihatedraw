@@ -4,7 +4,7 @@
  * external canvas library dependency.
  */
 import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } from "@outpost/core/canvas-types";
-import { canvasColors } from "@outpost/ui/tokens";
+import { canvasColors, canvasTheme } from "@outpost/ui/tokens";
 
 export function fontStackForFamily(fontFamily?: number): string {
   switch (fontFamily) {
@@ -255,7 +255,7 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
       .join("");
     const weight = typeof el.customData?.fontWeight === "number" ? ` font-weight="${el.customData.fontWeight}"` : "";
     const chip = el.customData?.chip
-      ? `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="6" ry="6" fill="${canvasColors.white}" />`
+      ? `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${Math.min(el.height / 2, 12)}" fill="${canvasTheme.light.chip.fill}" stroke="${canvasTheme.light.chip.stroke}" stroke-width="1" />`
       : "";
     inner = `${chip}<text font-family="${escapeXml(fontStackForFamily(el.fontFamily))}" font-size="${fontSize}"${weight} fill="${escapeXml(stroke)}" text-anchor="${anchor}">${tspans}</text>`;
   } else if (el.type === "image" && el.fileId) {

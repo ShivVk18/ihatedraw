@@ -45,15 +45,42 @@ describe("design tokens", () => {
   });
 
   it("the canvas theme uses token values and Inter Tight", () => {
-    expect(canvasTheme.light.text).toBe(lightTokens["--ink"]);
-    expect(canvasTheme.light.accent).toBe(lightTokens["--accent"]);
-    expect(canvasTheme.light.canvas).toBe(lightTokens["--canvas-bg"]);
-    expect(canvasTheme.dark.text).toBe(darkTokens["--ink"]);
-    expect(canvasTheme.light.font.family).toBe(2);
+    expect(canvasTheme.light.text).toBe(lightTokens["--ink"].toUpperCase());
+    expect(canvasTheme.light.accent).toBe(lightTokens["--accent"].toUpperCase());
+    expect(canvasTheme.light.canvas).toBe(lightTokens["--canvas-bg"].toUpperCase());
+    expect(canvasTheme.dark.text).toBe(darkTokens["--ink"].toUpperCase());
+    expect(canvasTheme.light.font.sans).toBe(2);
   });
 
-  // TODO(agent/ai merge): assert DEFAULT_DIAGRAM_THEME from @outpost/ai mirrors canvasTheme.light (ADR-012).
-  it.todo("Agent A's default diagram theme mirrors canvasTheme.light");
+  it("canvasTheme.light equals Agent A's DEFAULT_CANVAS_THEME (snapshot of agent/ai)", () => {
+    // TODO(agent/ai merge): replace this literal with DEFAULT_CANVAS_THEME from @outpost/core/canvas-theme.
+    const DEFAULT_CANVAS_THEME = {
+      canvas: "#F8F8FA",
+      text: "#16181D",
+      textMuted: "#5B5F69",
+      group: { fill: "#F4F5F7", stroke: "#E1E2E7", label: "#3A3D45" },
+      connector: "#9AA3BD",
+      accent: "#2F5BFF",
+      accentSoft: "#EEF1FF",
+      skeleton: "#E1E2E7",
+      chip: { fill: "#FFFFFF", stroke: "#E1E2E7" },
+      tone: {
+        ink: { fill: "#FFFFFF", stroke: "#16181D", tag: "#5B5F69", strokeStyle: "solid" },
+        neutral: { fill: "#FFFFFF", stroke: "#DADCE2", tag: "#5B5F69", strokeStyle: "solid" },
+        accent: { fill: "#EEF1FF", stroke: "#2F5BFF", tag: "#1E3FD0", strokeStyle: "solid" },
+        warm: { fill: "#FFF6EC", stroke: "#F6DDBF", tag: "#9A5B12", strokeStyle: "solid" },
+        positive: { fill: "#E3F7EA", stroke: "#17663A", tag: "#17663A", strokeStyle: "solid" },
+        caution: { fill: "#FFF1DE", stroke: "#9A5B12", tag: "#9A5B12", strokeStyle: "solid" },
+        muted: { fill: "#F1F2F5", stroke: "#6B6F79", tag: "#5B5F69", strokeStyle: "dashed" },
+        sticky: { fill: "#FFFBD9", stroke: "#E1D9A6", tag: "#5B5F69", strokeStyle: "solid" },
+      },
+      font: { sans: 2, mono: 3, labelSize: 18, noteSize: 13, roleSize: 11, groupSize: 13, edgeLabelSize: 13, titleSize: 22 },
+      radius: { card: 16, group: 16 },
+      strokeWidth: 1.5,
+    };
+    expect(canvasTheme.light).toEqual(DEFAULT_CANVAS_THEME);
+  });
+
 });
 
 /* ---------------------------------------------------------------- Guards */
