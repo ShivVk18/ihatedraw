@@ -8,9 +8,9 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 |---|---|---|---|---|---|---|
 | Step 0 | Orchestrator | Codebase map, CONTRACTS, DECISIONS, Phase 1 plan | Done | `chore/monorepo` | — | 2026-12-05 |
 | Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, merged to `main` (`0ad6e8a`) | — | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
-| Wave 1 | A · AI | Diagram engine (§7) | Implementing (plan approved; hand-written fixtures, ADR-020) | `agent/ai` | — | 2026-12-05 |
-| Wave 1 | B · Product UI | New UI (§4) | Implementing (plan approved; no sign-in screens, ADR-019) | `agent/ui` | — | 2026-12-05 |
-| Wave 1 | C · Platform | Storage, profile, share grants, hosting (no sign-in) | Implementing (revised plan approved) | `agent/infra` | — | 2026-12-05 |
+| Wave 1 | A · AI | Diagram engine (§7) | Merged to `main` (`f72f8ec`), 122 ai tests, 11 hand-written fixtures pass the geometry checks | — | Latency unverified (no key, ADR-020) | 2026-12-05 |
+| Wave 1 | B · Product UI | New UI (§4) | Merged to `main` (`7760edb`); post-merge integration in progress on `agent/ui` | — | AIStudioPanel migration, mock → real API swap | 2026-12-05 |
+| Wave 1 | C · Platform | Storage, profile, share grants, realtime auth (no sign-in) | Merged to `main` (`c8e303f`); two-device E2E passes; 4 reversible migrations | — | Dev DB not migrated yet (needs your OK); R2/Fly untested without accounts | 2026-12-05 |
 
 ## Baseline health (`main` @ `e9c43c3`, 2026-12-05)
 
