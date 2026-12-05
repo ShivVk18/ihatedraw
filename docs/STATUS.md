@@ -7,10 +7,10 @@ Maintained by the Orchestrator. Source of truth for the plan: `docs/OUTPOST.md` 
 | Wave | Agent | Task | Status | Branch | Blockers | Last update |
 |---|---|---|---|---|---|---|
 | Step 0 | Orchestrator | Codebase map, CONTRACTS, DECISIONS, Phase 1 plan | Done | `chore/monorepo` | — | 2026-12-05 |
-| Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, verified; waiting for "go" to merge | `chore/monorepo` | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
-| Wave 1 | A · AI | Diagram engine (§7) | Not started | `agent/ai` | Phase 1 | — |
-| Wave 1 | B · Product UI | New UI (§4) | Not started | `agent/ui` | Phase 1 | — |
-| Wave 1 | C · Platform | Accounts, storage, hosting | Not started | `agent/infra` | Phase 1 | — |
+| Step 0 | Orchestrator | Phase 1: monorepo move, no behaviour change | Done, merged to `main` (`0ad6e8a`) | — | Vercel Root Directory → `apps/web` (you, in the dashboard) | 2026-12-05 |
+| Wave 1 | A · AI | Diagram engine (§7) | Planning (plan + contracts only) | `agent/ai` | — | 2026-12-05 |
+| Wave 1 | B · Product UI | New UI (§4) | Planning (plan + contracts only) | `agent/ui` | — | 2026-12-05 |
+| Wave 1 | C · Platform | Accounts, storage, hosting | Planning (plan + contracts only) | `agent/infra` | — | 2026-12-05 |
 
 ## Baseline health (`main` @ `e9c43c3`, 2026-12-05)
 
