@@ -89,7 +89,7 @@ export function diagramElements() {
     el("p1", "pill", 120, 120, 200, 56, { roundness: { type: 3, value: 28 }, boundElements: [{ id: "p1t", type: "text" }] }),
     text("p1t", "Start", 130, 130, 180, 36, { fontSize: 18, containerId: "p1", customData: { createdBy: "agent", fontWeight: 600 } }),
     text("c1", "if paid", 380, 136, 70, 24, { customData: { createdBy: "agent", fontWeight: 500, chip: true } }),
-    el("pin1", "ellipse", 520, 130, 24, 24, { backgroundColor: "#2F5BFF", strokeColor: "#2F5BFF", boundElements: [{ id: "pin1n", type: "text" }] }),
-    text("pin1n", "1", 520, 130, 24, 24, { fontSize: 12, strokeColor: "#FFFFFF", containerId: "pin1", customData: { createdBy: "agent", fontWeight: 700 } }),
+    el("pin1", "ellipse", 520, 130, 24, 24, { backgroundColor: "#2F5BFF", strokeColor: "#2F5BFF", boundElements: [{ id: "pin1n", type: "text" }], customData: { createdBy: "agent", role: "decoration" } }),
+    text("pin1n", "1", 520, 130, 24, 24, { fontSize: 12, strokeColor: "#FFFFFF", containerId: "pin1", customData: { createdBy: "agent", role: "decoration", fontWeight: 700 } }),
   ];
 }

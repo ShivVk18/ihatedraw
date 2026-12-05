@@ -83,7 +83,8 @@ function readingOrder(a: CanvasElement, b: CanvasElement) {
 }
 
 export function deriveSpec(elements: readonly CanvasElement[], technical = false): SpecGroup[] {
-  const live = elements.filter((el) => !el.isDeleted);
+  // Diagram decorations (pins, axes, titles, caveat chips) are drawing aids, not content.
+  const live = elements.filter((el) => !el.isDeleted && roleOf(el) !== "decoration");
   const byId = new Map(live.map((el) => [el.id, el]));
 
   // Container id → its bound label text. Diagram cards hold a type tag,

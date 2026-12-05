@@ -89,7 +89,7 @@ function Hero() {
             <button
               type="button"
               onClick={() => setDraft(t.prompt)}
-              className="h-8 shrink-0 rounded-full border border-border bg-panel px-3.5 font-mono text-[12px] text-ink-2 shadow-card transition-[transform,color] duration-150 ease-out hover:-translate-y-px hover:text-ink"
+              className="h-8 shrink-0 whitespace-nowrap rounded-full border border-border bg-panel px-3.5 font-mono text-[12px] text-ink-2 shadow-card transition-[transform,color] duration-150 ease-out hover:-translate-y-px hover:text-ink"
             >
               {t.slug}
             </button>

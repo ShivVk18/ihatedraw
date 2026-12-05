@@ -111,6 +111,16 @@ describe("toDiagramPort", () => {
     expect(port.getSceneElements().map((e) => e.id)).toEqual(["mine"]);
   });
 
+  it("a cancelled run and a stray remove leave no undo entry", () => {
+    const h = createMockCanvasHandle({ elements: [box("mine", 0, 0)] });
+    const port = toDiagramPort(h);
+    port.removeElements(["nothing"]);
+    port.upsertElements([box("ai_sk1", 300, 0)]);
+    port.removeElements(["ai_sk1"]);
+    expect(h.undoDepth).toBe(0);
+    expect(port.getSceneElements().map((e) => e.id)).toEqual(["mine"]);
+  });
+
   it("maps presence and viewport", () => {
     const h = createMockCanvasHandle({ viewport: { width: 800, height: 600, zoom: 2 } });
     const port = toDiagramPort(h);

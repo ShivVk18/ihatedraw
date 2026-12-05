@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { test, sampleElements, seedProfile } from "./fixtures";
+import { test, diagramElements, sampleElements, seedProfile } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 /**
@@ -30,5 +30,18 @@ test.describe("@screens", () => {
       if (view !== "split") await page.getByRole("group", { name: "Board view" }).getByRole("button").nth(view === "canvas" ? 0 : 2).click();
       await shot(page, `board-${view}`, p);
     }
+  });
+
+  test("welcome and tech mode", async ({ page, boards }, info) => {
+    const p = info.project.name;
+    await page.goto("/welcome");
+    await shot(page, "welcome", p);
+    await seedProfile(page, null, { useCase: "tech", field: "Payments", level: "professional" });
+    const id = await boards.create("Checkout flow", diagramElements());
+    await page.goto("/");
+    await shot(page, "dashboard-tech", p, p === "mobile");
+    await page.goto(`/d/${id}`);
+    await page.getByRole("group", { name: "Board view" }).waitFor();
+    await shot(page, "board-tech-split", p);
   });
 });
