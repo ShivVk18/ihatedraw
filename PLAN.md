@@ -124,140 +124,104 @@ _Written by Agent B before Wave 1._
 
 ## Agent C
 
-**Wave 1 — Accounts, storage, hosting.** Status: plan, waiting for review. Branch `agent/infra`.
-**Done when** (§10): a board opened on a second device shows the same content and images; every migration is reversible; `pnpm db:seed` works.
+**Wave 1 — Storage, profile, hosting (no sign-in, ADR-019).** Status: revised plan, waiting for review. Branch `agent/infra`. My ports: web 3600, realtime 1240.
+**Done when** (§10): a board shared by link opens on a second device with the same content and images; migrations are reversible; the seed works.
 
-### What exists, and what that means for the plan
-- Every API call goes through `handler()` in `server/http.ts`, which reads the `sketchai_uid` cookie and upserts a `User`. Pages are client components that only talk to `/api/**`. So identity has **one choke point**: swapping it moves the whole app to accounts.
-- The scene is saved over REST (`PUT /api/drawings/:id/scene`, optimistic `version`) into `Drawing.sceneData`. Hocuspocus has **no persistence** and is attached only to `SHARED` boards. So "same content on a second device" needs accounts plus shared blob storage, not realtime persistence. `CanvasState` (Yjs bytes) moves to Wave 2 together with `DocState`.
-- Images are uploaded and read through the Next server (`PUT/GET /api/drawings/:id/files/:fileId`). Vercel caps a function request body at 4.5 MB, while `MAX_FILE_BYTES` is 25 MB, so big uploads already fail on Vercel. Signed direct uploads fix that.
+### What the code tells us
+- Identity has **one choke point**: every API call goes through `handler()` in `server/http.ts`, which reads `sketchai_uid` and upserts a `User`. Pages are client components that only call `/api/**`.
+- **A second device cannot open a shared board today.** `GET /api/drawings/:id`, the scene save and the image routes all filter by `ownerId`. Only the Yjs room checks the share token, and the editor loads the board through REST first. So "opens on a second device" needs server-side **share grants**, and that is the core of this wave.
+- The scene is saved over REST into `Drawing.sceneData`, with an optimistic `version`. Hocuspocus has no persistence. `CanvasState` stays in Wave 2 with `DocState`.
+- Images go through the Next server, but Vercel caps a request body at 4.5 MB and `MAX_FILE_BYTES` is 25 MB. Signed direct uploads to R2 fix that.
+- Realtime will run on `*.fly.dev` and the web app on `*.vercel.app` (there is no domain). The cookie is never sent cross-site, so realtime needs a token minted by the web app.
 
-### Decisions (recommendation first; ⚑ = the human decides)
-
-| # | Question | Recommendation | Why / trade-off |
-|---|---|---|---|
-| C-1 ⚑ | Auth | **Better Auth**, stored in our Postgres via the Prisma adapter | Free and open source. Built-in plugins cover what we need: **organization** (orgs, members, roles, email invitations, active org on the session), **anonymous** (sessions for device users, with an `onLinkAccount` hook, which is the claim flow), **emailOTP**, **Google**, and **phoneNumber** (OTP with any SMS provider). Users live in our DB, so there are no webhooks to sync and we control data for minors (India's DPDP Act, Wave 4). Clerk is faster to start and polished, and its free tier is large (check current MAU and org limits). But user data sits outside our DB and needs a webhook sync, it has no anonymous users (our device flow stays custom), Indian SMS is a paid add-on, and we'd be locked in. Risk: Better Auth is younger, and the Prisma 7 adapter needs proving. Milestone C0 is a half-day spike before committing. |
-| C-2 ⚑ | Sign-in methods in Wave 1 | **Google + email one-time code.** Phone OTP gets its schema fields now and goes live at launch (Wave 4). | Most students have Gmail. A one-time code needs no password. Indian SMS needs **TRAI DLT** registration (sender ID and templates; takes days to weeks) through MSG91 or similar, at about ₹0.15–0.25 per SMS. WhatsApp OTP is the other option for launch. |
-| C-3 ⚑ | Postgres | **Neon**, in the region nearest India they offer (Singapore if Mumbai isn't listed). Vercel functions go in the same region. | Plain Postgres, a branch per Vercel preview (migrations get tested on every preview), scale to zero, and a free tier. Supabase has Mumbai, but we'd pay for its auth and storage and use neither. Use the pooled URL at runtime and the direct URL for migrations. |
-| C-4 ⚑ | Realtime host | **Fly.io**, one machine in `bom` (Mumbai), always on | WebSockets are first-class and Mumbai is close to users. About $3–5/mo for a shared-cpu 512 MB machine. Railway is simpler but its nearest region is Singapore. Hocuspocus keeps rooms in memory, so we run one instance until the Redis extension (later). |
-| C-5 | Files | **Cloudflare R2**, private bucket, presigned PUT/GET (S3 API, `@aws-sdk/client-s3` + presigner) | Free egress. The `BlobStore` interface moves to `packages/storage` with an `fs` driver (local dev and tests) and an `r2` driver, picked by `STORAGE_DRIVER`. |
-| C-6 | Realtime auth | Short-lived **JWT minted by the web app** (`POST /api/realtime/token`, HS256, 10 min, `REALTIME_JWT_SECRET`) and checked in `onAuthenticate`. No cookies cross origins. | Session-based: the token is issued only after `getSession` plus a board access check. The provider refetches it on every reconnect. Viewers get `connection.readOnly`. The share link still works: the token endpoint accepts `shareToken`. |
-| C-7 | Table naming | **Rename in place** (`Drawing`→`Board` etc.) with `ALTER TABLE … RENAME`, early (C2), with **updatable compatibility views** under the old names for the deploy window | Keeps the data and ids, so blob keys and URLs stay valid. Doing it before the new tables means Wave 2 foreign keys point at `Board` from day one. New tables + backfill would double the writes for no gain. |
-| C-8 | Down-migrations | Hand-written `down.sql` next to every `migration.sql`, plus `pnpm db:down <name>` (runs it in one transaction and deletes the `_prisma_migrations` row). CI checks the round trip. | Prisma has no down-migrations. Prisma ignores extra files in a migration folder. |
-| C-9 | Persisted-key rename (ADR-008) | Cookie (mine): `sketchai_uid` is **replaced** by the Better Auth session cookie (`cookiePrefix: "outpost"`). The legacy cookie is read once, upgraded and expired. IndexedDB (B's client code) is a request to B, below. | The cookie is server code and IndexedDB is client code. C lands first, so B can rename with a copy-then-delete migration. |
-| C-10 | Workspace scoping | Organization → one default Workspace in Wave 1 (the table exists, the UI can add more later). Every user, anonymous ones too, gets a personal org ("My Workspace"). The active workspace is stored on the session. | Matches §3. The APIs keep their paths and scope to the active workspace. |
-
-**A note on the "only packages/db touches Prisma" rule.** Better Auth needs the Prisma client passed in (`prismaAdapter(db)`). It lives in `apps/web/src/lib/auth/server.ts`; there are no hand-written Prisma queries outside `packages/db`. The Orchestrator should confirm this is fine.
+### Decisions
+| # | Decision | Why |
+|---|---|---|
+| C-1 | **Cookie rename with a transparent upgrade.** The new cookie is `outpost_uid`, **HMAC-signed** (`<userId>.<sig>`, `COOKIE_SECRET`), HttpOnly, SameSite=Lax, 1 year. A valid legacy `sketchai_uid` → same user id, new cookie set, legacy cookie expired. The legacy read is removed in Wave 3. | Keeping the same user id means every board and B's per-user IndexedDB stay attached. Signing means a user id that shows up in a DTO, a log or a JWT can't be replayed as a credential. |
+| C-2 | **Share grants.** Opening an invite link calls `POST /api/drawings/:id/join { shareToken }`, which records `ShareGrant(drawingId, userId, role, shareToken)`. From then on, every board route accepts **owner or valid grant**. A grant is valid only while the board is `SHARED` and `grant.shareToken === drawing.shareToken`, so rotating the link or making the board private revokes every grant at once. | Nothing has to thread the token through every URL (`<img src>` keeps working). It gives B a "Shared with me" list for free. Revocation needs no extra bookkeeping. |
+| C-3 | **Link role.** `Drawing.shareRole` EDITOR (default, today's behaviour) \| COMMENTER \| VIEWER. COMMENTER is added to the role enum (ADR-013 `BoardRole`). | Cheap, and it makes realtime's read-only mode real (for example a teacher sharing a board view-only). B may expose it in the Share dialog when it suits them. |
+| C-4 | **Drawing → Board rename: not in Wave 1.** At the start of Wave 2 the Prisma models get renamed code-only (`model Board { … @@map("Drawing") }`), before CanvasState/DocState are added. There is no SQL rename and no compatibility views, and `/api/drawings/**` stays. | Without auth, my Wave 1 barely touches the services, so a rename would be pure churn plus a deploy-window risk (old code querying a renamed table). With `@@map`, Wave 2 tables get `boardId` and a `Board` relation in code while the physical table names stay; table names are invisible to the other agents. The DTO names (`Drawing*` vs `Board*`) are A's call in core. |
+| C-5 | **Profile values stored as `TEXT`, validated with A's core schemas** (ADR-013) at every write. There's a unit test that the seed and DTO values round-trip through `userProfileSchema`. | A may still adjust enum values in Wave 1. With text, that costs no migration and makes down-migrations trivial. The source of truth stays core's Zod. |
+| C-6 | **Storage as planned:** `packages/storage`, `BlobStore` + `head`/`signPut`/`signGet`, `STORAGE_DRIVER=fs\|r2`, R2 private bucket (`@aws-sdk/client-s3` + presigner). An `Asset` table tracks the upload lifecycle (PENDING → READY). | §5 model; Wave 2's `Version(canvasAssetId, docAssetId)` reuses it. |
+| C-7 | **Realtime auth: short-lived JWT** from `POST /api/realtime/token` (HS256, 10 min, `REALTIME_JWT_SECRET`), issued to the **owner device or a valid grant holder**. `onAuthenticate` checks it with no DB call; VIEWER/COMMENTER → read-only. | Needed because cookies don't reach `*.fly.dev`. One code path for the owner and for guests. |
+| C-8 | **Hosting** (documented; no accounts created): Neon (region nearest India; the pooled URL at runtime, the direct URL for `migrate deploy`; Vercel preview branches) · Fly.io, one always-on machine in `bom` · Cloudflare R2. | The reasons are in the previous revision. Clerk, Better Auth, Resend, Google OAuth and the domain are all dropped (ADR-019). |
+| C-9 | **Down-migrations:** a hand-written `down.sql` per migration, plus `pnpm db:down <name>` (runs it in a transaction and deletes the `_prisma_migrations` row). CI checks the round trip. | Prisma has no down-migrations. |
 
 ### Wave 1 schema (diff from today)
-- **User** + `email` (unique, not null; anonymous users get `anon-<id>@anon.outpost.invalid`), `emailVerified`, `image`, `updatedAt`, `isAnonymous` (default true), `phoneNumber?` (unique), `phoneNumberVerified`. Profile: `useCase?`, `field?`, `level?`, `language?`, `liteMode` (default false), `onboardedAt?`. `workspaceName` is dropped in C6 (moves to Organization/Workspace).
-- **New (Better Auth):** `Session` (`token`, `expiresAt`, `ipAddress`, `userAgent`, `activeOrganizationId`, `activeWorkspaceId`, `claimUserId`), `Account` (provider, tokens), `Verification`.
-- **New:** `Organization` (`name`, `slug` unique, `logo`, `plan` enum FREE|STUDENT|PRO|TEAM|EDUCATION, default FREE, `metadata`), `Member` (`organizationId`, `userId`, `role` text owner|admin|member|guest, unique per org+user), `Invitation` (`email`, `role`, `status`, `expiresAt`, `inviterId`), `Workspace` (`organizationId`, `name`, `isDefault`).
-- **Board** (was Drawing): `ownerId`→`createdById`, + `workspaceId` (not null after C6), `mode` enum STUDY|TEACHING|RESEARCH|TEAM|TECH|BUSINESS|DESIGN|PERSONAL (nullable), `field?`, `language?`, `thumbnailAssetId?` (replaces `thumbnailKey` in C10). Keeps `sceneData`, `version`, `visibility`, `shareToken`, `deletedAt`.
-- **Folder:** `ownerId`→`createdById`, + `workspaceId`, `coverAssetId?` (replaces `coverKey` in C10).
-- **BoardMember** (was DrawingMember): + `userId?` (FK; linked when a verified email signs in), role enum + `COMMENTER`. `email` stays for pending invites.
-- **BoardComment** (was DrawingComment): + `authorId?`. **BoardFile** (was DrawingFile): + `assetId` (the storage columns move to Asset in C10).
-- **New `Asset`:** `workspaceId`, `boardId?`, `kind` BOARD_FILE|THUMBNAIL|COVER|AVATAR, `storageKey` unique, `mime`, `bytes`, `status` PENDING|READY, `createdById`, `createdAt`.
-- **Activity:** `ownerId`→`actorId`, + `workspaceId`. The `DRAWING_*` enum values keep their names (renaming them would break old code during the deploy window; the DTO maps them).
-- **Not in Wave 1** (later waves, on purpose): CanvasState, DocState, ElementLink, Thread/Comment, Decision, AgentRun, Usage, Version, Flashcard, Integration, TicketLink.
+- **User** + `displayName?`, `useCase?`, `field?`, `level?`, `language?`, `liteMode` (false), `technicalWords` (false), `onboardedAt?`, `updatedAt`. (`name` and `workspaceName` are unchanged.)
+- **Drawing** + `mode?`, `field?`, `language?`, `shareRole` (EDITOR), `thumbnailAssetId?` (FK Asset; replaces `thumbnailKey` in M4).
+- **Folder** + `coverAssetId?` (replaces `coverKey` in M4). **DrawingFile** + `assetId` (replaces `storageKey`/`mimeType`/`size` in M4).
+- **New `ShareGrant`**: PK `(drawingId, userId)`, `role`, `shareToken`, `createdAt`, `lastOpenedAt?`; index `(userId, lastOpenedAt)`; cascades from both sides.
+- **New `Asset`**: `ownerId` (User), `drawingId?`, `folderId?`, `kind` BOARD_FILE \| THUMBNAIL \| COVER, `storageKey` unique, `mime`, `bytes`, `status` PENDING \| READY, `createdAt`.
+- **Enum** `CollaboratorRole` + `COMMENTER`.
+- **Not in Wave 1:** the Board rename (C-4), CanvasState, DocState, ElementLink, Thread, Decision, AgentRun, Usage, Version, Flashcard, Integration, TicketLink. Organization, Membership and Workspace are out of scope (ADR-019). `DrawingMember` (free-text emails) is left alone; it is meaningless without accounts, and its UI is B's to hide.
 
-### Migration sequence (expand → switch → contract; the app works after every step)
-Each step is one migration (with `down.sql`) plus the code that ships with it, in one PR-able commit. Before running on real data I rehearse on a `pg_dump` copy of the dev DB in a scratch database.
+### Migrations (expand → switch → contract; the app works after each one)
+| # | Migration | Up | Down |
+|---|---|---|---|
+| M1 | `device_profile_and_board_mode` | Profile columns on User; `mode`/`field`/`language` on Drawing | Drop the columns |
+| M2 | `share_grants` | `ALTER TYPE … ADD VALUE 'COMMENTER'` (its own migration: Postgres won't use a new value in the same transaction); `shareRole`; `ShareGrant` | Drop the table and column; recreate the enum without COMMENTER (rows are remapped to VIEWER first) |
+| M3 | `assets` | `Asset`; the `assetId`/`thumbnailAssetId`/`coverAssetId` columns; backfill one READY Asset per existing key (no blobs move) | Drop them (the legacy key columns are still there) |
+| M4 | `drop_legacy_blob_columns` | Drop `thumbnailKey`, `coverKey`, and `DrawingFile.storageKey`/`mimeType`/`size`. Ships in a **later deploy** than the code that reads assets, so the old deployment never reads a dropped column | Re-add the columns, backfill them from Asset |
 
-| Step | Migration | Up | Down | Code shipped with it |
-|---|---|---|---|---|
-| M1 | `rename_drawing_to_board` | Rename the tables, columns `ownerId`→`createdById`/`actorId`, indexes and constraints (so there's no drift). Create updatable views `"Drawing"`, `"DrawingFile"`, … with the old column aliases. | Reverse the renames, drop the views | Prisma models renamed; services move to `db.board`; `/api/boards/**` added as re-exports; `/api/drawings/**` stays |
-| M2 | `auth_core` | Better Auth tables; User columns; backfill `email`/`isAnonymous=true` for existing device users | Drop the tables and columns | Better Auth wired; `getSession`; legacy-cookie upgrade |
-| M3 | `orgs_workspaces` | Org, Member, Invitation, Workspace, enums; nullable `workspaceId` on Board, Folder, Activity; backfill one org + workspace per user, named from `workspaceName` | Drop the columns and tables (`ownerId` and `workspaceName` are still there) | Dual-write: new rows get `workspaceId` |
-| — | (code only) | — | — | Reads switch to workspace scope plus an access module |
-| M4 | `workspace_required` | `workspaceId` NOT NULL plus indexes; drop `User.workspaceName`; COMMENTER role; `BoardMember.userId`; Board `mode`/`field`/`language` | Re-add `workspaceName` (backfilled from Workspace); drop NOT NULL and the new columns; recreate the role enum without COMMENTER (remapping it to VIEWER) | Settings read and write `Workspace.name` |
-| M5 | `assets` | `Asset`; `BoardFile.assetId`, `thumbnailAssetId`, `coverAssetId`; backfill one READY Asset per existing key (no blob moves) | Drop them | Signed uploads; GET redirects |
-| M6 | `drop_legacy` | Drop `thumbnailKey`, `coverKey`, the BoardFile storage columns and the compatibility views | Re-add the columns, backfill from Asset, recreate the views | Asset-only reads |
+Code that ships with M1–M3 only adds things. Before running on real data I rehearse every backfill on a `pg_dump` copy of the dev database in a scratch database.
 
-CI proves each one (see Tests): apply all, then for each new migration in reverse: down → schema dump equals the pre-up dump → up again.
+### Flows
+- **Device:** `handler()` → `resolveDevice(req)`: a signed `outpost_uid` → user. Otherwise a legacy `sketchai_uid` → same id, upgraded. Otherwise a new id. `ensureUser()` is unchanged (the upsert is cached).
+- **Onboarding** (B): `GET /api/me` → `MeDTO`; `PATCH /api/me/profile` (any field can be skipped; `onboarded: true` stamps `onboardedAt`). Board `mode`/`field`/`language` come through `PATCH /api/drawings/:id` and on create.
+- **Share:** the owner makes the board SHARED (today's API) → the link is `/d/<id>?invite=<token>`. On device 2, B's editor calls `join` → a grant → `GET /api/drawings/:id` returns the scene plus `role`. Images come from the same file routes. A realtime token goes to the room. Editors save through the same `PUT …/scene` (the optimistic version and the existing conflict recovery apply). Activity is logged in the **owner's** feed.
+- **Who can do what:** owner → everything. Grant EDITOR → read, scene save, file and thumbnail upload, comment. COMMENTER → read and comment. VIEWER → read. Rename, move, trash, delete, duplicate and share settings are owner-only. Trashed boards return 404 to grant holders.
+- **Uploads:** `POST /api/uploads` → access, mime and size checks → a PENDING Asset → a signed PUT (5 min, Content-Type and Content-Length signed) → the browser PUTs to R2 → `POST /api/uploads/:assetId/complete` → `head()` check → READY → link. The proxied `PUT` routes stay for files under 4 MB until B switches.
+- **Downloads:** `GET …/files/:fileId` and `…/thumbnail` keep their URLs and **302 to a signed GET** (`private, max-age=300`) after the owner/grant check. The fs driver signs URLs to the dev-only `/api/storage/local/[...key]`.
+- **Realtime:** document name `board:<id>` (`drawing:` is accepted until Wave 2). `GET /health`; origin allow-list; `Dockerfile` + `fly.toml`; the deploy workflow runs on `main`.
 
-### Auth flow
-- **Visitor:** the first API call with no session → `ensureSession()` creates an anonymous user (Better Auth anonymous plugin) and sets `outpost.session_token`. The personal org and default workspace are created on the first write (lazily, so bots that only read cost one row). If a valid `sketchai_uid` cookie for an existing user arrives instead, we create a session **for that user** (keeping all their boards), then expire the legacy cookie. This upgrade is invisible to the user.
-- **Sign in:** Google or email code (code goes to the console in dev when there's no `RESEND_API_KEY`). The anonymous plugin's `onLinkAccount({ anonymousUser, newUser })` runs with `disableDeleteAnonymousUser: true`, and we record `anonymousUser.id` as a **claim hint** on the new session (`Session.claimUserId`). For an existing account this is the "claim your boards" hint; for a brand-new account we move automatically (they have nothing to merge into) and copy the onboarding profile across.
-- **Claim:** `GET /api/claim` returns the counts and titles. `POST /api/claim { workspaceId }` moves the folders, boards, assets and activity into the target workspace in one transaction (same ids, so blob keys and links stay valid), then deletes the now-empty anonymous org and user. `DELETE /api/claim` dismisses it. A hint can only be created by holding the anonymous session or the HttpOnly legacy cookie, so you can't claim someone else's boards. A signed-in user on an old device that still has a `sketchai_uid` cookie gets the same hint.
-- **Orgs:** Better Auth org endpoints (`/api/auth/organization/*`, called through `authClient` by B). An `afterCreateOrganization` hook creates the default Workspace. Invitations are sent by email (Resend) and only to an explicit address, never an "anyone can join" org. Roles: owner > admin > member > guest.
-- **Board access** (`requireBoardAccess`): workspace member → role from the org role (owner/admin → OWNER, member → EDITOR, guest → only boards where they are a BoardMember) · BoardMember with a user or verified email → that role · `SHARED` + a valid `shareToken` → EDITOR (today's behaviour) · otherwise 403/404.
+### Env vars (documented in `.env.example` with a hosting runbook)
+`DATABASE_URL`, `DIRECT_DATABASE_URL` · `COOKIE_SECRET` · `STORAGE_DRIVER`, `STORAGE_DIR`, `STORAGE_SIGNING_SECRET` · `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` · `REALTIME_JWT_SECRET` (web and realtime) · `COLLAB_PORT`/`PORT`, `REALTIME_ALLOWED_ORIGINS` (realtime) · `NEXT_PUBLIC_COLLAB_WS_URL`. Secrets come from `openssl rand -base64 32`.
 
-### Storage
-- `packages/storage` exports `BlobStore` (today's 5 methods plus `head`, `signPut`, `signGet`) and `getBlobStore()` (`STORAGE_DRIVER=fs|r2`). The fs driver signs URLs with HMAC to a dev-only route, `/api/storage/local/[...key]` (404 in production).
-- **Upload:** `POST /api/uploads` (purpose, target, mime, bytes, fileId) → access, mime and size checks → a PENDING `Asset` → `{ assetId, url, method: "PUT", headers, expiresAt }` (5 min, Content-Type and Content-Length signed). The browser PUTs straight to R2. Then `POST /api/uploads/:assetId/complete` → `head()` checks the size and type → READY → links the asset (BoardFile upsert / `thumbnailAssetId` / `coverAssetId`).
-- **Download:** the existing `GET /api/drawings|boards/:id/files/:fileId` and `/thumbnail` keep their URLs. After the access check they return **302 to a signed GET** (`Cache-Control: private, max-age=300`). The client's `<img>` URLs don't change. The old proxied `PUT` routes stay for files under 4 MB until B switches.
-- Keys: `boards/<boardId>/files/<fileId>`, `boards/<boardId>/thumb-<uuid>.png`, `folders/<id>/cover-<uuid>`; existing `drawings/…` keys stay valid. Deletion goes through Asset rows, not a prefix.
-- R2 CORS policy (PUT and GET from the app origin, `*.vercel.app` previews and localhost:3000) lives in `packages/storage/r2-cors.json`. A one-off `pnpm --filter @outpost/storage copy:fs-to-r2` copies any existing local blobs.
+### Test databases, CI and tests
+- **Integration tests** (`*.int.test.ts`, run by `pnpm test:int`) use `ihatedraw_test` from the root `.env.test`, and refuse any DB whose name doesn't end in `_test`. A global setup runs `migrate reset --force`, tables are truncated before each file, files run serially (the services use interactive transactions), and the blob store is the fs driver in a temp dir. Route handlers are called directly with `new Request()` and a signed cookie from `testing/device.ts`.
+- **Covered:** board and folder CRUD, save conflicts, trash and restore, duplicate with assets · cookie signing and the legacy upgrade · the grant matrix (owner / editor / commenter / viewer / rotated token / private / trashed) on every route · `/api/me` and profile validation · uploads (limits, a `complete` size mismatch → 400, expiry) · realtime `authenticate()` (valid, expired, wrong doc, viewer read-only) · migration round trip · seed.
+- **E2E database** (ADR-016): `pnpm --filter @outpost/db db:e2e:reset` reads `E2E_DATABASE_URL` (from `.env.e2e` at the root, or the env), refuses any name that doesn't end in `_e2e`, runs `migrate reset --force` and seeds. B's Playwright config calls it in `globalSetup`.
+- **Done-when e2e** (`apps/web/e2e/platform/second-device.spec.ts`): two browser contexts = two devices. A draws and pastes an image, then shares. B opens the invite link → asserts the elements and that the image loads (through the redirect) → B edits → A sees it (realtime). Run against :3600 with realtime on :1240.
+- **CI:** a `postgres:17` service (`ihatedraw_test` and `ihatedraw_e2e`), then `db:deploy`, then `pnpm check` and `pnpm test:int`. A `migrations` job: round trip, drift (`prisma migrate diff --exit-code` with a shadow DB), seed twice. `deploy-realtime.yml` (Fly, `FLY_API_TOKEN`), which can't run until the human creates the Fly app.
 
-### Realtime
-- `onAuthenticate`: verify the JWT (`jose`) → `documentName` must be `board:<bid>` (`drawing:<bid>` accepted during the transition) → `readOnly` for VIEWER/COMMENTER → `context = { userId, role, name }`. No DB call is needed per connect; tokens expire in 10 min.
-- `GET /health` via `onRequest`; origin allow-list (`REALTIME_ALLOWED_ORIGINS`); `Dockerfile` (Node 24, `tsx`) and `fly.toml` (`bom`, `auto_stop_machines = "off"`, `min_machines_running = 1`). `wss://rt.<domain>` with a Fly certificate.
-- Deploy: `.github/workflows/deploy-realtime.yml` on pushes to `main` that touch `apps/realtime/**` or `packages/db/**` (`flyctl deploy --remote-only`, `FLY_API_TOKEN`).
-
-### Env vars (all server-only unless `NEXT_PUBLIC_`; documented in `.env.example`)
-| Var | Used by | Notes |
-|---|---|---|
-| `DATABASE_URL` / `DIRECT_DATABASE_URL` | web, realtime, db | pooled at runtime / direct for `migrate deploy` (`prisma.config.ts` prefers direct) |
-| `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | web | `openssl rand -base64 32`; the URL per environment (`trustedOrigins` allows Vercel previews) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | web | Google sign-in works on production and localhost only; previews use email codes (Google allows no wildcard redirects) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | web | Empty in dev → codes are logged |
-| `STORAGE_DRIVER`, `STORAGE_DIR`, `STORAGE_SIGNING_SECRET` | web | `fs` locally; `r2` on Vercel |
-| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | web | Bucket-scoped token |
-| `REALTIME_JWT_SECRET` | web + realtime | The same value on both |
-| `PORT`/`COLLAB_PORT`, `REALTIME_ALLOWED_ORIGINS` | realtime | |
-| `NEXT_PUBLIC_COLLAB_WS_URL` | browser | `wss://rt.<domain>` |
-| Later: `SMS_PROVIDER_KEY` (Wave 4) | web | |
-
-### CI
-- `ci.yml`: a `postgres:17` service container. `.env.test`-style `DATABASE_URL=…/outpost_test`, then `pnpm db:deploy`, then `pnpm check` and `pnpm test:int`.
-- A new `migrations` job: (1) the round-trip script, (2) a drift check, `prisma migrate diff --from-migrations … --to-schema … --exit-code` with a shadow DB, (3) `db:seed` run twice (it must be idempotent).
-- `deploy-realtime.yml` (above). Vercel keeps running `migrate deploy` in `vercel-build` (with Neon preview branches, previews migrate their own branch).
-
-### Tests (restores STATUS debt #2 for the server)
-- **Setup:** integration tests `*.int.test.ts` read the root `.env.test`. A global setup refuses any DB whose name doesn't end in `_test`, then runs `migrate reset --force`. `TRUNCATE … CASCADE` before each file. Files run serially (services use interactive transactions, so per-test rollback isn't possible). Blob store: the fs driver in a temp dir. Helpers in `packages/db/src/testing`: `createTestUser({ anonymous, orgRole })` → user, org, workspace and session cookie header. Route handlers are called directly with `new Request()`; `getSession(headers)` takes headers, so no Next runtime is needed.
-- **Covered:** board and folder CRUD, save conflicts, trash and restore of subtrees, duplicate with assets; the access matrix (org role × visibility × share token × BoardMember); legacy-cookie upgrade; claim (moves everything, idempotent, can't claim someone else's); uploads (mime and size limits, `complete` with a size mismatch → 400, signed URLs expire); realtime `authenticate()` (valid, expired, wrong doc, viewer is read-only); migration round trip; seed.
-- **Done-when check:** a Playwright spec with two browser contexts signed into the same account (email code read from the test mailer) → draw and paste an image in A → open in B → assert the elements and that the image loads. Proposed home: `apps/web/e2e/platform/` (needs an ownership OK, see Requests).
+### Seed (`pnpm db:seed`, idempotent with fixed ids)
+A device user "Demo" (profile: study, biology, college, en) with folders and 3 boards (Krebs cycle, bakery SWOT, URL shortener; `mode` set) and 1 image Asset. One board is SHARED with a known token and a second device user holding an EDITOR grant, so it's ready for a manual or e2e share check. A dev-only `GET /api/dev/as-seed-user` (404 in production) sets the signed cookie for the demo user, so a browser can open the seeded workspace.
 
 ### File-by-file
-- `packages/db`: `prisma/schema.prisma`; 6 migrations, each with `down.sql`; `prisma/seed.ts` (idempotent with fixed ids: a demo account `demo@outpost.local`, an org "Demo Team" with 2 members, 3 boards across fields — Krebs cycle, bakery SWOT, URL shortener — plus one image, and one anonymous device user with 2 boards to try the claim flow); `prisma.config.ts` (seed, direct URL); `scripts/{db-down,migration-roundtrip}.ts`; `src/repos/{users,orgs,workspaces,access,claim,assets,profile}.ts`; `src/testing/*`; `package.json` scripts.
+- `packages/db`: `prisma/schema.prisma`; M1–M4, each with `down.sql`; `prisma/seed.ts`; `prisma.config.ts` (seed, direct URL); `scripts/{db-down,migration-roundtrip,e2e-reset}.ts`; `src/repos/{profile,grants,assets}.ts`; `src/testing/*`; scripts in `package.json`.
 - `packages/storage` (new): `src/{index,types,fs-store,r2-store,keys,signing}.ts`, `r2-cors.json`, `scripts/copy-fs-to-r2.ts`, tests.
-- `apps/web/src/lib/auth/`: `server.ts` (betterAuth config and hooks), `session.ts` (helpers), `legacy-cookie.ts`, `client.ts` (`authClient` for B), `realtime-token.ts`.
-- `apps/web/src/app/api/`: `auth/[...all]`, `me`, `me/profile`, `claim`, `workspaces`, `workspaces/active`, `uploads`, `uploads/[assetId]/complete`, `realtime/token`, `storage/local/[...key]`, `boards/**` (re-exports of `drawings/**`), plus edits to `drawings/**/files`, `thumbnail` and `folders/[id]/cover`.
-- `apps/web/src/server/`: `http.ts` (the `handler` provides `session` and keeps `userId`), `services/*` (workspace scope, `access.ts`, `claim.ts`, `assets.ts`), `storage/blob-store.ts` → re-exports `@outpost/storage`.
-- `apps/realtime/`: `src/{server,auth}.ts`, `Dockerfile`, `fly.toml`, tests. `.github/workflows/{ci,deploy-realtime}.yml`. `.env.example` (see Requests).
+- `apps/web/src/lib/auth/device.ts`: cookie sign/verify, `resolveDevice`, legacy upgrade.
+- `apps/web/src/server/`: `http.ts` (uses `device.ts`); `services/access.ts` (`requireDrawingAccess`), with `drawings`/`collaboration` switched to it; `services/{profile,grants,assets}.ts`; `storage/blob-store.ts` → re-exports `@outpost/storage`.
+- `apps/web/src/app/api/`: `me`, `me/profile`, `drawings/[id]/join`, `uploads`, `uploads/[assetId]/complete`, `realtime/token`, `storage/local/[...key]`, `dev/as-seed-user`; edits to the file, thumbnail, cover, scene, drawing and workspace routes.
+- `apps/realtime/`: `src/{server,auth}.ts`, `Dockerfile`, `fly.toml`, tests. `.github/workflows/{ci,deploy-realtime}.yml`. `.env.example`. `apps/web/vitest.config.mts` (integration project). `apps/web/e2e/platform/**`.
 
-### Milestones (in order; each one ends green)
-0. **Spike** (half a day): Better Auth with Prisma 7, Next 16 route handlers and the anonymous and org plugins, in a scratch branch. If it fails → come back with Clerk.
-1. Test infra, CI Postgres, `db:down`, round-trip job, seed skeleton.
-2. M1 rename to Board, plus `/api/boards` aliases.
-3. M2 auth core, sessions, legacy-cookie upgrade, `/api/me`, profile.
-4. M3 orgs and workspaces, dual-write; the org hook; invitations.
-5. Scoped reads and the access module, with the access-matrix tests.
-6. M4 contract step. 7. Claim API. 8. `packages/storage`, M5 assets, signed uploads, redirects.
-9. Realtime JWT, token endpoint, Fly deploy. 10. M6 `drop_legacy`, final seed, the second-device e2e, the env runbook.
+### Milestones (each ends green)
+1. Test infra: CI Postgres, `db:down`, round-trip job, seed skeleton, `e2e-reset`.
+2. Signed cookie and legacy upgrade.
+3. M1 profile and board mode, `/api/me`, profile PATCH, board PATCH fields.
+4. M2 grants, `join`, the access module on every route, "Shared with me".
+5. `packages/storage`, M3 assets, signed uploads, download redirects.
+6. Realtime JWT, token endpoint, Fly config and workflow.
+7. Second-device e2e, final seed, env runbook.
+8. M4 contract step (separate deploy).
 
-PRs: (1–7) accounts, (8) storage, (9–10) realtime and cleanup. Each one is rebased on `main` and passes `pnpm check` plus the integration tests.
+PRs: (1–4), (5), (6–8).
 
 ### Risks
 | Risk | Mitigation |
 |---|---|
-| Better Auth with Prisma 7 / Next 16 hits a gap | Spike first; Clerk as the fallback |
-| Bots create many anonymous users and orgs | The org is created lazily on first write; cleanup of anonymous users with no boards older than 30 days (cron in Wave 4); rate limits in Wave 4 |
-| The rename breaks old code during the deploy window | Compatibility views until M6; enum values unchanged |
-| Backfill on the human's real dev data | Rehearse on a `pg_dump` copy; `down.sql` tested in CI |
-| One Hocuspocus instance | Fine for Wave 1; Redis extension when we scale |
-| REST `sceneData` and Yjs are two sources | Unchanged from today; Wave 2 CanvasState makes Yjs authoritative |
-| Shared family phones (India) leak local caches | B namespaces the IndexedDB cache per user and clears it on sign-out (request below) |
-| Signed URLs leak | Short expiry (5 min), private bucket, access checked before every signature |
+| Losing the device cookie (cleared browser) loses the workspace | That's ADR-019's trade-off, unchanged from today. Share links are the cross-device path. |
+| Two editors saving full scenes over REST → frequent `VERSION_CONFLICT` | Yjs keeps their elements in sync and the existing conflict recovery merges. Wave 2's CanvasState makes the server authoritative. |
+| A leaked invite link | Rotating it revokes every grant immediately (C-2). VIEWER links are available. |
+| Bots creating device users | Unchanged from today. Cleanup of empty device users older than 30 days, plus rate limits, in Wave 4. |
+| Backfill on the human's dev data | Rehearsed on a dump copy; `down.sql` tested in CI. |
+| One Hocuspocus instance | Fine for Wave 1; the Redis extension later. |
+| Signed URLs leak | 5-minute expiry, private bucket, an access check before every signature. |
 
-### Human must do (⚑ = before milestone 3)
-1. ⚑ Decide C-1…C-4 (or reply "go with recommendations"), and the **production domain**.
-2. ⚑ **Google Cloud:** an OAuth client (Web); redirect URIs `https://<domain>/api/auth/callback/google` and `http://localhost:3000/api/auth/callback/google`; the consent screen (scopes: email, profile).
-3. ⚑ **Resend:** an account, verify the sending domain (SPF/DKIM DNS records), an API key, and the `EMAIL_FROM` address.
-4. **Neon:** a project in the chosen region; enable the Vercel integration (preview branches); the pooled and direct URLs go into Vercel env. Set the Vercel function region to match.
-5. **Cloudflare R2:** enable it (needs a card); buckets `outpost-prod` and `outpost-preview`; a bucket-scoped Object Read & Write API token; apply the `r2-cors.json` we provide.
-6. **Fly.io:** an account and card; `fly apps create outpost-realtime`; a certificate for `rt.<domain>` plus a DNS CNAME; a deploy token → GitHub secret `FLY_API_TOKEN`; `fly secrets set DATABASE_URL REALTIME_JWT_SECRET REALTIME_ALLOWED_ORIGINS`.
-7. **Vercel env** (Production and Preview): every var in the table above. Generate `BETTER_AUTH_SECRET`, `REALTIME_JWT_SECRET` and `STORAGE_SIGNING_SECRET` with `openssl rand -base64 32`.
-8. **Local:** make sure the `ihatedraw_test` database (from `.env.test`) exists. Restart `next dev` on :3000 after each schema merge.
-9. Later (Wave 4): SMS/WhatsApp OTP provider and DLT registration, if phone sign-in is wanted.
+### Human must do (only for deploying; nothing blocks local work)
+1. **Neon:** a project (nearest region), the Vercel integration, the pooled and direct URLs in Vercel env; the Vercel function region to match.
+2. **Cloudflare R2:** enable it; buckets `outpost-prod` and `outpost-preview`; a bucket-scoped Object Read & Write token; apply `r2-cors.json` (it allows the `*.vercel.app` origin and localhost).
+3. **Fly.io:** `fly apps create outpost-realtime` (region `bom`); `fly secrets set DATABASE_URL REALTIME_JWT_SECRET REALTIME_ALLOWED_ORIGINS`; a deploy token → GitHub secret `FLY_API_TOKEN`.
+4. **Vercel env** (Production and Preview): the vars above; generate `COOKIE_SECRET`, `STORAGE_SIGNING_SECRET` and `REALTIME_JWT_SECRET`. `NEXT_PUBLIC_COLLAB_WS_URL=wss://outpost-realtime.fly.dev`.
+5. **Local:** create the `ihatedraw_test` and `ihatedraw_e2e` databases, plus a root `.env.e2e` with `E2E_DATABASE_URL`. Restart `next dev` on :3000 after each schema merge.
