@@ -260,6 +260,13 @@ export function CanvasSectionTags({
   const { zoom, scrollX, scrollY } = viewport;
   if (zoom < 0.45) return null;
   const byId = new Map(elements.map((el) => [el.id, el]));
+  // Card id → its mono type-tag text (AI diagram cards), for row alignment.
+  const typeTagOf = new Map<string, CanvasElement>();
+  for (const el of elements) {
+    if (!el.isDeleted && el.type === "text" && el.containerId && el.customData?.role === "type") {
+      typeTagOf.set(el.containerId, el);
+    }
+  }
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
       {[...spec.sections.values()].map((s) => {
@@ -271,24 +278,43 @@ export function CanvasSectionTags({
         const width = el.width * zoom;
         if (width < 64) return null;
         const on = s.id === spec.activeId || spec.fresh.has(s.id);
-        // AI diagram cards print their own type tag, and the group name sits
-        // top-left of the container: show just the section number on the right.
-        const isDiagramCard = el.customData?.role === "node";
+        // AI diagram cards: the number sits inside the card, right-aligned on
+        // the same row as the card's own type tag, and scales with the zoom.
+        if (el.customData?.role === "node") {
+          const tag = typeTagOf.get(el.id);
+          const rowY = tag ? tag.y : el.y + 10;
+          const rowH = tag ? tag.height : 14;
+          const fontSize = (tag?.fontSize ?? 11.5) * zoom;
+          return (
+            <div
+              key={s.id}
+              style={{
+                transform: `translate3d(${left}px, ${(rowY + scrollY) * zoom}px, 0)`,
+                width,
+                height: rowH * zoom,
+                paddingRight: 16 * zoom,
+                fontSize,
+                lineHeight: `${rowH * zoom}px`,
+              }}
+              className={cn(
+                "absolute top-0 left-0 flex items-center justify-end font-mono",
+                on ? "text-brand-ink" : "text-ink-4",
+              )}
+            >
+              §{s.number}
+            </div>
+          );
+        }
         return (
           <div
             key={s.id}
             style={{ transform: `translate3d(${left}px, ${top - 22}px, 0)`, width }}
-            className={cn(
-              "absolute top-0 left-0 flex items-center gap-2 px-1 font-mono text-[11px] leading-4",
-              isDiagramCard ? "justify-end" : "justify-between",
-            )}
+            className="absolute top-0 left-0 flex items-center justify-between gap-2 px-1 font-mono text-[11px] leading-4"
           >
-            {!isDiagramCard && (
-              <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-brand-ink" : "text-ink-4")}>
-                {spec.fresh.has(s.id) && <span className="hatch inline-block h-3 w-5 shrink-0 rounded-[3px]" />}
-                {s.typeLabel}
-              </span>
-            )}
+            <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-brand-ink" : "text-ink-4")}>
+              {spec.fresh.has(s.id) && <span className="hatch inline-block h-3 w-5 shrink-0 rounded-[3px]" />}
+              {s.typeLabel}
+            </span>
             <span className={cn("shrink-0", on ? "text-brand-ink" : "text-ink-4")}>§{s.number}</span>
           </div>
         );
