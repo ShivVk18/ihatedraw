@@ -27,10 +27,193 @@ Realtime protocol (unchanged in Phase 1): Hocuspocus document name `drawing:<dra
 _Empty. To be published before Wave 1 coding: `generateDiagram`, `layoutDiagram`, `toCanvasElements`, `animateInsert`, the Diagram Zod schema, and the agent op schemas._
 
 ## From Agent B
-_Empty. To be published before Wave 1 coding: the design token names, the tool dock and composer component APIs, and the canvas-kit `CanvasHandle` (setActiveTool, scrollToContent, insertElements)._
+
+Status: **proposed** (Wave 1 plan, `agent/ui`). Shapes may still change until the Orchestrator approves; after that, changes go through this section.
+
+### B.1 Design tokens — `@outpost/ui/styles/tokens.css`, `@outpost/ui/tokens`
+
+CSS custom properties use the **§4 names verbatim**. The only addition is `--hover` (the old shadcn `--accent` hover wash). Values are §4's; `.dark` overrides the same names.
+
+| Group | CSS variables | Tailwind utilities |
+|---|---|---|
+| Surfaces | `--bg-app` `--bg-panel` `--bg-subtle` `--bg-muted` `--canvas-bg` `--canvas-dot` `--hover` | `bg-app` `bg-panel` `bg-subtle` `bg-muted` `bg-canvas-bg` `bg-hover` |
+| Lines | `--border` `--border-strong` | `border-border` `border-border-strong` |
+| Text | `--ink` `--ink-2` `--ink-3` `--ink-4` `--on-ink-3` | `text-ink` … `text-ink-4` `text-on-ink-3` |
+| Accent | `--accent` `--accent-soft` `--accent-hover` | `bg-accent` `bg-accent-soft` `text-accent-hover` … |
+| Agent | `--agent` (only on `--ink`) `--agent-ink` `--mention-bg` `--mention-ink` | `bg-agent` `text-agent` … |
+| Status | `--status-{synced,changed,none}-{bg,ink}` | `bg-synced text-synced-ink` … |
+| Cards | `--sticky` `--decision` `--decision-line` `--connector`, new in B2: `--cache` `--database` (§4) | `bg-sticky` … |
+| Shape | `--radius-panel` 26 · `--radius-section` 28 · `--radius-card` 16 · `--radius-control` 12 · pills `rounded-full` | `rounded-[var(--radius-panel)]` … |
+| Depth | `--elev-1` card · `--elev-2` floating · `--elev-3` composer | `shadow-card` `shadow-float` `shadow-composer` |
+| Motion | `--ease-out-soft`, 150–200 ms; `animate-agent-in` (fade + scale from 0.96), `animate-rise`, `animate-caret` | |
+| Pattern | `--hatch`, classes `.hatch`, `.dot-grid` (22 px) | |
+| Type | `--font-sans` Inter Tight, `--font-mono` JetBrains Mono; classes `.type-display` `.type-page` `.type-section` `.type-body` `.type-label` `.type-meta` | `font-sans` `font-mono` |
+
+Removed after the B2 codemod (do not use): `--accent-blue`, `--border-base`, `brand*`, `hairline`, `surface`, `sunken`, `faint`, `canvas` (as app background), `line*`, `muted-bg`, `muted-foreground`.
+
+Rules: no hex outside `tokens.css` / `tokens.ts` (a test enforces it); `--ink-4` only on `--bg-panel`, `--bg-subtle` or `--canvas-bg` (4.30:1 on `--bg-app`); shadcn components use `bg-hover` for hover/focus washes, never `bg-accent`.
+
+```ts
+// @outpost/ui/tokens — dependency-free (no React), safe to import from packages/ai
+export const tokens: {
+  light: Record<TokenName, string>;   // e.g. tokens.light["--accent"] === "#2F5BFF"
+  dark: Record<TokenName, string>;
+};
+export type TokenName = "--bg-app" | "--bg-panel" | /* … every variable above … */ "--hover";
+
+/** Literal colours for canvas elements (elements store hex, not CSS vars). */
+export interface CanvasTheme {
+  canvas: string; text: string; textMuted: string;
+  card: { fill: string; stroke: string };
+  group: { fill: string; stroke: string; label: string };
+  connector: string; accent: string; accentSoft: string;
+  sticky: string; decision: { fill: string; stroke: string };
+  role: Record<"default" | "database" | "cache" | "decision" | "question" | "success" | "error", { fill: string; stroke: string }>;
+  font: { family: 2; labelSize: 18; noteSize: 13; roleSize: 11 }; // fontFamily 2 = Inter Tight
+}
+export const canvasTheme: { light: CanvasTheme; dark: CanvasTheme };
+export const canvasSwatches: { stroke: readonly string[]; fill: readonly string[] }; // inspector presets
+```
+
+### B.2 Labels and mode — `@outpost/ui/labels`
+
+```ts
+import type { BoardMode } from "@outpost/core/profile"; // requested from A; local mirror until it lands
+
+export type LabelKey =
+  | "product.name"                 // "Outpost"
+  | "doc.name" | "doc.kicker"      // "Notes" / "Doc" / "Spec"; "NOTES · LINKED TO CANVAS"
+  | "card.one" | "card.many"       // "box"/"boxes" | "node"/"nodes"
+  | "connector.one" | "connector.many"
+  | "agent.output"                 // "Changes" | "Ops"
+  | "agent.name"                   // "Outpost" | "agent"
+  | "tasks.export"                 // "Checklist" | "Tickets"
+  | "dashboard.headline"           // uses {name}
+  | "dashboard.progressTitle"
+  | "composer.placeholder.dashboard" | "composer.placeholder.board" | "composer.submit.dashboard"
+  | "tool.box" | "tool.note" | "tool.arrow" | "tool.lineArrow" | "tool.pen" | "tool.text" | "tool.makeDiagram"
+  | "view.canvas" | "view.split" | "view.doc";
+  // more keys are added by B only; consumers never pass free strings
+
+export interface Labels {
+  readonly mode: BoardMode;
+  readonly technical: boolean;          // true in tech mode or when the user opts in
+  t(key: LabelKey, vars?: Record<string, string | number>): string;
+  count(key: "card" | "connector", n: number): string; // "1 box", "6 boxes" (Intl.PluralRules)
+  docActions: readonly DocAction[];     // footer buttons for this mode
+}
+export type DocAction = "copyChecklist" | "sendToTasks" | "copySummary" | "copyMarkdown"
+  | "createTickets" | "copyPrDescription" | "makeFlashcards" | "makeQuiz" | "exportPlan" | "exportCitations" | "exportDocument";
+
+export function LabelsProvider(props: { mode: BoardMode; technical?: boolean; locale?: "en"; children: React.ReactNode }): JSX.Element;
+export function useLabels(): Labels;                                  // nearest provider; default mode "personal"
+export function labelsFor(mode: BoardMode, opts?: { technical?: boolean; locale?: "en" }): Labels; // non-React
+```
+
+Mode resolution (in `apps/web/src/features/profile/mode.ts`, B-internal): `board.mode ?? modeForUseCase(profile.useCase) ?? "personal"`. Use case → mode: Study → study · Teaching → teaching · Research → research · Work on a team → team · Software / tech → tech · Business → business · Design → design · Personal / Something else → personal.
+
+### B.3 Canvas handle — `@outpost/canvas-kit/handle`
+
+What Agent A's `animateInsert(handle, elements, opts)` (and later the agent UI) drives. A owns timing and sequencing (skeletons, ~80 ms/node, when to follow); the handle only executes. Type-only import for `packages/ai`; if A prefers the interface in `@outpost/core`, A may move it there unchanged and B implements it.
+
+```ts
+import type { CanvasElement } from "@outpost/core/canvas-types";
+
+export type CanvasTool =
+  | "selection" | "hand" | "rectangle" | "sticky" | "connector" | "freedraw" | "text" | "eraser"
+  | "squircle" | "pill" | "ellipse" | "diamond" | "triangle" | "hexagon" | "star" | "frame"
+  | "line" | "arrow" | "marker" | "laser" | "image";
+
+export interface Bounds { x: number; y: number; width: number; height: number }   // world coords
+export interface Viewport { scrollX: number; scrollY: number; zoom: number; width: number; height: number; visible: Bounds }
+
+export interface CameraOptions {
+  animate?: boolean;            // default true
+  duration?: number;            // ms, default 300; forced to 0 under prefers-reduced-motion
+  padding?: number;             // screen px around the target, default 40
+  minZoom?: number;             // default 0.2
+  maxZoom?: number;             // default 1 for fits (never zoom past 100 % to fit small content)
+  avoidPanels?: boolean;        // default true: keep clear of tool dock, composer and floating panels
+}
+export interface ScrollToContentOptions extends CameraOptions { fitToContent?: boolean } // false = centre only
+
+export interface CanvasTransaction {
+  readonly id: string;
+  readonly label: string;       // e.g. "Make a diagram"; shown in the undo toast
+  commit(): void;               // one undo step for everything done inside it
+  rollback(): void;             // reverts everything done inside it; no undo entry
+}
+
+export interface InsertOptions {
+  appear?: "agent" | "none";    // "agent" = fade + scale from 0.96, 200 ms, once per session (not persisted)
+  select?: boolean;             // default false
+  transaction?: CanvasTransaction;
+}
+
+export interface CanvasHandle {
+  // read
+  getElements(): readonly CanvasElement[];                       // live (not deleted)
+  getElementsById(ids: readonly string[]): readonly CanvasElement[];
+  getSelectedIds(): readonly string[];
+  getViewport(): Viewport;
+  getContentBounds(ids?: readonly string[]): Bounds | null;      // null on an empty board
+  /** Top-left world point where a block of `size` fits without overlapping existing content. */
+  findFreeSpace(size: { width: number; height: number }, opts?: { side?: "right" | "below" | "auto"; gap?: number; near?: readonly string[] }): { x: number; y: number };
+
+  // write
+  beginTransaction(label: string): CanvasTransaction;
+  insertElements(elements: readonly CanvasElement[], opts?: InsertOptions): void;  // ids must be unique; bound text after its container
+  updateElements(patches: readonly ({ id: string } & Partial<CanvasElement>)[], opts?: { transaction?: CanvasTransaction }): void;
+  removeElements(ids: readonly string[], opts?: { transaction?: CanvasTransaction }): void;
+  select(ids: readonly string[]): void;
+
+  // camera — promises resolve when the move ends (immediately with reduced motion)
+  scrollToContent(target?: readonly CanvasElement[] | readonly string[], opts?: ScrollToContentOptions): Promise<void>;
+  panTo(target: Bounds | { x: number; y: number }, opts?: CameraOptions & { zoom?: number }): Promise<void>;
+  /** Keeps getTarget() in view, panning only when it leaves the safe area. One follower at a time; returns stop(). */
+  followCamera(getTarget: () => Bounds | null, opts?: { padding?: number; minZoom?: number }): () => void;
+
+  // tools and presence
+  setActiveTool(tool: CanvasTool): void;
+  getActiveTool(): CanvasTool;
+  setAgentCursor(cursor: { x: number; y: number; label?: string } | null): void;   // world coords
+  setAgentBusy(busy: boolean, status?: string): void;   // "agent · drawing…" pill + aria-live text
+
+  readonly reducedMotion: boolean;
+  on(event: "change" | "viewport" | "selection", cb: () => void): () => void;
+}
+
+// @outpost/canvas-kit/handle.mock — for unit tests (no DOM)
+export function createMockCanvasHandle(init?: { elements?: CanvasElement[]; viewport?: Partial<Viewport> }): CanvasHandle & {
+  calls: Array<{ method: keyof CanvasHandle; args: unknown[]; at: number }>;
+  undo(): boolean;              // to assert that a transaction is one undo step
+};
+
+// @outpost/canvas-kit/handle-provider — React access inside the board
+export function CanvasHandleProvider(props: { handle: CanvasHandle | null; children: React.ReactNode }): JSX.Element;
+export function useCanvasHandle(): CanvasHandle | null;  // null until the canvas has mounted
+```
+
+Availability: interface + mock in milestone B1 (first day of Wave 1); real adapter (`createCanvasHandle(api: SketchCanvasAPI, host)`) in B6.
+
+### B.4 Components others may use — `@outpost/ui/components/*`
+
+Existing APIs stay; additions are optional props.
+- `ToolDock` (+ `orientation?: "vertical" | "horizontal"`), `ToolDockButton { label, shortcut?, icon, active?, testId? }`, `ToolDockSeparator`.
+- `Composer { value, onChange, onSubmit, placeholder?, mentions?, onRemoveMention?, models?, model?, onModelChange?, submitLabel?, busy?, extra?, size?: "md" | "lg", inputLabel?, commands?: readonly { id: string; label: string; onSelect(): void }[] }` (new: `commands` chip row).
+- `AgentPill { status? }`, `Avatar { name, agent?, size? }`, `StatusChip { tone: "synced" | "changed" | "none" | "error" | "accent" }`, `SegmentedControl`, `PillNav`, `HatchBar`, `MonoLabel`, `Card`, `Panel`.
+- New: `OptionCard` (radio card), `Stepper` (step dots + hatch progress).
 
 ## From Agent C
 _Empty. To be published before Wave 1 coding: the auth/session helpers (`getSession`, `requireUser`, `requireOrgRole`), the DB access functions, the upload signed-URL API, and realtime auth-on-connect._
 
 ## Requests
-_None yet. Format: `- [from X → owner Y] what is needed, why, by which wave.`_
+_Format: `- [from X → owner Y] what is needed, why, by which wave.`_
+
+- [from B → owner C] **Profile API** for onboarding and Settings, working for the current device-cookie user and for signed-in users after auth lands: `GET /api/me/profile` → `UserProfileDTO`; `PATCH /api/me/profile` with a partial body → `UserProfileDTO`. Fields: `displayName: string | null`, `useCase: UseCase | null`, `field: string | null` (free text, ≤ 60 chars), `level: "school" | "college" | "professional" | "teaching" | null`, `language: "en" | "hi" | "hinglish" | string`, `technicalWords: boolean`, `liteMode: boolean`, `onboardedAt: string | null` (ISO; null means show `/welcome`). 404/empty profile must not be an error (new users). B codes against `apps/web/src/features/profile/profile-client.mock.ts` (localStorage) until it exists. Wave 1.
+- [from B → owner C] **Board mode** on boards: `mode: BoardMode | null`, `field: string | null`, `language: string | null` on `DrawingDTO` / `DrawingMetaDTO` and settable through `PATCH /api/drawings/[id]`. New boards default to the creator's profile mode. Wave 1 if Board model lands in Wave 1, otherwise Wave 2 (B falls back to the profile mode).
+- [from B → owner A] **Shared profile types** in `@outpost/core` (e.g. `./profile`): Zod `useCaseSchema` (`study | teaching | research | team | tech | business | design | personal | other`), `boardModeSchema` (§5: `study | teaching | research | team | tech | business | design | personal`), `levelSchema`, `languageSchema`, `userProfileSchema`, `updateUserProfileSchema`, and `modeForUseCase()`. C validates with them, B renders them, A reads them for the field-aware context block (§6). B mirrors them locally until they land. Wave 1.
+- [from B → owner A] **Agent element metadata** convention in `canvas-types`: `customData.createdBy?: "agent" | "user"` and `customData.agentRunId?: string`, so the UI can mark agent-made cards (hatch, appear animation for remote viewers) without relying on the `ai_` id prefix. Wave 1 (type only).
+- [from B → owner A] **No handwriting in generated elements:** `commands/executor.ts` sets `fontFamily: 1` (Kalam) and `roughness: 1`; `text-measure.ts` measures family 1 as Kalam. Please use family 2 (Inter Tight) and roughness 0. B renders family 1 as Inter Tight from B6, so measurement should treat 1 like 2. Also `createDefaultAppState` uses the old warm defaults (`#FAF9F6`, `#2B2A28`); please align with `canvasTheme.light` (`#F8F8FA`, `#16181D`). Wave 1.
+- [from B → owner A] **`toCanvasElements(graph, theme)` takes `CanvasTheme`** from `@outpost/ui/tokens` (type + values, no React), replacing the mirrored hex in `packages/ai/src/design-tokens.ts`; `animateInsert` takes a `CanvasHandle` (B.3). Wave 1.
+- [from B → owner Orchestrator] Allow B to add, outside `apps/web/src`: `apps/web/playwright.config.ts`, `apps/web/e2e/**`, a `test:e2e` script and the devDependency `@axe-core/playwright` in `apps/web/package.json`, and `apps/web/e2e/screens/` + `test-results/` in `.gitignore`. E2E stays out of CI until CI has a Postgres service. Wave 1.
