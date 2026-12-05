@@ -158,7 +158,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     });
     const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
-    const [gridStyle, setGridStyle] = useState<GridStyle>("dots");
+    const [gridStyle, setGridStyle] = useState<GridStyle>("none");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(initialAiPrompt ? "diagram" : undefined);
     const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(initialAiPrompt);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);

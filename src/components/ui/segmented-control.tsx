@@ -10,7 +10,7 @@ export interface SegmentedOption<T extends string> {
   ariaLabel?: string;
 }
 
-/** Pill segmented control in a white pill; the active segment is an ink pill. */
+/** Segmented control in a white rounded rectangle; the active segment is an ink rounded rectangle. */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -28,7 +28,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className={cn("inline-flex items-center gap-0.5 rounded-full border border-line bg-panel p-1 shadow-card", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-[12px] border border-line bg-panel p-1 shadow-card", className)}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -40,7 +40,7 @@ export function SegmentedControl<T extends string>({
             aria-label={o.ariaLabel}
             onClick={() => onChange(o.value)}
             className={cn(
-              "h-8 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ease-out",
+              "h-8 rounded-[8px] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 ease-out",
               active ? "bg-ink text-panel" : "text-ink-3 hover:bg-muted-bg hover:text-ink",
             )}
           >
