@@ -9,10 +9,25 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Throwaway databases on the Postgres service below. Scripts refuse names
+  # that don't end in _test / _e2e.
+  TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ihatedraw_test
+  E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ihatedraw_e2e
+
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ihatedraw_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +40,46 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # Typecheck, lint and test every package. Prisma client is generated first (turbo.json).
-      # Current tests are pure, so no Postgres service is needed yet.
+      # Typecheck, lint and unit tests for every package (Prisma client generated first, turbo.json).
       - run: pnpm check
+
+      # Postgres-backed integration tests (web services and routes, migration data checks).
+      # One package at a time: both use ihatedraw_test.
+      - run: pnpm --filter @outpost/web test:int
+      - run: pnpm --filter @outpost/db test:int
+
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ihatedraw_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @outpost/db db:generate
+
+      # Every migration with a down.sql: up → down restores the schema → up again.
+      - run: pnpm --filter @outpost/db db:roundtrip
+      # schema.prisma matches the migrations.
+      - run: pnpm --filter @outpost/db db:drift
+      # The seed applies cleanly and is idempotent; the e2e reset works.
+      - run: psql postgresql://postgres:postgres@localhost:5432/postgres -c 'CREATE DATABASE ihatedraw_e2e'
+      - run: pnpm --filter @outpost/db db:e2e:reset
+        env:
+          STORAGE_DIR: ${{ runner.temp }}/storage-e2e
+      - run: pnpm --filter @outpost/db db:seed && pnpm --filter @outpost/db db:seed
+        env:
+          DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
+          STORAGE_DIR: ${{ runner.temp }}/storage-e2e
