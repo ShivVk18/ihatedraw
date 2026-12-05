@@ -35,7 +35,7 @@ export function Thumbnail({ url, className, padded = true }: { url: string | nul
         />
       ) : (
         <div className="absolute inset-0 grid place-items-center">
-          <span className="rounded-full bg-panel px-2.5 py-0.5 font-mono text-[11px] text-ink-3 ring-1 ring-line">blank canvas</span>
+          <span className="rounded-full bg-panel px-2.5 py-0.5 font-mono text-[11px] text-ink-3 ring-1 ring-border">blank canvas</span>
         </div>
       )}
     </div>
@@ -55,8 +55,8 @@ export function MoreButton({ item, surface, className }: { item: ItemRef; surfac
           }}
           className={cn(
             "grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground opacity-0 outline-none transition-[opacity,background-color]",
-            "group-hover/card:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
-            "data-[state=open]:bg-accent data-[state=open]:opacity-100 max-md:opacity-100",
+            "group-hover/card:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring",
+            "data-[state=open]:bg-hover data-[state=open]:opacity-100 max-md:opacity-100",
             className,
           )}
         >
@@ -84,7 +84,7 @@ function FavoriteToggle({ id, isFavorite, className }: { id: string; isFavorite:
         "grid size-7 place-items-center rounded-md outline-none transition-all focus-visible:ring-2 focus-visible:ring-ring",
         isFavorite
           ? "text-warning opacity-100"
-          : "text-faint opacity-0 group-hover/card:opacity-100 hover:text-foreground focus-visible:opacity-100 max-md:opacity-100",
+          : "text-ink-4 opacity-0 group-hover/card:opacity-100 hover:text-foreground focus-visible:opacity-100 max-md:opacity-100",
         className,
       )}
     >
@@ -123,12 +123,12 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
           {...dragSourceProps(item)}
           draggable={!renaming}
           className={cn(
-            "group/card relative flex flex-col overflow-hidden rounded-[18px] border border-line bg-panel shadow-card",
+            "group/card relative flex flex-col overflow-hidden rounded-[18px] border border-border bg-panel shadow-card",
             "transition-[box-shadow,transform] duration-150 ease-out hover:-translate-y-px hover:shadow-lift",
           )}
         >
-          <Thumbnail url={drawing.thumbnailUrl} className="aspect-[16/10] border-b border-hairline" />
-          <FavoriteToggle id={id} isFavorite={drawing.isFavorite} className="absolute top-2 right-2 bg-surface/90 shadow-card ring-1 ring-hairline" />
+          <Thumbnail url={drawing.thumbnailUrl} className="aspect-[16/10] border-b border-border" />
+          <FavoriteToggle id={id} isFavorite={drawing.isFavorite} className="absolute top-2 right-2 bg-panel/90 shadow-card ring-1 ring-border" />
           <div className="flex items-start gap-1 px-3 pt-2.5 pb-3">
             <div className="min-w-0 flex-1">
               {renaming ? (
@@ -147,7 +147,7 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
                 {showLocation && (
                   <>
                     <Location folderId={drawing.folderId} />
-                    <span aria-hidden className="text-faint">·</span>
+                    <span aria-hidden className="text-ink-4">·</span>
                   </>
                 )}
                 <Tooltip>
@@ -170,8 +170,8 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
 /** Mini canvas (dot grid + the real thumbnail, or placeholder cards) beside a mini doc. */
 function BoardThumb({ url }: { url: string | null }) {
   return (
-    <div className="flex aspect-[16/10] overflow-hidden rounded-[14px] border border-line bg-panel">
-      <div className="dot-grid relative flex-[0_0_62%] overflow-hidden border-r border-line [background-size:12px_12px]">
+    <div className="flex aspect-[16/10] overflow-hidden rounded-[14px] border border-border bg-panel">
+      <div className="dot-grid relative flex-[0_0_62%] overflow-hidden border-r border-border [background-size:12px_12px]">
         {url ? (
           // eslint-disable-next-line @next/next/no-img-element -- versioned API image, no optimisation needed
           <img
@@ -183,19 +183,19 @@ function BoardThumb({ url }: { url: string | null }) {
           />
         ) : (
           <div aria-hidden className="absolute inset-0">
-            <span className="absolute top-[18%] left-[12%] h-[18%] w-[30%] rounded-[5px] border border-line bg-panel shadow-card" />
+            <span className="absolute top-[18%] left-[12%] h-[18%] w-[30%] rounded-[5px] border border-border bg-panel shadow-card" />
             <span className="hatch absolute top-[18%] left-[54%] h-[18%] w-[32%] rounded-[5px]" />
-            <span className="absolute top-[58%] left-[30%] h-[18%] w-[34%] rounded-[5px] border border-line bg-panel shadow-card" />
+            <span className="absolute top-[58%] left-[30%] h-[18%] w-[34%] rounded-[5px] border border-border bg-panel shadow-card" />
           </div>
         )}
       </div>
       <div aria-hidden className="flex flex-1 flex-col gap-1.5 bg-panel p-3">
-        <span className="h-1.5 w-3/4 rounded-full bg-line-strong" />
-        <span className="mt-1 h-1 w-full rounded-full bg-muted-bg" />
-        <span className="h-1 w-5/6 rounded-full bg-muted-bg" />
-        <span className="h-1 w-full rounded-full bg-muted-bg" />
-        <span className="mt-1 h-1 w-2/3 rounded-full bg-brand-soft" />
-        <span className="h-1 w-4/5 rounded-full bg-muted-bg" />
+        <span className="h-1.5 w-3/4 rounded-full bg-border-strong" />
+        <span className="mt-1 h-1 w-full rounded-full bg-muted" />
+        <span className="h-1 w-5/6 rounded-full bg-muted" />
+        <span className="h-1 w-full rounded-full bg-muted" />
+        <span className="mt-1 h-1 w-2/3 rounded-full bg-accent-soft" />
+        <span className="h-1 w-4/5 rounded-full bg-muted" />
       </div>
     </div>
   );
@@ -220,7 +220,7 @@ export function BoardCard({ id, surface = "recent" }: { id: string; surface?: Su
           onKeyDown={onKey}
           {...dragSourceProps(item)}
           draggable={!renaming}
-          className="group/card relative flex flex-col gap-3 rounded-[20px] border border-line bg-panel p-2.5 shadow-card transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-px hover:shadow-lift"
+          className="group/card relative flex flex-col gap-3 rounded-[20px] border border-border bg-panel p-2.5 shadow-card transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-px hover:shadow-lift"
         >
           <BoardThumb url={drawing.thumbnailUrl} />
           <div className="flex items-start gap-1 px-1.5 pb-1">
@@ -279,9 +279,9 @@ export function DrawingRow({ id, showLocation = false }: { id: string; showLocat
           onKeyDown={onKey}
           {...dragSourceProps(item)}
           draggable={!renaming}
-          className="group/card flex items-center gap-3 rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/card flex items-center gap-3 rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Thumbnail url={drawing.thumbnailUrl} padded={false} className="h-9 w-14 shrink-0 rounded-[5px] ring-1 ring-hairline [&_span]:hidden" />
+          <Thumbnail url={drawing.thumbnailUrl} padded={false} className="h-9 w-14 shrink-0 rounded-[5px] ring-1 ring-border [&_span]:hidden" />
           <div className="min-w-0 flex-1">
             {renaming ? (
               <InlineRename

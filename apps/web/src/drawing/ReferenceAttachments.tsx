@@ -45,33 +45,33 @@ export function ReferenceAttachments({ element, onUpdateCustomData }: ReferenceA
   };
 
   return (
-    <div className="space-y-2 border-t border-hairline pt-3">
+    <div className="space-y-2 border-t border-border pt-3">
       <div className="flex items-center justify-between">
-        <span className="text-[10.5px] font-semibold tracking-wider text-faint uppercase">
+        <span className="text-[10.5px] font-semibold tracking-wider text-ink-4 uppercase">
           References ({refs.length})
         </span>
         <button
           type="button"
           onClick={() => setAdding((v) => !v)}
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-brand-ink hover:underline"
+          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-accent-hover hover:underline"
         >
           <Plus className="size-3" /> Attach
         </button>
       </div>
 
       {adding && (
-        <form onSubmit={addRef} className="space-y-1.5 rounded border border-hairline bg-sunken/50 p-2">
+        <form onSubmit={addRef} className="space-y-1.5 rounded border border-border bg-muted/50 p-2">
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title (e.g. API Spec)"
-            className="h-7 w-full rounded border border-hairline bg-surface px-2 text-[11.5px] outline-none"
+            className="h-7 w-full rounded border border-border bg-panel px-2 text-[11.5px] outline-none"
           />
           <input
             value={value}
             onChange={(e) => setValue(e.target.value)}
             placeholder="URL or short note…"
-            className="h-7 w-full rounded border border-hairline bg-surface px-2 text-[11.5px] outline-none"
+            className="h-7 w-full rounded border border-border bg-panel px-2 text-[11.5px] outline-none"
           />
           <div className="flex justify-end gap-1">
             <button
@@ -83,7 +83,7 @@ export function ReferenceAttachments({ element, onUpdateCustomData }: ReferenceA
             </button>
             <button
               type="submit"
-              className="rounded bg-brand px-2 py-0.5 text-[11px] font-medium text-primary-foreground"
+              className="rounded bg-accent px-2 py-0.5 text-[11px] font-medium text-primary-foreground"
             >
               Save
             </button>
@@ -96,11 +96,11 @@ export function ReferenceAttachments({ element, onUpdateCustomData }: ReferenceA
           {refs.map((r) => (
             <div
               key={r.id}
-              className="flex items-start justify-between gap-2 rounded border border-hairline bg-sunken/30 px-2 py-1.5 text-[11.5px]"
+              className="flex items-start justify-between gap-2 rounded border border-border bg-muted/30 px-2 py-1.5 text-[11.5px]"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 font-medium text-foreground">
-                  {r.kind === "link" ? <Link2 className="size-3 shrink-0 text-brand-ink" /> : <FileText className="size-3 shrink-0 text-muted-foreground" />}
+                  {r.kind === "link" ? <Link2 className="size-3 shrink-0 text-accent-hover" /> : <FileText className="size-3 shrink-0 text-muted-foreground" />}
                   <span className="truncate">{r.title}</span>
                 </div>
                 {r.value && (
@@ -109,7 +109,7 @@ export function ReferenceAttachments({ element, onUpdateCustomData }: ReferenceA
                       href={r.value}
                       target="_blank"
                       rel="noreferrer"
-                      className="block truncate text-[10.5px] text-brand-ink underline"
+                      className="block truncate text-[10.5px] text-accent-hover underline"
                     >
                       {r.value}
                     </a>

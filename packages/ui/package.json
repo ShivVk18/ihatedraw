@@ -5,9 +5,16 @@
   "type": "module",
   "exports": {
     "./components/*": "./src/components/*.tsx",
-    "./lib/utils": "./src/lib/utils.ts"
+    "./lib/utils": "./src/lib/utils.ts",
+    "./tokens": "./src/tokens.ts",
+    "./labels": "./src/labels/index.tsx",
+    "./styles/*": "./src/styles/*"
   },
-  "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run"
+  },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
@@ -17,6 +24,21 @@
     "radix-ui": "^1.8.1",
     "sonner": "^2.0.8"
   },
-  "peerDependencies": { "next": "16.4.6", "react": "19.3.0", "react-dom": "19.3.0" },
-  "devDependencies": { "next": "16.4.6", "react": "19.3.0", "react-dom": "19.3.0", "@types/react": "^19", "@types/react-dom": "^19", "@outpost/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
+  "peerDependencies": {
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "next": "16.4.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@outpost/config": "workspace:*",
+    "eslint": "^9",
+    "typescript": "^5",
+    "vitest": "5.1.1",
+    "@types/node": "^20"
+  }
 }

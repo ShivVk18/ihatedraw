@@ -4,6 +4,7 @@ import { Database, Diamond, Frame, Square, StickyNote, X } from "lucide-react";
 import type { CanvasElement } from "@outpost/core/canvas-types";
 import { compileStructuredDiagram } from "@outpost/ai/compiler";
 import type { LayoutDiagramInput } from "@outpost/ai/schema";
+import { starterFills } from "@outpost/ui/tokens";
 
 interface AssetTemplate {
   id: string;
@@ -20,7 +21,7 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
     description: "Labeled action block",
     icon: Square,
     diagram: {
-      nodes: [{ id: "n1", label: "Process Step", shape: "rectangle", backgroundColor: "#ffffff" }],
+      nodes: [{ id: "n1", label: "Step", shape: "rectangle", backgroundColor: starterFills.plain }],
       edges: [],
     },
   },
@@ -30,7 +31,7 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
     description: "Branching condition",
     icon: Diamond,
     diagram: {
-      nodes: [{ id: "d1", label: "Condition?", shape: "diamond", backgroundColor: "#fae9e4" }],
+      nodes: [{ id: "d1", label: "Condition?", shape: "diamond", backgroundColor: starterFills.decision }],
       edges: [],
     },
   },
@@ -40,7 +41,7 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
     description: "Warm callout card",
     icon: StickyNote,
     diagram: {
-      nodes: [{ id: "s1", label: "Key insight or note", shape: "rectangle", width: 200, height: 120, backgroundColor: "#fef3c7" }],
+      nodes: [{ id: "s1", label: "Key insight or note", shape: "rectangle", width: 200, height: 120, backgroundColor: starterFills.note }],
       edges: [],
     },
   },
@@ -51,8 +52,8 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
     icon: Database,
     diagram: {
       nodes: [
-        { id: "api", label: "Service", shape: "rectangle", backgroundColor: "#e6eef5" },
-        { id: "db", label: "Database", shape: "ellipse", backgroundColor: "#e3f1e8" },
+        { id: "api", label: "Service", shape: "rectangle", backgroundColor: starterFills.service },
+        { id: "db", label: "Database", shape: "ellipse", backgroundColor: starterFills.database },
       ],
       edges: [{ from: "api", to: "db", label: "reads" }],
     },
@@ -64,7 +65,7 @@ const ASSET_TEMPLATES: AssetTemplate[] = [
     icon: Frame,
     diagram: {
       nodes: [
-        { id: "f1", label: "Slide Title", shape: "rectangle", width: 640, height: 360, backgroundColor: "#ffffff" },
+        { id: "f1", label: "Slide Title", shape: "rectangle", width: 640, height: 360, backgroundColor: starterFills.plain },
       ],
       edges: [],
     },
@@ -83,9 +84,9 @@ export function AssetsPopover({ open, onInsertElements, onClose }: AssetsPopover
   return (
     <aside
       aria-label="Studio Assets"
-      className="pointer-events-auto absolute bottom-3 left-3 z-20 w-60 border border-hairline bg-surface shadow-lift"
+      className="pointer-events-auto absolute bottom-3 left-3 z-20 w-60 border border-border bg-panel shadow-lift"
     >
-      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <span className="text-[11.5px] font-semibold tracking-wide text-foreground uppercase">Assets</span>
         <button
           type="button"
@@ -96,7 +97,7 @@ export function AssetsPopover({ open, onInsertElements, onClose }: AssetsPopover
           <X className="size-3.5" />
         </button>
       </div>
-      <div className="divide-y divide-hairline">
+      <div className="divide-y divide-border">
         {ASSET_TEMPLATES.map((tpl) => {
           const Icon = tpl.icon;
           return (
@@ -107,7 +108,7 @@ export function AssetsPopover({ open, onInsertElements, onClose }: AssetsPopover
                 const compiled = compileStructuredDiagram(tpl.diagram, "diagram");
                 onInsertElements(compiled.allElements);
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-sunken/70"
+              className="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-muted/70"
             >
               <Icon className="size-4 shrink-0 text-muted-foreground" />
               <div className="min-w-0">

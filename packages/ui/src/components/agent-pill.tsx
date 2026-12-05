@@ -49,7 +49,7 @@ export function Avatar({
       style={{ width: size, height: size }}
       className={cn(
         "inline-grid shrink-0 place-items-center rounded-full font-mono text-[10.5px] font-medium ring-2 ring-app select-none",
-        agent ? "bg-ink text-agent dark:bg-mention" : "bg-brand-soft text-brand-ink",
+        agent ? "bg-ink text-agent dark:bg-mention" : "bg-accent-soft text-accent-hover",
         className,
       )}
     >

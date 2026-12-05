@@ -83,8 +83,8 @@ export function ProjectsPage() {
                 </div>
               </Section>
               <Section title="Every folder" count={all.length}>
-                <div className="overflow-hidden rounded-lg bg-surface ring-1 ring-hairline">
-                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-4 border-b border-hairline px-4 py-2 text-[11.5px] font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_140px_120px]">
+                <div className="overflow-hidden rounded-lg bg-panel ring-1 ring-border">
+                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-4 border-b border-border px-4 py-2 text-[11.5px] font-medium text-muted-foreground sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_140px_120px]">
                     <span>Name</span>
                     <span className="max-sm:hidden">Location</span>
                     <span className="max-sm:hidden">Contents</span>
@@ -94,7 +94,7 @@ export function ProjectsPage() {
                     <Link
                       key={f.id}
                       href={folderHref(f.id)}
-                      className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-4 border-b border-hairline px-4 py-2 text-[13px] outline-none transition-colors last:border-0 hover:bg-accent focus-visible:bg-accent sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_140px_120px]"
+                      className="grid grid-cols-[minmax(0,1fr)_120px] items-center gap-4 border-b border-border px-4 py-2 text-[13px] outline-none transition-colors last:border-0 hover:bg-hover focus-visible:bg-hover sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_140px_120px]"
                     >
                       <span className="flex min-w-0 items-center gap-2.5">
                         <FolderGlyph color={f.color} icon={f.icon} size="sm" />
@@ -274,13 +274,13 @@ export function TrashPage() {
               description="Anything you move to the trash can be restored from here. Tip: drag a card onto Trash in the sidebar."
             />
           ) : (
-            <div className="overflow-hidden rounded-lg bg-surface ring-1 ring-hairline">
+            <div className="overflow-hidden rounded-lg bg-panel ring-1 ring-border">
               {rows.map((r) => (
-                <div key={`${r.kind}:${r.id}`} className="group flex items-center gap-3 border-b border-hairline px-3 py-2.5 last:border-0 sm:px-4">
+                <div key={`${r.kind}:${r.id}`} className="group flex items-center gap-3 border-b border-border px-3 py-2.5 last:border-0 sm:px-4">
                   {r.folder ? (
                     <FolderGlyph color={r.folder.color} icon={r.folder.icon} size="lg" />
                   ) : (
-                    <Thumbnail url={r.thumb} padded={false} className="h-10 w-14 shrink-0 rounded-[5px] ring-1 ring-hairline [&_span]:hidden" />
+                    <Thumbnail url={r.thumb} padded={false} className="h-10 w-14 shrink-0 rounded-[5px] ring-1 ring-border [&_span]:hidden" />
                   )}
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[13.5px] font-medium">{r.name}</div>
@@ -348,7 +348,7 @@ export function TrashPage() {
 
 function SettingsRow({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-b border-hairline py-5 last:border-0 sm:flex-row sm:items-start sm:gap-8">
+    <div className="flex flex-col gap-3 border-b border-border py-5 last:border-0 sm:flex-row sm:items-start sm:gap-8">
       <div className="sm:w-56 sm:shrink-0">
         <div className="text-[13.5px] font-medium">{title}</div>
         {description && <div className="mt-0.5 text-[12.5px] leading-relaxed text-muted-foreground">{description}</div>}
@@ -372,14 +372,14 @@ export function SettingsPage() {
       <PageBody className="max-w-[820px]">
         <LoadGate>
           <PageTitle title="Settings" description="Preferences for this workspace and this browser." />
-          <div className="rounded-lg bg-surface px-5 ring-1 ring-hairline">
+          <div className="rounded-lg bg-panel px-5 ring-1 ring-border">
             <SettingsRow title="Workspace name" description="Shown in the sidebar and breadcrumbs.">
               <EditableText
                 label="Workspace name"
                 value={name}
                 placeholder="My Workspace"
                 onCommit={(v) => void actions.renameWorkspace(v)}
-                className="h-9 text-[14px] font-medium ring-1 ring-hairline"
+                className="h-9 text-[14px] font-medium ring-1 ring-border"
               />
             </SettingsRow>
             <SettingsRow title="Appearance" description="Drawings follow this too; the canvas is inverted in dark mode.">
@@ -396,8 +396,8 @@ export function SettingsPage() {
                     aria-checked={(theme ?? "system") === value}
                     onClick={() => setTheme(value)}
                     className={cn(
-                      "flex flex-col items-center gap-2 rounded-lg px-3 py-3 text-[12.5px] text-muted-foreground ring-1 ring-hairline outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                      (theme ?? "system") === value && "bg-brand-soft text-brand-ink ring-brand/40 hover:bg-brand-soft hover:text-brand-ink",
+                      "flex flex-col items-center gap-2 rounded-lg px-3 py-3 text-[12.5px] text-muted-foreground ring-1 ring-border outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                      (theme ?? "system") === value && "bg-accent-soft text-accent-hover ring-accent/40 hover:bg-accent-soft hover:text-accent-hover",
                     )}
                   >
                     <Icon className="size-4" /> {label}
@@ -412,7 +412,7 @@ export function SettingsPage() {
                   ["Folders", counts.folders],
                   ["In trash", counts.trash],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-lg bg-sunken px-3 py-3">
+                  <div key={k} className="rounded-lg bg-muted px-3 py-3">
                     <dd className="font-display text-[20px] font-semibold tabular-nums">{v}</dd>
                     <dt className="text-[12px] text-muted-foreground">{k}</dt>
                   </div>
@@ -420,7 +420,7 @@ export function SettingsPage() {
               </dl>
             </SettingsRow>
             <SettingsRow title="Keyboard shortcuts" description="Canvas tool shortcuts (V, R, S, C, P, T) also work inside the editor.">
-              <dl className="divide-y divide-hairline text-[13px]">
+              <dl className="divide-y divide-border text-[13px]">
                 {SHORTCUTS.flatMap((g) => g.items).map(([keys, label]) => (
                   <div key={label} className="flex items-center justify-between gap-4 py-1.5">
                     <dt className="text-muted-foreground">{label}</dt>

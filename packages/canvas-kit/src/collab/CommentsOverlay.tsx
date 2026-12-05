@@ -62,9 +62,9 @@ export function CommentsOverlay({ open, drawingId, anchorPos, onClose }: Comment
   return (
     <aside
       aria-label="Object Comments"
-      className="z-20 flex h-full w-72 shrink-0 flex-col border-l border-hairline bg-surface select-none"
+      className="z-20 flex h-full w-72 shrink-0 flex-col border-l border-border bg-panel select-none"
     >
-      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5 text-[12px] font-semibold">
           <MessageSquare className="size-3.5 text-muted-foreground" />
           <span>Comments ({comments.length})</span>
@@ -73,7 +73,7 @@ export function CommentsOverlay({ open, drawingId, anchorPos, onClose }: Comment
           type="button"
           aria-label="Close comments"
           onClick={onClose}
-          className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+          className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>
@@ -87,12 +87,12 @@ export function CommentsOverlay({ open, drawingId, anchorPos, onClose }: Comment
               : "No comments yet. Select an object or post a note below."}
           </div>
         ) : (
-          <div className="divide-y divide-hairline">
+          <div className="divide-y divide-border">
             {comments.map((c) => (
               <div key={c.id} className="space-y-1 p-3 text-[12px]">
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-foreground">{c.authorName}</span>
-                  <span className="font-mono text-[10px] text-faint">
+                  <span className="font-mono text-[10px] text-ink-4">
                     {Math.round(c.x)},{Math.round(c.y)}
                   </span>
                 </div>
@@ -103,12 +103,12 @@ export function CommentsOverlay({ open, drawingId, anchorPos, onClose }: Comment
         )}
       </ScrollArea>
 
-      <form onSubmit={submit} className="flex items-center gap-1.5 border-t border-hairline p-2">
+      <form onSubmit={submit} className="flex items-center gap-1.5 border-t border-border p-2">
         <input
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={anchorPos ? "Comment on selection…" : "Add a canvas comment…"}
-          className="h-8 min-w-0 flex-1 rounded border border-hairline bg-sunken/40 px-2 text-[12px] outline-none focus:border-brand"
+          className="h-8 min-w-0 flex-1 rounded border border-border bg-muted/40 px-2 text-[12px] outline-none focus:border-accent"
         />
         <Button type="submit" size="icon-sm" variant="brand" disabled={!body.trim() || posting} aria-label="Post comment">
           <Send className="size-3.5" />

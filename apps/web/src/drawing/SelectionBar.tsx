@@ -50,19 +50,19 @@ export function SelectionBar({
       role="toolbar"
       aria-label="Selection actions"
       data-testid="selection-bar"
-      className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-[14px] border border-line bg-panel px-1.5 py-1 shadow-lift"
+      className="pointer-events-auto absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-[14px] border border-border bg-panel px-1.5 py-1 shadow-lift"
     >
       <span className="px-2 font-mono text-[11px] tabular-nums text-muted-foreground">
         {selectedElements.length}
       </span>
-      <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+      <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
 
       <Tooltip>
         <TooltipTrigger asChild>
           <button
             type="button"
             onClick={onEditProperties}
-            className="flex h-7 items-center gap-1 rounded px-2 text-[12px] text-foreground/85 hover:bg-sunken"
+            className="flex h-7 items-center gap-1 rounded px-2 text-[12px] text-foreground/85 hover:bg-muted"
           >
             <SlidersHorizontal className="size-3.5" />
             <span>Edit</span>
@@ -77,7 +77,7 @@ export function SelectionBar({
             type="button"
             aria-label="Duplicate"
             onClick={onDuplicateSelected}
-            className="grid size-7 place-items-center rounded text-foreground/85 hover:bg-sunken"
+            className="grid size-7 place-items-center rounded text-foreground/85 hover:bg-muted"
           >
             <Copy className="size-3.5" />
           </button>
@@ -89,7 +89,7 @@ export function SelectionBar({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex h-7 items-center gap-1 rounded px-2 text-[12px] text-foreground/85 hover:bg-sunken"
+            className="flex h-7 items-center gap-1 rounded px-2 text-[12px] text-foreground/85 hover:bg-muted"
           >
             <span>Arrange</span>
             <ChevronDown className="size-3 text-muted-foreground" />
@@ -111,15 +111,15 @@ export function SelectionBar({
             type="button"
             aria-label={isLocked ? "Unlock" : "Lock"}
             onClick={onToggleLockSelected}
-            className="grid size-7 place-items-center rounded text-foreground/85 hover:bg-sunken"
+            className="grid size-7 place-items-center rounded text-foreground/85 hover:bg-muted"
           >
-            {isLocked ? <Lock className="size-3.5 text-brand-ink" /> : <Unlock className="size-3.5" />}
+            {isLocked ? <Lock className="size-3.5 text-accent-hover" /> : <Unlock className="size-3.5" />}
           </button>
         </TooltipTrigger>
         <TooltipContent>{isLocked ? "Unlock" : "Lock"}</TooltipContent>
       </Tooltip>
 
-      <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+      <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
 
       <Tooltip>
         <TooltipTrigger asChild>

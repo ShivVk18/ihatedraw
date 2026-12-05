@@ -89,7 +89,7 @@ export function FolderCard({ id, variant = "space", surface = "grid" }: { id: st
           <Link
             {...linkProps}
             className={cn(
-              "tone group/card relative flex items-center gap-3 rounded-lg bg-surface p-3 shadow-card ring-1 ring-hairline outline-none",
+              "tone group/card relative flex items-center gap-3 rounded-lg bg-panel p-3 shadow-card ring-1 ring-border outline-none",
               "transition-[box-shadow,background-color] duration-200 hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ring",
               isOver && "bg-(--tone-wash) ring-2 ring-(--tone)",
             )}
@@ -115,7 +115,7 @@ export function FolderCard({ id, variant = "space", surface = "grid" }: { id: st
         <Link
           {...linkProps}
           className={cn(
-            "tone group/card relative flex flex-col overflow-hidden rounded-lg bg-surface shadow-card ring-1 ring-hairline outline-none",
+            "tone group/card relative flex flex-col overflow-hidden rounded-lg bg-panel shadow-card ring-1 ring-border outline-none",
             "transition-[box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:shadow-lift focus-visible:ring-2 focus-visible:ring-ring",
             isOver && "-translate-y-px shadow-lift ring-2 ring-(--tone)",
           )}
@@ -143,7 +143,7 @@ export function FolderCard({ id, variant = "space", surface = "grid" }: { id: st
               </div>
             )}
             {folder.isPinned && (
-              <span className="absolute top-2 left-2 grid size-6 place-items-center rounded-md bg-surface/90 text-muted-foreground shadow-card ring-1 ring-hairline" title="Pinned">
+              <span className="absolute top-2 left-2 grid size-6 place-items-center rounded-md bg-panel/90 text-muted-foreground shadow-card ring-1 ring-border" title="Pinned">
                 <Pin className="size-3" />
               </span>
             )}
@@ -157,7 +157,7 @@ export function FolderCard({ id, variant = "space", surface = "grid" }: { id: st
                 <span className="shrink-0 whitespace-nowrap">{countLabel(summary.drawingCount, summary.folderCount)}</span>
                 {summary.lastModified && (
                   <>
-                    <span aria-hidden className="text-faint">·</span>
+                    <span aria-hidden className="text-ink-4">·</span>
                     <span className="truncate">Updated {relativeTime(summary.lastModified)}</span>
                   </>
                 )}

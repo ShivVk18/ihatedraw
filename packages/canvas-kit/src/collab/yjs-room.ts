@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import type { CanvasElement } from "@outpost/core/canvas-types";
+import { peerColors } from "@outpost/ui/tokens";
 
 export interface AwarenessPeer {
   clientId: number;
@@ -24,7 +25,7 @@ export interface CollabRoomOptions {
   onConnectionChange?: (status: "connected" | "connecting" | "disconnected") => void;
 }
 
-const PEER_COLORS = ["#c4532d", "#2f8a86", "#5d7189", "#4f8a5b", "#94566f", "#c28a1e"];
+const PEER_COLORS = peerColors;
 
 export function pickPeerColor(seed: string): string {
   let hash = 0;
@@ -96,7 +97,7 @@ export class YjsCollabRoom {
         peers.push({
           clientId,
           name: user.name,
-          color: user.color ?? "#5d7189",
+          color: user.color ?? peerColors[2],
           cursor: user.cursor ?? null,
           aiCursor: user.aiCursor ?? null,
         });

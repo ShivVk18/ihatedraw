@@ -82,7 +82,7 @@ export function EditableText({
           }
         }}
         className={cn(
-          "-mx-1.5 block w-[calc(100%+0.75rem)] resize-none rounded-md bg-surface px-1.5 outline-none ring-2 ring-ring/60",
+          "-mx-1.5 block w-[calc(100%+0.75rem)] resize-none rounded-md bg-panel px-1.5 outline-none ring-2 ring-ring/60",
           className,
           inputClassName,
         )}
@@ -98,8 +98,8 @@ export function EditableText({
         setEditing(true);
       }}
       className={cn(
-        "-mx-1.5 block w-[calc(100%+0.75rem)] rounded-md px-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
-        !value && "text-faint",
+        "-mx-1.5 block w-[calc(100%+0.75rem)] rounded-md px-1.5 text-left outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring",
+        !value && "text-ink-4",
         className,
       )}
     >
@@ -148,7 +148,7 @@ export function FolderAppearanceEditor({ folderId, showDescription = true }: { f
               title={c[0].toUpperCase() + c.slice(1)}
               style={toneStyle(c)}
               onClick={() => void actions.updateFolder(folderId, { color: c })}
-              className="tone grid size-7 place-items-center rounded-full bg-(--tone) text-white outline-none ring-offset-2 ring-offset-surface transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring aria-checked:ring-2 aria-checked:ring-(--tone)"
+              className="tone grid size-7 place-items-center rounded-full bg-(--tone) text-white outline-none ring-offset-2 ring-offset-panel transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring aria-checked:ring-2 aria-checked:ring-(--tone)"
             >
               {folder.color === c && <Check className="size-3.5" strokeWidth={3} />}
             </button>
@@ -173,7 +173,7 @@ export function FolderAppearanceEditor({ folderId, showDescription = true }: { f
                 style={toneStyle(folder.color)}
                 onClick={() => void actions.updateFolder(folderId, { icon: key })}
                 className={cn(
-                  "tone grid aspect-square place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                  "tone grid aspect-square place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
                   selected && "bg-(--tone-soft) text-(--tone-ink) ring-1 ring-(--tone-line) hover:bg-(--tone-soft) hover:text-(--tone-ink)",
                 )}
               >
@@ -187,7 +187,7 @@ export function FolderAppearanceEditor({ folderId, showDescription = true }: { f
       <div>
         <Label>Cover image</Label>
         {folder.coverUrl ? (
-          <div className="group relative overflow-hidden rounded-md ring-1 ring-hairline">
+          <div className="group relative overflow-hidden rounded-md ring-1 ring-border">
             {/* eslint-disable-next-line @next/next/no-img-element -- versioned API image */}
             <img src={folder.coverUrl} alt="Folder cover" className="h-24 w-full object-cover" />
             <div className="absolute right-1.5 bottom-1.5 flex gap-1">
@@ -234,9 +234,9 @@ export function FolderDetailsPanel({ folderId }: { folderId: string }) {
   return (
     <aside
       aria-label="Folder details"
-      className="flex w-[300px] shrink-0 flex-col border-l border-hairline bg-surface max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-float animate-in duration-200 slide-in-from-right-4 fade-in-0"
+      className="flex w-[300px] shrink-0 flex-col border-l border-border bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-30 max-lg:shadow-float animate-in duration-200 slide-in-from-right-4 fade-in-0"
     >
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-hairline pr-2 pl-4">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border pr-2 pl-4">
         <span className="text-[13px] font-semibold">Details</span>
         <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={() => setOpen(false)}>
           <X />
@@ -258,9 +258,9 @@ export function FolderDetailsPanel({ folderId }: { folderId: string }) {
             </div>
           ))}
         </dl>
-        <div className="h-px bg-hairline" />
+        <div className="h-px bg-border" />
         <FolderAppearanceEditor folderId={folderId} />
-        <div className="h-px bg-hairline" />
+        <div className="h-px bg-border" />
         <div className="flex flex-col gap-1.5">
           <Button variant="outline" size="sm" className="justify-start" onClick={() => void actions.togglePin(folderId)}>
             {folder.isPinned ? <PinOff /> : <Pin />} {folder.isPinned ? "Unpin from Home" : "Pin to Home"}

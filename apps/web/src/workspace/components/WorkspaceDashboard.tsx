@@ -97,7 +97,7 @@ function Hero() {
             <button
               type="button"
               onClick={() => setDraft(t.prompt)}
-              className="h-8 rounded-full border border-line bg-panel px-3.5 font-mono text-[12px] text-ink-2 shadow-card transition-[transform,color] duration-150 ease-out hover:-translate-y-px hover:text-ink"
+              className="h-8 rounded-full border border-border bg-panel px-3.5 font-mono text-[12px] text-ink-2 shadow-card transition-[transform,color] duration-150 ease-out hover:-translate-y-px hover:text-ink"
             >
               {t.slug}
             </button>
@@ -132,7 +132,7 @@ function RecentBoards() {
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center gap-4 rounded-[20px] border border-dashed border-line-strong px-6 py-12 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-[20px] border border-dashed border-border-strong px-6 py-12 text-center">
           <p className="max-w-sm text-[14px] leading-relaxed text-ink-3">
             No boards yet. Describe one above, or start from a blank canvas.
           </p>
@@ -140,21 +140,21 @@ function RecentBoards() {
             <button
               type="button"
               onClick={() => void actions.newDrawing(null)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-ink"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-semibold text-white hover:bg-accent-hover"
             >
               <FilePlus2 className="size-4" strokeWidth={1.75} /> New board
             </button>
             <button
               type="button"
               onClick={() => void actions.newFolder(null, "grid")}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted-bg"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted"
             >
               <FolderPlus className="size-4" strokeWidth={1.75} /> New project
             </button>
             <button
               type="button"
               onClick={() => void actions.importFiles(null)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted-bg"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-4 text-[13px] font-medium text-ink-2 hover:bg-muted"
             >
               <Import className="size-4" strokeWidth={1.75} /> Import
             </button>
@@ -203,7 +203,7 @@ function Pipeline() {
         {latest && (
           <Link
             href={drawingHref(latest.id)}
-            className="mt-4 inline-flex h-8 items-center rounded-full bg-brand px-3.5 text-[12.5px] font-semibold text-white transition-colors duration-150 hover:bg-brand-ink"
+            className="mt-4 inline-flex h-8 items-center rounded-full bg-accent px-3.5 text-[12.5px] font-semibold text-white transition-colors duration-150 hover:bg-accent-hover"
           >
             Review spec
           </Link>

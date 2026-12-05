@@ -15,7 +15,7 @@ export function Panel({
       data-slot="panel"
       className={cn(
         variant === "panel"
-          ? "rounded-[var(--radius-panel)] border border-line bg-panel"
+          ? "rounded-[var(--radius-panel)] border border-border bg-panel"
           : "rounded-[var(--radius-section)] bg-subtle",
         className,
       )}

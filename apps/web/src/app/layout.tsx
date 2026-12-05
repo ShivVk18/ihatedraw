@@ -5,6 +5,7 @@ import { Toaster } from "@outpost/ui/components/sonner";
 import { TooltipProvider } from "@outpost/ui/components/tooltip";
 import { WorkspaceProvider } from "@/workspace/components/WorkspaceProvider";
 import "./globals.css";
+import { themeColor } from "@outpost/ui/tokens";
 
 /** Primary UI font. */
 const interTight = Inter_Tight({
@@ -42,8 +43,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ECEDF0" },
-    { media: "(prefers-color-scheme: dark)", color: "#0E0F12" },
+    { media: "(prefers-color-scheme: light)", color: themeColor.light },
+    { media: "(prefers-color-scheme: dark)", color: themeColor.dark },
   ],
 };
 

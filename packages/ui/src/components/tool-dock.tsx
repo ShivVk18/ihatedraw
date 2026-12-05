@@ -10,7 +10,7 @@ export function ToolDock({ className, children, ...props }: React.ComponentProps
   return (
     <nav
       className={cn(
-        "flex w-[56px] flex-col items-center gap-0.5 overflow-y-auto rounded-[20px] border border-line bg-panel p-1.5 shadow-lift select-none [scrollbar-width:none]",
+        "flex w-[56px] flex-col items-center gap-0.5 overflow-y-auto rounded-[20px] border border-border bg-panel p-1.5 shadow-lift select-none [scrollbar-width:none]",
         className,
       )}
       {...props}
@@ -21,13 +21,13 @@ export function ToolDock({ className, children, ...props }: React.ComponentProps
 }
 
 export function ToolDockSeparator() {
-  return <div aria-hidden className="my-1 h-px w-6 shrink-0 bg-line" />;
+  return <div aria-hidden className="my-1 h-px w-6 shrink-0 bg-border" />;
 }
 
 export const toolDockButtonClass = (active: boolean) =>
   cn(
     "relative grid size-11 shrink-0 place-items-center rounded-[14px] transition-colors duration-150 ease-out",
-    active ? "bg-brand-soft text-brand-ink" : "text-ink-3 hover:bg-muted-bg hover:text-ink",
+    active ? "bg-accent-soft text-accent-hover" : "text-ink-3 hover:bg-muted hover:text-ink",
   );
 
 export const ToolDockButton = React.forwardRef<

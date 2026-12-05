@@ -5,6 +5,7 @@ import type { AppState, BinaryFiles, CanvasElement, NonDeleted } from "@outpost/
 import type { SceneData } from "@outpost/core/contracts";
 import { toSceneData } from "./scene";
 import { renderSceneToPngBlob, renderSceneToSvgString } from "./vector-renderer";
+import { canvasColors } from "@outpost/ui/tokens";
 
 export interface SceneSource {
   elements: readonly CanvasElement[];
@@ -57,7 +58,7 @@ export async function exportJson(scene: SceneSource, title: string): Promise<voi
     version: 2,
     elements: nonDeleted(scene.elements),
     appState: {
-      viewBackgroundColor: scene.appState.viewBackgroundColor ?? "#ffffff",
+      viewBackgroundColor: scene.appState.viewBackgroundColor ?? canvasColors.exportBackground,
       gridSize: scene.appState.gridSize ?? 20,
     },
     files: scene.files,
@@ -106,7 +107,7 @@ export async function renderThumbnail(scene: SceneSource): Promise<Blob | null> 
   return renderSceneToPngBlob(
     elements,
     {
-      viewBackgroundColor: scene.appState.viewBackgroundColor ?? "#ffffff",
+      viewBackgroundColor: scene.appState.viewBackgroundColor ?? canvasColors.exportBackground,
       exportBackground: true,
       exportWithDarkMode: false,
     },

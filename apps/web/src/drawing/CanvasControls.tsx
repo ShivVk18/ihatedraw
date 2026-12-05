@@ -59,28 +59,28 @@ export function CanvasControls({
   return (
     <>
       {/* Top-left compact zoom & grid pill */}
-      <div className="pointer-events-auto absolute top-3 left-3 z-10 flex h-10 items-center gap-0.5 rounded-full border border-line bg-panel px-1 shadow-card select-none">
+      <div className="pointer-events-auto absolute top-3 left-3 z-10 flex h-10 items-center gap-0.5 rounded-full border border-border bg-panel px-1 shadow-card select-none">
         <button
           type="button"
           aria-label="Toggle minimap"
           aria-pressed={minimapOpen}
           onClick={() => setMinimapOpen((v) => !v)}
           className={cn(
-            "grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted-bg hover:text-foreground",
-            minimapOpen && "bg-brand-soft text-brand-ink",
+            "grid size-7 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+            minimapOpen && "bg-accent-soft text-accent-hover",
           )}
           title="Toggle minimap"
         >
           <MapIcon className="size-3.5" />
         </button>
 
-        <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+        <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
 
         <button
           type="button"
           aria-label="Zoom out"
           onClick={onZoomOut}
-          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted-bg hover:text-foreground"
+          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Minus className="size-3.5" />
         </button>
@@ -88,7 +88,7 @@ export function CanvasControls({
           type="button"
           aria-label="Reset zoom"
           onClick={onZoomReset}
-          className="type-meta h-7 min-w-[44px] rounded-full px-1 text-center text-foreground hover:bg-muted-bg"
+          className="type-meta h-7 min-w-[44px] rounded-full px-1 text-center text-foreground hover:bg-muted"
         >
           {Math.round(zoom * 100)}%
         </button>
@@ -96,18 +96,18 @@ export function CanvasControls({
           type="button"
           aria-label="Zoom in"
           onClick={onZoomIn}
-          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted-bg hover:text-foreground"
+          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <Plus className="size-3.5" />
         </button>
 
-        <span aria-hidden className="mx-0.5 h-4 w-px bg-hairline" />
+        <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
 
         <button
           type="button"
           aria-label="Fit to content"
           onClick={onFitToContent}
-          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted-bg hover:text-foreground"
+          className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
           title="Fit to content"
         >
           <LocateFixed className="size-3.5" />
@@ -116,7 +116,7 @@ export function CanvasControls({
           type="button"
           aria-label="Cycle grid"
           onClick={onCycleGrid}
-          className="type-meta flex h-7 items-center gap-1 rounded-full px-1.5 text-muted-foreground hover:bg-muted-bg hover:text-foreground"
+          className="type-meta flex h-7 items-center gap-1 rounded-full px-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           title={`Grid: ${gridStyle}`}
         >
           <Grid3X3 className="size-3" />
@@ -128,7 +128,7 @@ export function CanvasControls({
       {minimapOpen && visibleElements.length > 0 && (
         <div
           aria-label="Canvas minimap"
-          className="pointer-events-auto absolute right-3 bottom-24 z-10 hidden overflow-hidden rounded-[16px] border border-line bg-panel p-1.5 shadow-lift sm:block"
+          className="pointer-events-auto absolute right-3 bottom-24 z-10 hidden overflow-hidden rounded-[16px] border border-border bg-panel p-1.5 shadow-lift sm:block"
         >
           <svg
             viewBox={`${minX} ${minY} ${width} ${height}`}
@@ -143,7 +143,7 @@ export function CanvasControls({
                 width={Math.max(el.width, 12)}
                 height={Math.max(el.height, 12)}
                 rx={2}
-                fill={el.type === "text" ? "var(--brand)" : "var(--ink)"}
+                fill={el.type === "text" ? "var(--accent)" : "var(--ink)"}
                 fillOpacity={el.type === "text" ? 0.28 : 0.14}
                 stroke="var(--ink)"
                 strokeOpacity={0.35}

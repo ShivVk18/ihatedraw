@@ -125,7 +125,7 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
         </p>
 
         {total === 0 ? (
-          <div className="mt-8 rounded-[16px] border border-dashed border-line-strong px-5 py-6 text-[14px] leading-relaxed text-ink-3">
+          <div className="mt-8 rounded-[16px] border border-dashed border-border-strong px-5 py-6 text-[14px] leading-relaxed text-ink-3">
             Add labeled cards, decisions or notes to the canvas. Each one becomes a numbered section here, linked both ways.
           </div>
         ) : (
@@ -154,12 +154,12 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
         )}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-[30px] py-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-[30px] py-4">
         <button
           type="button"
           disabled={total === 0}
           onClick={() => void copy(specToTickets(groups), "Tickets copied as a Markdown checklist")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted-bg hover:text-ink disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted hover:text-ink disabled:opacity-50"
         >
           <ListChecks className="size-4" strokeWidth={1.75} /> Create tickets
         </button>
@@ -167,7 +167,7 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
           type="button"
           disabled={total === 0}
           onClick={() => void copy(specToMarkdown(title, groups), "PR description copied")}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted-bg hover:text-ink disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink-2 transition-colors duration-150 hover:bg-muted hover:text-ink disabled:opacity-50"
         >
           <ClipboardCopy className="size-4" strokeWidth={1.75} /> Copy PR description
         </button>
@@ -200,7 +200,7 @@ function SpecSectionItem({
         className={cn(
           "group block w-full rounded-[14px] border px-3.5 py-3 text-left transition-colors duration-150 ease-out",
           highlighted
-            ? "border-transparent bg-brand-soft"
+            ? "border-transparent bg-accent-soft"
             : decision
               ? "border-decision-line bg-decision hover:brightness-[0.99]"
               : "border-transparent hover:bg-subtle",
@@ -208,10 +208,10 @@ function SpecSectionItem({
         )}
       >
         <div className="flex items-baseline gap-2.5">
-          <span className={cn("shrink-0 font-mono text-[11.5px] font-medium", highlighted ? "text-brand-ink" : "text-ink-4")}>{s.number}</span>
+          <span className={cn("shrink-0 font-mono text-[11.5px] font-medium", highlighted ? "text-accent-hover" : "text-ink-4")}>{s.number}</span>
           <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-ink">{s.title}</span>
           {fresh ? (
-            <span className="shrink-0 font-mono text-[11px] text-brand-ink">← new on canvas</span>
+            <span className="shrink-0 font-mono text-[11px] text-accent-hover">← new on canvas</span>
           ) : (
             <span className="shrink-0 font-mono text-[11px] text-ink-4">{s.typeLabel}</span>
           )}
@@ -232,7 +232,7 @@ function SpecSectionItem({
             {typing && (
               <span className="inline-flex items-center gap-2">
                 <AgentPill status="writing…" />
-                <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-brand" />
+                <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-accent" />
               </span>
             )}
           </div>
@@ -298,7 +298,7 @@ export function CanvasSectionTags({
               }}
               className={cn(
                 "absolute top-0 left-0 flex items-center justify-end font-mono",
-                on ? "text-brand-ink" : "text-ink-4",
+                on ? "text-accent-hover" : "text-ink-4",
               )}
             >
               §{s.number}
@@ -311,11 +311,11 @@ export function CanvasSectionTags({
             style={{ transform: `translate3d(${left}px, ${top - 22}px, 0)`, width }}
             className="absolute top-0 left-0 flex items-center justify-between gap-2 px-1 font-mono text-[11px] leading-4"
           >
-            <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-brand-ink" : "text-ink-4")}>
+            <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-accent-hover" : "text-ink-4")}>
               {spec.fresh.has(s.id) && <span className="hatch inline-block h-3 w-5 shrink-0 rounded-[3px]" />}
               {s.typeLabel}
             </span>
-            <span className={cn("shrink-0", on ? "text-brand-ink" : "text-ink-4")}>§{s.number}</span>
+            <span className={cn("shrink-0", on ? "text-accent-hover" : "text-ink-4")}>§{s.number}</span>
           </div>
         );
       })}

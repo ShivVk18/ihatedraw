@@ -212,7 +212,7 @@ function ComposerActions({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-brand px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-brand-ink disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-accent px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-accent-hover disabled:opacity-60"
         >
           {busy && <Loader2 className="size-4 animate-spin" />}
           {submitLabel}
@@ -223,7 +223,7 @@ function ComposerActions({
           aria-label="Send to agent"
           disabled={busy}
           className={cn(
-            "grid size-8 place-items-center rounded-[10px] bg-brand text-white transition-[background-color,opacity] duration-150 ease-out hover:bg-brand-ink disabled:opacity-60",
+            "grid size-8 place-items-center rounded-[10px] bg-accent text-white transition-[background-color,opacity] duration-150 ease-out hover:bg-accent-hover disabled:opacity-60",
             !canSubmit && "opacity-80",
           )}
         >

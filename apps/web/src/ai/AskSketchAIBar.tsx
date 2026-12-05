@@ -118,7 +118,7 @@ export function AskSketchAIBar({
     >
       {commandStatus && (
         <div
-          className="flex w-full flex-col gap-1.5 rounded-[16px] border border-line bg-panel px-3 py-2 text-[12px] shadow-lift"
+          className="flex w-full flex-col gap-1.5 rounded-[16px] border border-border bg-panel px-3 py-2 text-[12px] shadow-lift"
           role="status"
         >
           <div className="flex items-center justify-between gap-2">
@@ -136,7 +136,7 @@ export function AskSketchAIBar({
                 <button
                   type="button"
                   onClick={onUndoCommand}
-                  className="inline-flex items-center gap-1 rounded-md border border-hairline bg-sunken px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
                 >
                   <RotateCcw className="size-3" /> Undo
                 </button>
@@ -175,7 +175,7 @@ export function AskSketchAIBar({
                     key={c.id}
                     type="button"
                     onClick={() => onSelectCandidate(c.id)}
-                    className="rounded-md border border-hairline bg-sunken px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
+                    className="rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground hover:bg-muted"
                   >
                     {c.label} <span className="text-muted-foreground">({c.type})</span>
                   </button>

@@ -96,7 +96,7 @@ function NavItem({
         "group/nav flex h-[30px] items-center gap-2.5 rounded-md text-[13px] text-sidebar-foreground outline-none transition-colors",
         collapsed ? "w-[34px] justify-center" : "px-2",
         "hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        active && "bg-surface font-medium text-foreground shadow-card ring-1 ring-hairline hover:bg-surface",
+        active && "bg-panel font-medium text-foreground shadow-card ring-1 ring-border hover:bg-panel",
         isOver && "bg-destructive/10 text-destructive ring-1 ring-destructive/40",
       )}
     >
@@ -104,7 +104,7 @@ function NavItem({
       {!collapsed && (
         <>
           <span className="flex-1 truncate">{label}</span>
-          {count !== undefined && count > 0 && <span className="text-[11.5px] text-faint tabular-nums">{count}</span>}
+          {count !== undefined && count > 0 && <span className="text-[11.5px] text-ink-4 tabular-nums">{count}</span>}
           {shortcut && !count && (
             <span aria-hidden className="hidden gap-0.5 opacity-0 transition-opacity group-hover/nav:opacity-100 lg:flex">
               {shortcut.split(" ").map((k) => (
@@ -188,7 +188,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
                 <span className="block truncate font-display text-[13.5px] leading-4 font-semibold tracking-[-0.01em]">{name}</span>
                 <span className="block truncate text-[11px] leading-4 text-muted-foreground">SketchAI</span>
               </span>
-              <ChevronsUpDown className="size-3.5 shrink-0 text-faint" />
+              <ChevronsUpDown className="size-3.5 shrink-0 text-ink-4" />
             </>
           )}
         </button>
@@ -203,7 +203,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
               {counts.d} drawings · {counts.f} folders
             </span>
           </span>
-          <Check className="text-brand" />
+          <Check className="text-accent" />
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => setRenaming(true)} disabled={collapsed}>
           <Pencil /> Rename workspace
@@ -291,7 +291,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                 type="button"
                 aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                 onClick={() => setCollapsed(!collapsed)}
-                className="grid size-7 shrink-0 place-items-center rounded-md text-faint outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="grid size-7 shrink-0 place-items-center rounded-md text-ink-4 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
               </button>
@@ -343,7 +343,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                 type="button"
                 aria-label="New folder at root"
                 onClick={() => void actions.newFolder(null, "grid")}
-                className="grid size-[34px] place-items-center rounded-md text-faint outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                className="grid size-[34px] place-items-center rounded-md text-ink-4 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
               >
                 <Plus className="size-4" />
               </button>
@@ -362,7 +362,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                     type="button"
                     aria-label="New drawing at root"
                     onClick={() => void actions.newDrawing(null)}
-                    className="grid size-6 place-items-center rounded-md text-faint outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                    className="grid size-6 place-items-center rounded-md text-ink-4 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                   >
                     <FilePlus2 className="size-3.5" />
                   </button>
@@ -375,7 +375,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                     type="button"
                     aria-label="New folder at root"
                     onClick={() => void actions.newFolder(null, "tree")}
-                    className="grid size-6 place-items-center rounded-md text-faint outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+                    className="grid size-6 place-items-center rounded-md text-ink-4 outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
                   >
                     <FolderPlus className="size-3.5" />
                   </button>
@@ -391,7 +391,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                 {...dropProps}
                 className={cn(
                   "min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 transition-colors",
-                  isOver && "bg-brand-soft/60 ring-1 ring-brand/30 ring-inset",
+                  isOver && "bg-accent-soft/60 ring-1 ring-accent/30 ring-inset",
                 )}
               >
                 {loadState !== "ready" && isEmpty ? (
@@ -407,7 +407,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
                   <button
                     type="button"
                     onClick={() => void actions.newFolder(null, "tree")}
-                    className="mx-1 mt-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-md border border-dashed border-hairline px-2.5 py-2 text-left text-[12.5px] text-muted-foreground outline-none hover:border-faint hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                    className="mx-1 mt-1 flex w-[calc(100%-0.5rem)] items-center gap-2 rounded-md border border-dashed border-border px-2.5 py-2 text-left text-[12.5px] text-muted-foreground outline-none hover:border-ink-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <FolderPlus className="size-3.5" /> Create your first folder
                   </button>

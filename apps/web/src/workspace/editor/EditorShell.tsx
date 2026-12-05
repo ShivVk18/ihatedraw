@@ -153,7 +153,7 @@ function TitleEditor({ value, onCommit, onCancel }: { value: string; onCommit: (
         if (e.key === "Escape") finish(false);
       }}
       style={{ width: `${Math.min(Math.max(draft.length, 8) + 2, 48)}ch` }}
-      className="h-7 max-w-[40vw] rounded-[8px] bg-panel px-1.5 font-mono text-[12.5px] text-ink outline-none ring-2 ring-brand"
+      className="h-7 max-w-[40vw] rounded-[8px] bg-panel px-1.5 font-mono text-[12.5px] text-ink outline-none ring-2 ring-accent"
     />
   );
 }
@@ -398,7 +398,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   )}
                 </>
               ) : (
-                <div className="h-3.5 w-44 animate-pulse rounded-full bg-muted-bg" />
+                <div className="h-3.5 w-44 animate-pulse rounded-full bg-muted" />
               )}
               {ready && meta && (
                 <button
@@ -456,7 +456,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   <button
                     type="button"
                     aria-label="Export"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                   >
                     <Download className="size-4" strokeWidth={1.75} /> <span className="max-sm:hidden">Export</span>
                   </button>
@@ -477,7 +477,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-brand-ink"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-accent-hover"
               >
                 <Share2 className="size-4 sm:hidden" strokeWidth={1.75} />
                 <span className="max-sm:sr-only">Share</span>
@@ -545,7 +545,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
       <div className={cn("relative min-h-0 flex-1 px-3 pb-3 max-lg:overflow-y-auto", focusMode && "pt-3")}>
         {load.state === "loading" && (
-          <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-line">
+          <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-border">
             <span className="flex items-center gap-2 rounded-full bg-panel px-3.5 py-1.5 font-mono text-[12px] text-ink-3 shadow-card">
               <Loader2 className="size-3.5 animate-spin" /> Opening drawing…
             </span>
@@ -615,7 +615,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
         {/* Focus mode: the chrome collapses into one floating pill. */}
         {ready && focusMode && (
-          <div className="absolute bottom-24 left-7 z-10 flex items-center gap-1.5 rounded-full border border-line bg-panel py-1 pr-1 pl-1 shadow-lift animate-in fade-in-0 slide-in-from-bottom-2">
+          <div className="absolute bottom-24 left-7 z-10 flex items-center gap-1.5 rounded-full border border-border bg-panel py-1 pr-1 pl-1 shadow-lift animate-in fade-in-0 slide-in-from-bottom-2">
             <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace" className="rounded-full">
               <Link href={folderHref(folderId)}>
                 <ArrowLeft />

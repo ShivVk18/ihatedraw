@@ -19,6 +19,7 @@ import {
   polygonPointsForShape,
   strokeDashArrayForStyle,
 } from "./vector-renderer";
+import { canvasColors } from "@outpost/ui/tokens";
 
 export type GridStyle = "crosshair" | "dots" | "lines" | "none";
 
@@ -68,7 +69,7 @@ function createNewElement(
     width: 1,
     height: 1,
     angle: 0,
-    strokeColor: "#16181D",
+    strokeColor: canvasColors.ink,
     backgroundColor: "transparent",
     fillStyle: "solid",
     strokeWidth: 2,
@@ -591,7 +592,7 @@ export function SketchCanvas({
       width: Math.max(60, el.width - 24),
       height: Math.max(28, el.height - 24),
       // Labels on stickies and light-bordered cards use ink so text stays readable.
-      strokeColor: isSticky || ["#dadce2", "#e1e2e7"].includes((el.strokeColor ?? "").toLowerCase()) ? "#16181D" : el.strokeColor || "#16181D",
+      strokeColor: isSticky || (canvasColors.quietStrokes as readonly string[]).includes((el.strokeColor ?? "").toLowerCase()) ? canvasColors.ink : el.strokeColor || canvasColors.ink,
       strokeWidth: 1,
       opacity: el.opacity ?? 100,
       groupIds: [...el.groupIds],
@@ -997,11 +998,11 @@ export function SketchCanvas({
     // white, softly bordered, rounded card.
     const isCard =
       shapeType === "rectangle" &&
-      ["", "transparent", "#ffffff"].includes((s.currentItemBackgroundColor ?? "").toLowerCase()) &&
-      ["#16181d", "#262421", "#2b2a28"].includes((s.currentItemStrokeColor ?? "").toLowerCase());
+      ["", "transparent", canvasColors.white.toLowerCase()].includes((s.currentItemBackgroundColor ?? "").toLowerCase()) &&
+      (canvasColors.defaultInks as readonly string[]).includes((s.currentItemStrokeColor ?? "").toLowerCase());
     const newEl = createNewElement(shapeType, pt.x, pt.y, {
-      strokeColor: isSticky ? "#EFE3A0" : isFrame ? "#6B6F79" : isGlassShape ? "#60A5FA" : isCard ? "#DADCE2" : s.currentItemStrokeColor,
-      backgroundColor: isSticky ? "#FFFBD9" : isFrame ? "transparent" : isGlassShape ? "#3B82F6" : isCard ? "#FFFFFF" : s.currentItemBackgroundColor,
+      strokeColor: isSticky ? canvasColors.stickyStroke : isFrame ? canvasColors.frameStroke : isGlassShape ? canvasColors.glassStroke : isCard ? canvasColors.cardStroke : s.currentItemStrokeColor,
+      backgroundColor: isSticky ? canvasColors.stickyFill : isFrame ? "transparent" : isGlassShape ? canvasColors.glassFill : isCard ? canvasColors.white : s.currentItemBackgroundColor,
       fillStyle: isGlassShape ? "glass" : s.currentItemFillStyle,
       strokeWidth: isFrame ? 1.25 : isGlassShape || isCard ? 1.5 : s.currentItemStrokeWidth,
       strokeStyle: isFrame ? "dashed" : s.currentItemStrokeStyle,
@@ -1359,7 +1360,7 @@ export function SketchCanvas({
         <g transform={`scale(${zoom}) translate(${appState.scrollX}, ${appState.scrollY})`}>
           <defs>
             <filter id="glass-shadow" x="-15%" y="-15%" width="130%" height="130%">
-              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor="#0F172A" floodOpacity="0.14" />
+              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor={canvasColors.glassShadow} floodOpacity="0.14" />
             </filter>
             {visibleElements
               .filter((el) => el.fillStyle === "glass")
@@ -1367,18 +1368,18 @@ export function SketchCanvas({
                 const base =
                   el.backgroundColor && el.backgroundColor !== "transparent"
                     ? el.backgroundColor
-                    : "#60A5FA";
+                    : canvasColors.glassStroke;
                 return (
                   <g key={`glass-defs-${el.id}`}>
                     <linearGradient id={`glass-fill-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+                      <stop offset="0%" stopColor={canvasColors.white} stopOpacity="0.45" />
                       <stop offset="45%" stopColor={base} stopOpacity="0.24" />
                       <stop offset="100%" stopColor={base} stopOpacity="0.08" />
                     </linearGradient>
                     <linearGradient id={`glass-stroke-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.95" />
+                      <stop offset="0%" stopColor={canvasColors.white} stopOpacity="0.95" />
                       <stop offset="50%" stopColor={el.strokeColor || base} stopOpacity="0.6" />
-                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.75" />
+                      <stop offset="100%" stopColor={canvasColors.white} stopOpacity="0.75" />
                     </linearGradient>
                   </g>
                 );
@@ -1433,7 +1434,7 @@ export function SketchCanvas({
                 : el.fillStyle === "hachure" || el.fillStyle === "cross-hatch"
                   ? `url(#fill-pat-${el.id})`
                   : el.backgroundColor;
-            const stroke = isGlass ? `url(#glass-stroke-${el.id})` : el.strokeColor || "#2B2A28";
+            const stroke = isGlass ? `url(#glass-stroke-${el.id})` : el.strokeColor || canvasColors.ink;
             const sw = el.strokeWidth || 2;
             const dash = strokeDashArrayForStyle(el.strokeStyle, sw);
             const cx = el.x + el.width / 2;
@@ -1486,8 +1487,8 @@ export function SketchCanvas({
                 {el.type === "sticky" && (
                   <path
                     d={stickyPath(el.x, el.y, el.width, el.height)}
-                    fill={fill === "none" ? "#FFFBD9" : fill}
-                    stroke={stroke || "#EFE3A0"}
+                    fill={fill === "none" ? canvasColors.stickyFill : fill}
+                    stroke={stroke || canvasColors.stickyStroke}
                     strokeWidth={Math.min(sw, 1.5)}
                     strokeLinejoin="round"
                   />
@@ -1598,7 +1599,7 @@ export function SketchCanvas({
                     </>
                   )}
                 {el.type === "text" && editingText?.elementId !== el.id && Boolean(el.customData?.chip) && (
-                  <rect x={el.x} y={el.y} width={el.width} height={el.height} rx={6} fill="#FFFFFF" />
+                  <rect x={el.x} y={el.y} width={el.width} height={el.height} rx={6} fill={canvasColors.white} />
                 )}
                 {el.type === "text" && editingText?.elementId !== el.id && (
                   <text
@@ -1737,7 +1738,7 @@ export function SketchCanvas({
             <path
               d={buildSmoothFreehandPath(laserPoints.map((p) => [p.x, p.y] as const))}
               fill="none"
-              className="stroke-brand"
+              className="stroke-accent"
               strokeWidth={3 / zoom}
               strokeLinecap="round"
               strokeOpacity={0.8}
@@ -1769,7 +1770,7 @@ export function SketchCanvas({
             textAlign: editingText.textAlign,
             color: editingText.color,
           }}
-          className="absolute z-20 resize-none rounded border border-brand bg-surface/90 p-1 outline-none"
+          className="absolute z-20 resize-none rounded border border-accent bg-panel/90 p-1 outline-none"
         />
       )}
     </div>

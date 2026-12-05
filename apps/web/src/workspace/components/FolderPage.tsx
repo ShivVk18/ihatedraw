@@ -64,18 +64,18 @@ export function GalleryToolbar({
 
   return (
     <div className="mb-8 flex flex-wrap items-center gap-2">
-      <label className="flex h-8 w-full items-center gap-2 rounded-md bg-surface px-2.5 shadow-card ring-1 ring-hairline focus-within:ring-2 focus-within:ring-ring sm:w-60">
-        <Search className="size-3.5 shrink-0 text-faint" />
+      <label className="flex h-8 w-full items-center gap-2 rounded-md bg-panel px-2.5 shadow-card ring-1 ring-border focus-within:ring-2 focus-within:ring-ring sm:w-60">
+        <Search className="size-3.5 shrink-0 text-ink-4" />
         <input
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onQuery("")}
           placeholder="Filter this folder"
           aria-label="Filter this folder"
-          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-ink-4"
         />
         {query && (
-          <button type="button" aria-label="Clear filter" onClick={() => onQuery("")} className="text-faint hover:text-foreground">
+          <button type="button" aria-label="Clear filter" onClick={() => onQuery("")} className="text-ink-4 hover:text-foreground">
             <X className="size-3.5" />
           </button>
         )}
@@ -85,7 +85,7 @@ export function GalleryToolbar({
         aria-pressed={favoritesOnly}
         onClick={() => onFavoritesOnly(!favoritesOnly)}
         className={cn(
-          "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground ring-1 ring-hairline outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+          "flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] text-muted-foreground ring-1 ring-border outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
           favoritesOnly && "bg-warning/10 text-foreground ring-warning/40",
         )}
       >
@@ -108,7 +108,7 @@ export function GalleryToolbar({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="flex rounded-md p-0.5 ring-1 ring-hairline" role="radiogroup" aria-label="Layout">
+        <div className="flex rounded-md p-0.5 ring-1 ring-border" role="radiogroup" aria-label="Layout">
           {(["grid", "list"] as GalleryView[]).map((v) => (
             <button
               key={v}
@@ -118,8 +118,8 @@ export function GalleryToolbar({
               aria-label={v === "grid" ? "Grid view" : "List view"}
               onClick={() => setView(v)}
               className={cn(
-                "grid size-6 place-items-center rounded-[4px] text-faint outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-                view === v && "bg-surface text-foreground shadow-card ring-1 ring-hairline",
+                "grid size-6 place-items-center rounded-[4px] text-ink-4 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                view === v && "bg-panel text-foreground shadow-card ring-1 ring-border",
               )}
             >
               {v === "grid" ? <LayoutGrid className="size-3.5" /> : <List className="size-3.5" />}
@@ -170,7 +170,7 @@ function FolderHero({ folderId }: { folderId: string }) {
   return (
     <div className="mb-8 animate-rise" style={toneStyle(folder.color)}>
       {folder.coverUrl && (
-        <div className="-mt-4 mb-6 overflow-hidden rounded-lg ring-1 ring-hairline sm:-mt-6">
+        <div className="-mt-4 mb-6 overflow-hidden rounded-lg ring-1 ring-border sm:-mt-6">
           {/* eslint-disable-next-line @next/next/no-img-element -- versioned API image */}
           <img src={folder.coverUrl} alt="" className="h-40 w-full object-cover sm:h-48" />
         </div>
@@ -200,7 +200,7 @@ function FolderHero({ folderId }: { folderId: string }) {
                 type="button"
                 title="Rename"
                 onClick={() => setRenaming({ id: folderId, surface: "header" })}
-                className="-mx-1.5 max-w-full truncate rounded-md px-1.5 text-left font-display text-[28px] leading-[1.2] font-semibold tracking-[-0.025em] outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                className="-mx-1.5 max-w-full truncate rounded-md px-1.5 text-left font-display text-[28px] leading-[1.2] font-semibold tracking-[-0.025em] outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {folder.name}
               </button>
@@ -221,7 +221,7 @@ function FolderHero({ folderId }: { folderId: string }) {
             <span>{countLabel(summary.drawingCount, summary.folderCount)}</span>
             {summary.lastModified && (
               <>
-                <span aria-hidden className="text-faint">·</span>
+                <span aria-hidden className="text-ink-4">·</span>
                 <span>Updated {relativeTime(summary.lastModified)}</span>
               </>
             )}
@@ -251,7 +251,7 @@ function EditableTitle({ value, onDone }: { value: string; onDone: (v: string | 
           onDone(null);
         }
       }}
-      className="-mx-1.5 w-[calc(100%+0.75rem)] rounded-md bg-surface px-1.5 font-display text-[28px] leading-[1.2] font-semibold tracking-[-0.025em] outline-none ring-2 ring-ring/60"
+      className="-mx-1.5 w-[calc(100%+0.75rem)] rounded-md bg-panel px-1.5 font-display text-[28px] leading-[1.2] font-semibold tracking-[-0.025em] outline-none ring-2 ring-ring/60"
     />
   );
 }
@@ -350,7 +350,7 @@ function FolderContents({ folderId }: { folderId: string }) {
                 <button
                   type="button"
                   onClick={() => void actions.newDrawing(folderId)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-hairline py-8 text-[13px] text-muted-foreground outline-none transition-colors hover:border-faint hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border py-8 text-[13px] text-muted-foreground outline-none transition-colors hover:border-ink-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <FilePlus2 className="size-4" /> Start the first drawing in this folder <Kbd>⌥N</Kbd>
                 </button>
@@ -377,7 +377,7 @@ export function FolderPage({ folderId }: { folderId: string }) {
           size="icon-sm"
           aria-label="Folder details"
           aria-pressed={detailsOpen}
-          className={cn(detailsOpen && "bg-accent text-foreground")}
+          className={cn(detailsOpen && "bg-hover text-foreground")}
           onClick={() => setDetailsOpen(!detailsOpen)}
         >
           <PanelRight />

@@ -75,7 +75,7 @@ function Row({ icon, label, hint, shortcut }: { icon: ReactNode; label: ReactNod
       <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
       {/* flex-1: the item's built-in (hidden) check icon also uses ml-auto. */}
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="max-w-[45%] truncate pl-4 text-[12px] text-faint">{hint}</span>}
+      {hint && <span className="max-w-[45%] truncate pl-4 text-[12px] text-ink-4">{hint}</span>}
       {shortcut && (
         <span className="pl-2">
           <span className="flex gap-0.5">
@@ -196,7 +196,7 @@ export function CommandPalette() {
       onOpenChange={(o) => (o ? undefined : close())}
       title={mode === "create" ? "Quick create" : "Search"}
       description={mode === "create" ? "Create a drawing or folder" : "Search folders and drawings or run a command"}
-      className="top-[18%] max-w-[600px]! shadow-float ring-1 ring-hairline sm:max-w-[600px]!"
+      className="top-[18%] max-w-[600px]! shadow-float ring-1 ring-border sm:max-w-[600px]!"
     >
       {/* Ranking is done here, so cmdk's own filter is disabled. */}
       <Command shouldFilter={false} loop>
@@ -269,7 +269,7 @@ export function CommandPalette() {
             </>
           )}
         </CommandList>
-        <div className="flex items-center gap-3 border-t border-hairline px-3 py-2 text-[11.5px] text-faint">
+        <div className="flex items-center gap-3 border-t border-border px-3 py-2 text-[11.5px] text-ink-4">
           <span className="flex items-center gap-1">
             <Kbd>↑</Kbd>
             <Kbd>↓</Kbd> navigate
@@ -318,7 +318,7 @@ export function MoveDialog() {
       onOpenChange={(open) => !open && setTarget(null)}
       title={`Move “${name}”`}
       description="Choose a destination folder"
-      className="top-[18%] max-w-[520px]! shadow-float ring-1 ring-hairline sm:max-w-[520px]!"
+      className="top-[18%] max-w-[520px]! shadow-float ring-1 ring-border sm:max-w-[520px]!"
     >
       <Command loop>
         <CommandInput placeholder={`Move “${name}” to…`} />

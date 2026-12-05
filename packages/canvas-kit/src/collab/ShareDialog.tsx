@@ -135,8 +135,8 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
                 className={cn(
                   "flex items-center gap-2 rounded-xl border p-3 text-left transition-colors",
                   settings.visibility === "PRIVATE"
-                    ? "border-brand bg-brand-soft/60 text-foreground"
-                    : "border-hairline hover:bg-sunken/60",
+                    ? "border-accent bg-accent-soft/60 text-foreground"
+                    : "border-border hover:bg-muted/60",
                 )}
               >
                 <Lock className="size-4 shrink-0 text-muted-foreground" />
@@ -151,11 +151,11 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
                 className={cn(
                   "flex items-center gap-2 rounded-xl border p-3 text-left transition-colors",
                   settings.visibility === "SHARED"
-                    ? "border-brand bg-brand-soft/60 text-foreground"
-                    : "border-hairline hover:bg-sunken/60",
+                    ? "border-accent bg-accent-soft/60 text-foreground"
+                    : "border-border hover:bg-muted/60",
                 )}
               >
-                <Globe className="size-4 shrink-0 text-brand-ink" />
+                <Globe className="size-4 shrink-0 text-accent-hover" />
                 <div>
                   <div className="text-[13px] font-medium">Shared Room</div>
                   <div className="text-[11px] text-muted-foreground">Invite link &amp; live sync</div>
@@ -190,7 +190,7 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
                       aria-label="Role"
                       value={role}
                       onChange={(e) => setRole(e.target.value as "EDITOR" | "VIEWER")}
-                      className="h-8 rounded-md border border-input bg-surface px-2 text-[12px]"
+                      className="h-8 rounded-md border border-input bg-panel px-2 text-[12px]"
                     >
                       <option value="EDITOR">Editor</option>
                       <option value="VIEWER">Viewer</option>
@@ -208,11 +208,11 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
                       {settings.members.map((m) => (
                         <div
                           key={m.id}
-                          className="flex items-center justify-between rounded-lg border border-hairline px-2.5 py-1.5 text-[12px]"
+                          className="flex items-center justify-between rounded-lg border border-border px-2.5 py-1.5 text-[12px]"
                         >
                           <span className="truncate">{m.email}</span>
                           <div className="flex items-center gap-2">
-                            <span className="rounded bg-sunken px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
                               {m.role}
                             </span>
                             <button

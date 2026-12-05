@@ -1,0 +1,142 @@
+/* ============================================================================
+ * Outpost design tokens (§4). The single source of colour, depth and pattern
+ * values. Names follow §4 verbatim; `--hover` is the neutral hover/focus wash
+ * that shadcn components use (shadcn's own `--accent` meaning, renamed so that
+ * `--accent` can be the blue accent). Mirrored in `../tokens.ts`; a unit test
+ * keeps the two in sync.
+ * ========================================================================= */
+
+:root {
+  /* Surfaces */
+  --bg-app: #ecedf0;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f7f7f9;
+  --bg-muted: #f1f2f5;
+  --hover: #f1f2f5;
+  --canvas-bg: #f8f8fa;
+  --canvas-dot: #d3d5dc;
+
+  /* Lines */
+  --border: #e1e2e7;
+  --border-strong: #dadce2;
+
+  /* Text */
+  --ink: #16181d;
+  --ink-2: #3a3d45;
+  --ink-3: #5b5f69;
+  --ink-4: #61656f; /* darkened from §4's #6b6f79 to pass 4.5:1 on --bg-app (ADR-017) */
+  --on-ink-3: #9a9ea8; /* muted text on ink surfaces (6.6:1) */
+
+  /* Accent */
+  --accent: #2f5bff;
+  --accent-soft: #eef1ff;
+  --accent-hover: #1e3fd0;
+
+  /* AI agent: lime only on ink */
+  --agent: #c8f45a;
+  --agent-ink: #16181d;
+  --mention-bg: #2a2d35;
+  --mention-ink: #c9d4ff;
+
+  /* Status */
+  --status-synced-bg: #e3f7ea;
+  --status-synced-ink: #17663a;
+  --status-changed-bg: #fff1de;
+  --status-changed-ink: #9a5b12;
+  --status-none-bg: #f1f2f5;
+  --status-none-ink: #5b5f69;
+  --danger: #c5283d;
+
+  /* Cards */
+  --sticky: #fffbd9;
+  --decision: #fff6ec;
+  --decision-line: #f6ddbf;
+  --cache: #fff6ec;
+  --database: #eef1ff;
+  --connector: #b4bdd8;
+
+  /* Pattern */
+  --hatch: repeating-linear-gradient(135deg, var(--accent) 0 2px, var(--accent-soft) 2px 8px);
+
+  /* Depth */
+  --elev-0: 0 0 0 1px var(--border);
+  --elev-1: 0 6px 20px rgb(22 24 29 / 0.06);
+  --elev-2: 0 10px 30px rgb(22 24 29 / 0.08);
+  --elev-3: 0 18px 44px rgb(22 24 29 / 0.22);
+  --glow-accent: 0 0 0 3px var(--bg-panel), 0 0 0 5px var(--accent), 0 10px 30px rgb(47 91 255 / 0.22);
+
+  /* Folder palette (muted, cool-leaning) */
+  --folder-stone: #6b6f79;
+  --folder-clay: #c2553a;
+  --folder-amber: #b7801b;
+  --folder-olive: #7a8a2e;
+  --folder-moss: #2f8a55;
+  --folder-teal: #1f8a86;
+  --folder-slate: #2f5bff;
+  --folder-plum: #8a4fb0;
+
+  /* Sidebar */
+  --sidebar-hover: #e2e4e9;
+
+  color-scheme: light;
+}
+
+.dark {
+  --bg-app: #0e0f12;
+  --bg-panel: #17191e;
+  --bg-subtle: #1b1d23;
+  --bg-muted: #22252c;
+  --hover: #22252c;
+  --canvas-bg: #121418;
+  --canvas-dot: #2c2f37;
+
+  --border: #2a2d35;
+  --border-strong: #343842;
+
+  --ink: #eef0f4;
+  --ink-2: #c9ccd4;
+  --ink-3: #a3a7b1;
+  --ink-4: #8d919c;
+
+  --accent: #6f8dff;
+  --accent-soft: #1d2440;
+  --accent-hover: #93a9ff;
+
+  --agent-ink: #0e0f12;
+  --mention-bg: #2a2d35;
+  --mention-ink: #c9d4ff;
+
+  --status-synced-bg: #14301f;
+  --status-synced-ink: #7fd8a2;
+  --status-changed-bg: #3a2a12;
+  --status-changed-ink: #f2bd73;
+  --status-none-bg: #22252c;
+  --status-none-ink: #a3a7b1;
+  --danger: #ff6b7d;
+
+  --sticky: #3a3720;
+  --decision: #33281c;
+  --decision-line: #5a4127;
+  --cache: #33281c;
+  --database: #1d2440;
+  --connector: #4b5470;
+
+  --elev-0: 0 0 0 1px var(--border);
+  --elev-1: 0 6px 20px rgb(0 0 0 / 0.35);
+  --elev-2: 0 10px 30px rgb(0 0 0 / 0.45);
+  --elev-3: 0 18px 44px rgb(0 0 0 / 0.6);
+  --glow-accent: 0 0 0 3px var(--bg-panel), 0 0 0 5px var(--accent), 0 10px 30px rgb(111 141 255 / 0.25);
+
+  --folder-stone: #8d919c;
+  --folder-clay: #e58a6f;
+  --folder-amber: #e1ad55;
+  --folder-olive: #b4c35a;
+  --folder-moss: #6fd09a;
+  --folder-teal: #5fc4bf;
+  --folder-slate: #8aa2ff;
+  --folder-plum: #c18ae0;
+
+  --sidebar-hover: #1d2026;
+
+  color-scheme: dark;
+}

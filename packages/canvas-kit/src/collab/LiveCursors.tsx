@@ -1,6 +1,7 @@
 "use client";
 
 import type { AwarenessPeer } from "./yjs-room";
+import { peerCursorOutline } from "@outpost/ui/tokens";
 
 export interface LiveCursorsProps {
   peers: AwarenessPeer[];
@@ -25,7 +26,7 @@ export function LiveCursors({ peers }: LiveCursorsProps) {
             <path
               d="M2 2L13 6.5L8 8.5L6 13.5L2 2Z"
               fill={peer.color}
-              stroke="#ffffff"
+              stroke={peerCursorOutline}
               strokeWidth="1.5"
               strokeLinejoin="round"
             />
@@ -46,7 +47,7 @@ export function LiveCursors({ peers }: LiveCursorsProps) {
           }}
           className="absolute top-0 left-0 transition-transform duration-100 ease-out"
         >
-          <span className="inline-flex items-center gap-1 rounded border border-brand/40 bg-surface px-1.5 py-0.5 text-[10px] font-medium text-brand-ink shadow-xs">
+          <span className="inline-flex items-center gap-1 rounded border border-accent/40 bg-panel px-1.5 py-0.5 text-[10px] font-medium text-accent-hover shadow-xs">
             SketchAI ({peer.name}) · {peer.aiCursor!.action}
           </span>
         </div>

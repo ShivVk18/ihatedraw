@@ -51,6 +51,7 @@ import { YjsCollabRoom, type AwarenessPeer } from "@outpost/canvas-kit/collab/yj
 import { LiveCursors } from "@outpost/canvas-kit/collab/LiveCursors";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
 import { cn } from "@outpost/ui/lib/utils";
+import { canvasColors } from "@outpost/ui/tokens";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -148,7 +149,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
     const [activeTool, setActiveTool] = useState<string>("selection");
     const [penStrokeWidth, setPenStrokeWidth] = useState<number>(2);
-    const [penStrokeColor, setPenStrokeColor] = useState<string>("#16181D");
+    const [penStrokeColor, setPenStrokeColor] = useState<string>(canvasColors.ink);
     const [penOpacity, setPenOpacity] = useState<number>(100);
     const [zoom, setZoom] = useState<number>(1);
     const [viewport, setViewport] = useState<{ scrollX: number; scrollY: number; zoom: number }>({
@@ -380,7 +381,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         // Default to neutral graphite stroke on warm drafting paper.
         appState: {
           viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
-          currentItemStrokeColor: "#16181D",
+          currentItemStrokeColor: canvasColors.ink,
           currentItemRoughness: 0,
           currentItemFontFamily: 2,
           ...(drawing.sceneData.appState as Partial<AppState>),
@@ -1008,7 +1009,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         <div
           aria-hidden={view === "doc" || undefined}
           className={cn(
-            "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
+            "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
             "max-lg:h-[68dvh] max-lg:shrink-0 lg:h-full",
             view === "doc" ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0" : "opacity-100 lg:flex-[1_1_0px]",
           )}
@@ -1184,7 +1185,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           aria-hidden={view === "canvas" || undefined}
           inert={view === "canvas"}
           className={cn(
-            "min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-panel transition-[flex-grow,flex-basis,opacity] duration-200 ease-out",
+            "min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-panel transition-[flex-grow,flex-basis,opacity] duration-200 ease-out",
             view === "canvas"
               ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0"
               : view === "doc"

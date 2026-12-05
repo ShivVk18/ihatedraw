@@ -37,7 +37,7 @@ import { useDropTarget } from "../dnd";
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={cn("size-6", className)} aria-hidden>
-      <rect x="2" y="2" width="20" height="20" rx="6" className="fill-brand" />
+      <rect x="2" y="2" width="20" height="20" rx="6" className="fill-accent" />
       <path d="M7 16.2c1.6-.2 2.6-2.3 3.6-4.6 1-2.2 2-4 3.4-3.7 1.6.3.4 3.2 1 4.6.4 1 1.2 1.1 2 .7" fill="none" stroke="white" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx="7" cy="16.2" r="1.15" fill="white" />
     </svg>
@@ -48,7 +48,7 @@ export function LogoMark({ className }: { className?: string }) {
 export function LogoTile({ className, withWordmark = true }: { className?: string; withWordmark?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span className="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-brand">
+      <span className="grid size-[34px] shrink-0 place-items-center rounded-[11px] bg-accent">
         <svg viewBox="0 0 24 24" className="size-[22px]" aria-hidden>
           <path
             d="M5 17.2c1.9-.2 3-2.7 4.2-5.4 1.2-2.6 2.4-4.7 4-4.4 1.9.4.5 3.8 1.2 5.4.5 1.2 1.4 1.3 2.4.8"
@@ -125,8 +125,8 @@ function CrumbLink({ folderId, children, className }: { folderId: string | null;
       href={folderHref(folderId)}
       {...dropProps}
       className={cn(
-        "truncate rounded-[5px] px-1.5 py-0.5 text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-        isOver && "bg-brand-soft text-brand-ink ring-1 ring-brand/40",
+        "truncate rounded-[5px] px-1.5 py-0.5 text-muted-foreground transition-colors outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        isOver && "bg-accent-soft text-accent-hover ring-1 ring-accent/40",
         className,
       )}
     >
@@ -169,7 +169,7 @@ export function Breadcrumbs({
         </li>
         {trail.map((f) => (
           <Fragment key={f.id}>
-            <li aria-hidden className="shrink-0 text-faint">
+            <li aria-hidden className="shrink-0 text-ink-4">
               <ChevronRight className="size-3.5" />
             </li>
             <li className="flex min-w-0 items-center">
@@ -182,7 +182,7 @@ export function Breadcrumbs({
         ))}
         {(last || current !== undefined) && (
           <>
-            <li aria-hidden className="shrink-0 text-faint">
+            <li aria-hidden className="shrink-0 text-ink-4">
               <ChevronRight className="size-3.5" />
             </li>
             <li aria-current="page" className="flex min-w-0 items-center gap-1.5 px-1.5 font-medium text-foreground">
@@ -222,12 +222,12 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-dashed border-hairline text-center",
+        "flex flex-col items-center justify-center rounded-lg border border-dashed border-border text-center",
         compact ? "px-6 py-8" : "px-6 py-16",
         className,
       )}
     >
-      {art && <div className="mb-4 text-faint">{art}</div>}
+      {art && <div className="mb-4 text-ink-4">{art}</div>}
       <h3 className="font-display text-[15px] font-semibold tracking-tight">{title}</h3>
       {description && <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
       {children && <div className="mt-5 flex flex-wrap justify-center gap-2">{children}</div>}
@@ -240,13 +240,13 @@ export function EmptyArt({ kind }: { kind: "board" | "folder" | "star" | "clock"
   const common = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   return (
     <svg viewBox="0 0 96 64" className="h-16 w-24" aria-hidden>
-      <rect x="10" y="8" width="76" height="48" rx="6" {...common} className="text-hairline" strokeDasharray="3 4" />
+      <rect x="10" y="8" width="76" height="48" rx="6" {...common} className="text-border" strokeDasharray="3 4" />
       {kind === "board" && (
         <g {...common}>
           <rect x="26" y="20" width="22" height="16" rx="2" />
-          <circle cx="64" cy="30" r="8" className="text-brand" stroke="currentColor" />
+          <circle cx="64" cy="30" r="8" className="text-accent" stroke="currentColor" />
           <path d="M48 28h8" />
-          <path d="M30 44c6-3 14 2 22-1" className="text-brand" stroke="currentColor" />
+          <path d="M30 44c6-3 14 2 22-1" className="text-accent" stroke="currentColor" />
         </g>
       )}
       {kind === "folder" && (
@@ -256,7 +256,7 @@ export function EmptyArt({ kind }: { kind: "board" | "folder" | "star" | "clock"
       {kind === "clock" && (
         <g {...common}>
           <circle cx="48" cy="32" r="13" />
-          <path d="M48 24v8l5 4" className="text-brand" stroke="currentColor" />
+          <path d="M48 24v8l5 4" className="text-accent" stroke="currentColor" />
         </g>
       )}
       {kind === "trash" && (
@@ -267,7 +267,7 @@ export function EmptyArt({ kind }: { kind: "board" | "folder" | "star" | "clock"
       {kind === "search" && (
         <g {...common}>
           <circle cx="45" cy="30" r="9" />
-          <path d="m52 37 7 7" className="text-brand" stroke="currentColor" />
+          <path d="m52 37 7 7" className="text-accent" stroke="currentColor" />
         </g>
       )}
     </svg>
@@ -294,7 +294,7 @@ export function Section({
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="flex items-baseline gap-2 text-[13px] font-semibold text-foreground">
           {title}
-          {count !== undefined && <span className="font-normal text-faint tabular-nums">{count}</span>}
+          {count !== undefined && <span className="font-normal text-ink-4 tabular-nums">{count}</span>}
         </h2>
         {action}
       </div>
