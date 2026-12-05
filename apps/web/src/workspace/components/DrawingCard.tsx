@@ -14,6 +14,7 @@ import { InlineRename } from "./InlineRename";
 import { ItemContextMenuContent, ItemDropdownContent, useItemKeyboard } from "./ItemMenu";
 import { FolderGlyph, absoluteTime, relativeTime } from "./primitives";
 import { StatusChip } from "@outpost/ui/components/status-chip";
+import { useLabels } from "@outpost/ui/labels";
 
 /** Rendered preview of a drawing, or a quiet "blank sheet" when there is none yet. */
 export function Thumbnail({ url, className, padded = true }: { url: string | null; className?: string; padded?: boolean }) {
@@ -209,6 +210,7 @@ export function BoardCard({ id, surface = "recent" }: { id: string; surface?: Su
   const actions = useWorkspaceActions();
   const item = { kind: "drawing", id } as const;
   const onKey = useItemKeyboard(item, surface);
+  const labels = useLabels();
   if (!drawing) return null;
   const hasSpec = Boolean(drawing.thumbnailUrl);
 
@@ -239,13 +241,13 @@ export function BoardCard({ id, surface = "recent" }: { id: string; surface?: Su
                   <span className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{drawing.title}</span>
                 )}
                 <StatusChip tone={hasSpec ? "synced" : "none"} className="h-5 px-2 text-[10.5px]">
-                  {hasSpec ? "synced" : "no spec"}
+                  {hasSpec ? "synced" : labels.t("status.docNone")}
                 </StatusChip>
               </div>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="mt-1 font-mono text-[11.5px] text-ink-3">
-                    {hasSpec ? "Board + spec" : "Board"} · {relativeTime(drawing.updatedAt)}
+                    {hasSpec ? labels.t("card.withDoc") : "Board"} · {relativeTime(drawing.updatedAt)}
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>{absoluteTime(drawing.updatedAt)}</TooltipContent>
