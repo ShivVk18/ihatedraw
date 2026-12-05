@@ -60,3 +60,67 @@ ADR-lite: date · decision · why · alternatives considered. Newest last. Statu
 ### ADR-010 · 2026-12-05 · CI on Node 24
 - **Decision:** CI uses Node 24 (the current LTS). PLAN.md said Node 20, which reached end of life in April 2026. The README still says Node 20+ is the minimum.
 - **Status:** Accepted 2026-12-05.
+
+---
+
+## Wave 1 plan review (Orchestrator rulings, 2026-12-05)
+
+### ADR-011 · The canvas seam: A's port in core, B's handle implements it through an adapter
+- **Decision:** `DiagramCanvasPort` (A's 7-method interface) lives in `@outpost/core/canvas-port`, which A owns. B's richer `CanvasHandle` stays in `@outpost/canvas-kit/handle`. B also ships `toDiagramPort(handle): DiagramCanvasPort` in canvas-kit, mapped as follows:
+  - `upsertElements` → insert or update outside history
+  - `commitElements` → one transaction, so one undo step
+  - `scrollToContent` and `getViewport` pass straight through
+  - `setAgentPresence` → `setAgentCursor` + `setAgentBusy`
+
+  `animateInsert` takes the port. A unit-tests against a plain object implementing the port. B tests the adapter with `createMockCanvasHandle`.
+- **Why:** `packages/core` and `packages/ai` must not depend on a React/UI package. A needs only a small surface, and B keeps a full handle for its own UI.
+- **Alternatives:** `CanvasHandle` in core (it pulls UI concerns into core); A consumes `CanvasHandle` directly (`ai` would depend on `canvas-kit`).
+
+### ADR-012 · The canvas theme type goes in core, its values in ui
+- **Decision:** A defines the `CanvasTheme` type in `@outpost/core`. B's `@outpost/ui/tokens` exports a value that satisfies it. `toCanvasElements(graph, theme)` takes the theme as an argument, so `packages/ai` never imports `packages/ui`. A's built-in default theme mirrors the tokens, and B's token-sync test also checks it.
+
+### ADR-013 · Profile, mode and context enums have one source: `@outpost/core`
+- **Decision:** A adds `useCaseSchema`, `languageSchema`, `userProfileSchema`, `USE_CASE_TO_MODE`, `MeDTO`, upload and realtime-token schemas, and `BoardRole` (with COMMENTER) next to `boardModeSchema`, `userLevelSchema` and `agentContextSchema`. B's `useLabels()` and C's Prisma enums use exactly these values. `technicalWords` (B) and `displayName` are part of the profile. **A delivers these schemas first in Wave 1**, so B and C can stop mocking them.
+
+### ADR-014 · Better Auth's Prisma adapter is built inside `packages/db`
+- **Decision:** `@outpost/db/auth` exports the configured Better Auth database adapter. `apps/web/src/lib/auth/server.ts` imports it. No `PrismaClient` import exists outside `packages/db`.
+
+### ADR-015 · Who owns the shared files
+- **Decision:**
+  - `apps/web/package.json`: B and C may each add their own dependencies and scripts. C merges first and B rebases.
+  - `.env.example`: C.
+  - `apps/web/vitest.config.mts`: C (integration tests). B adds unit-test globs by request.
+  - `apps/web/playwright.config.ts` and `apps/web/e2e/**`: B. C owns `apps/web/e2e/platform/**`.
+  - Root scripts and `turbo.json` tasks (`db:seed`, `db:down`, `test:int`, `test:e2e`, env pass-through): the Orchestrator adds them on request.
+
+### ADR-016 · Test databases and ports
+- **Decision:**
+  - Integration tests use `ihatedraw_test` (from `.env.test`). They refuse to run unless the database name ends in `_test`.
+  - E2E uses a separate `ihatedraw_e2e` database. C provides the reset and seed script; B's config points at it. E2E never touches the dev database.
+  - Ports:
+    - 3000: the human's dev server
+    - 3100/3300: Orchestrator verification
+    - 3500: B's E2E
+    - 3600 plus realtime on 1240: C
+  - CI gets a Postgres service (C). E2E joins CI once that lands.
+
+### ADR-017 · Small cross-agent items
+- **Decision:**
+  - The IndexedDB rename (`sketchai_*` → `outpost_*`, per user) is B's job. The cookie rename is C's.
+  - The realtime client moves to `board:<id>` with an async token function. B makes the client change, C the server change.
+  - A stops emitting Kalam (`fontFamily: 1`) and `roughness: 1` in the old `commands/executor.ts` and updates the warm defaults.
+  - Agent-made elements carry `customData: { createdBy: "agent", agentRunId }` (A defines it; B uses it for the fade-in instead of the `ai_` id prefix).
+  - Moving `AIStudioPanel` to the new engine API is on B's Wave 1 list, after A merges.
+  - B may darken `--ink-4` to pass 4.5:1. This is a change to the §4 value, logged here.
+
+### ADR-018 · Product copy defaults (the human may override)
+- **Decision:**
+  - Tech words (Spec, Create tickets, Copy PR description) appear only in Tech mode or with "Use technical words" switched on. Team mode says "Send to tasks" and "Copy summary".
+  - The doc panel is "Notes" in Study, Teaching, Research and Personal modes, and "Doc" in the others.
+  - Features that are not built yet are hidden, not shown disabled.
+  - Sticky notes switch to Inter Tight on all boards, including existing ones.
+  - Every onboarding step can be skipped. The name question is optional.
+  - Process and cycle are separate kinds, 15 kinds in total.
+  - The labelled diagram is a placeholder frame with numbered parts until vision lands in Wave 2.
+  - The medical/legal caveat is a footer chip under the diagram.
+  - The disabled OpenAI, Anthropic and custom providers are deleted in Wave 2.
