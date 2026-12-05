@@ -29,6 +29,7 @@ import { EditableText } from "./FolderAppearance";
 import { SHORTCUTS } from "./CommandPalette";
 import { EmptyArt, EmptyState, FolderGlyph, Kbd, Section, absoluteTime, relativeTime } from "./primitives";
 import { PageBody, PageFrame, PageHeader, PageTitle } from "./WorkspaceLayout";
+import { ProfileSettings } from "@/features/profile/ProfileSettings";
 
 function Crumb({ children }: { children: React.ReactNode }) {
   return (
@@ -372,6 +373,7 @@ export function SettingsPage() {
       <PageBody className="max-w-[820px]">
         <LoadGate>
           <PageTitle title="Settings" description="Preferences for this workspace and this browser." />
+          <ProfileSettings />
           <div className="rounded-lg bg-panel px-5 ring-1 ring-border">
             <SettingsRow title="Workspace name" description="Shown in the sidebar and breadcrumbs.">
               <EditableText
@@ -382,7 +384,7 @@ export function SettingsPage() {
                 className="h-9 text-[14px] font-medium ring-1 ring-border"
               />
             </SettingsRow>
-            <SettingsRow title="Appearance" description="Drawings follow this too; the canvas is inverted in dark mode.">
+            <SettingsRow title="Appearance" description="Boards follow this too.">
               <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Theme">
                 {[
                   { value: "light", label: "Light", icon: Sun },
@@ -405,10 +407,10 @@ export function SettingsPage() {
                 ))}
               </div>
             </SettingsRow>
-            <SettingsRow title="Your data" description="Drawings live in PostgreSQL; images and covers are stored as files beside it.">
+            <SettingsRow title="Your data" description="Boards are saved to the server; images and covers are stored beside them.">
               <dl className="grid grid-cols-3 gap-2 text-center">
                 {[
-                  ["Drawings", counts.drawings],
+                  ["Boards", counts.drawings],
                   ["Folders", counts.folders],
                   ["In trash", counts.trash],
                 ].map(([k, v]) => (
