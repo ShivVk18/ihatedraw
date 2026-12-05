@@ -52,6 +52,9 @@ import { LiveCursors } from "@outpost/canvas-kit/collab/LiveCursors";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
 import { cn } from "@outpost/ui/lib/utils";
 import { canvasColors } from "@outpost/ui/tokens";
+import { createCanvasHandle, type CanvasHandleController } from "@outpost/canvas-kit/handle-adapter";
+import type { CanvasHandle } from "@outpost/canvas-kit/handle";
+import { CanvasHandleProvider } from "@outpost/canvas-kit/handle-provider";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -158,6 +161,11 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       zoom: 1,
     });
     const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
+    // Canvas handle (contract B.3) for the AI engine and board UI.
+    const canvasPanelRef = useRef<HTMLDivElement>(null);
+    const handleControllerRef = useRef<CanvasHandleController | null>(null);
+    const [canvasHandle, setCanvasHandle] = useState<CanvasHandle | null>(null);
+    const [handleBusy, setHandleBusy] = useState<{ busy: boolean; status?: string }>({ busy: false });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [gridStyle, setGridStyle] = useState<GridStyle>("none");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(initialAiPrompt ? "diagram" : undefined);
@@ -399,6 +407,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const handleChange = useCallback(
       (elements: readonly CanvasElement[], appState: AppState, files: BinaryFiles) => {
         lastScene.current = { elements, appState, files };
+        handleControllerRef.current?.notify("change");
+        handleControllerRef.current?.notify("selection");
 
         const toolType = appState.activeTool?.type ?? "selection";
         setActiveTool((prev) => (prev === toolType ? prev : toolType));
@@ -963,7 +973,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [canvasElements, selectedIds],
     );
 
-    const agentBusy = aiCursor.visible;
+    const agentBusy = aiCursor.visible || handleBusy.busy;
     const spec = useSpecState(canvasElements, selectedIds, agentBusy);
 
     /** Doc → canvas: select the linked card and bring it into view. */
@@ -1001,12 +1011,19 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     }, []);
 
     return (
+      <CanvasHandleProvider handle={canvasHandle}>
       <div
         className="flex h-full w-full flex-col gap-3 max-lg:h-auto lg:flex-row"
         data-mode={canvasMode}
         data-view={view}
       >
+        <p aria-live="polite" className="sr-only">
+          {agentBusy ? handleBusy.status || aiCursor.action || "Outpost is drawing" : ""}
+        </p>
         <div
+          ref={canvasPanelRef}
+          role="application"
+          aria-label="Board canvas. Press ? for shortcuts."
           aria-hidden={view === "doc" || undefined}
           className={cn(
             "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
@@ -1029,6 +1046,20 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           <SketchCanvas
             onApiReady={(a) => {
               apiRef.current = a;
+              const controller = createCanvasHandle(a, {
+                getSize: () => ({
+                  width: canvasPanelRef.current?.clientWidth ?? 800,
+                  height: canvasPanelRef.current?.clientHeight ?? 600,
+                }),
+                getSafeArea: () => ({ offsets: aiCanvasOffsets, avoidRect: aiPanelRect() }),
+                setAgentCursor: (c) =>
+                  setAiCursor(c ? { visible: true, x: c.x, y: c.y, action: c.label ?? "" } : { visible: false, x: 0, y: 0, action: "" }),
+                setAgentBusy: (busy, status) => setHandleBusy({ busy, status }),
+                reducedMotion: () =>
+                  typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+              });
+              handleControllerRef.current = controller;
+              setCanvasHandle(controller.handle);
             }}
             initialData={initialData}
             onChange={handleChange}
@@ -1204,6 +1235,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           />
         </div>
       </div>
+      </CanvasHandleProvider>
     );
   },
 );
