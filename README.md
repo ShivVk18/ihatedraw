@@ -28,6 +28,8 @@ pnpm setup                         # apply migrations + generate the Prisma clie
 pnpm dev                           # web on http://localhost:3000 + realtime on ws://localhost:1234
 ```
 
+Tests: `pnpm test` (unit), `pnpm test:int` (needs the `ihatedraw_test` DB from `.env.test`), and Playwright E2E, which needs a root `.env.e2e` with `E2E_DATABASE_URL` pointing at a database whose name ends in `_e2e` (reset with `pnpm db:e2e:reset`).
+
 | Variable                    | Purpose                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`              | PostgreSQL connection string                                                                |

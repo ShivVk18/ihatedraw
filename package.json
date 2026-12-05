@@ -15,7 +15,11 @@
     "db:deploy": "pnpm --filter @outpost/db db:deploy",
     "db:generate": "pnpm --filter @outpost/db db:generate",
     "db:studio": "pnpm --filter @outpost/db db:studio",
-    "setup": "pnpm db:deploy && pnpm db:generate"
+    "setup": "pnpm db:deploy && pnpm db:generate",
+    "db:seed": "pnpm --filter @outpost/db db:seed",
+    "db:down": "pnpm --filter @outpost/db db:down",
+    "db:e2e:reset": "pnpm --filter @outpost/db db:e2e:reset",
+    "test:int": "turbo run test:int --concurrency=1"
   },
   "devDependencies": {
     "turbo": "^2.11.13"
