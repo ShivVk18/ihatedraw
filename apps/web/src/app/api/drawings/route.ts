@@ -1,8 +1,8 @@
 import { handler, json, parseJson } from "@/server/http";
 import { createDrawing } from "@/server/services/drawings";
-import { createDrawingSchema } from "@outpost/core/contracts";
+import { createBoardSchema } from "@/server/contracts-local";
 
 export const POST = handler(async ({ req, userId }) => {
-  const input = await parseJson(req, createDrawingSchema);
+  const input = await parseJson(req, createBoardSchema);
   return json(await createDrawing(userId, input), 201);
 });

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@outpost/db/client";
 import { db } from "@/server/db";
 import { AppError, badRequest, notFound } from "@/server/errors";
-import { blobKeys, getBlobStore } from "@/server/storage/blob-store";
+import { getBlobStore, storageKeys } from "@/server/storage/blob-store";
 import type {
   DrawingMetaDTO,
   FolderColor,
@@ -18,7 +18,7 @@ import { hiddenFolderIds, isFolderLive, requireLiveFolder } from "./visibility";
 
 type Tx = Prisma.TransactionClient;
 
-async function requireFolder(ownerId: string, id: string, tx: Tx = db) {
+export async function requireFolder(ownerId: string, id: string, tx: Tx = db) {
   const folder = await tx.folder.findFirst({ where: { id, ownerId } });
   if (!folder) throw notFound("Folder");
   return folder;
@@ -210,8 +210,8 @@ export async function deleteFolder(
 export async function cleanupBlobs(folderIds: string[], drawingIds: string[]): Promise<void> {
   const store = getBlobStore();
   await Promise.allSettled([
-    ...drawingIds.map((d) => store.deletePrefix(blobKeys.drawingPrefix(d))),
-    ...folderIds.map((f) => store.deletePrefix(blobKeys.folderPrefix(f))),
+    ...drawingIds.map((d) => store.deletePrefix(storageKeys.boardPrefix(d))),
+    ...folderIds.map((f) => store.deletePrefix(storageKeys.folderPrefix(f))),
   ]);
 }
 
@@ -219,13 +219,26 @@ export async function cleanupBlobs(folderIds: string[], drawingIds: string[]): P
  * Cover images
  * ------------------------------------------------------------------------- */
 
-const COVER_EXT: Record<string, string> = {
+export const COVER_EXT: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "image/gif": "gif",
 };
-const EXT_MIME = Object.fromEntries(Object.entries(COVER_EXT).map(([m, e]) => [e, m]));
+
+/** Points the folder at a new READY cover asset and removes the old one. */
+export async function setFolderCoverAsset(folderId: string, assetId: string | null): Promise<FolderDTO> {
+  const current = await db.folder.findUniqueOrThrow({
+    where: { id: folderId },
+    select: { coverAsset: { select: { id: true, storageKey: true } } },
+  });
+  const folder = await db.folder.update({ where: { id: folderId }, data: { coverAssetId: assetId } });
+  if (current.coverAsset && current.coverAsset.id !== assetId) {
+    await db.asset.delete({ where: { id: current.coverAsset.id } }).catch(() => undefined);
+    await getBlobStore().delete(current.coverAsset.storageKey).catch(() => undefined);
+  }
+  return toFolderDTO(folder);
+}
 
 export async function setFolderCover(
   ownerId: string,
@@ -234,27 +247,25 @@ export async function setFolderCover(
 ): Promise<FolderDTO> {
   const ext = COVER_EXT[file.mimeType];
   if (!ext) throw new AppError(415, "UNSUPPORTED_MEDIA_TYPE", "Cover must be a PNG, JPEG, WebP or GIF image");
-  const current = await requireFolder(ownerId, id);
-  const store = getBlobStore();
-  const key = `${blobKeys.cover(id, randomUUID())}.${ext}`;
-  await store.put(key, file.bytes);
-  const folder = await db.folder.update({ where: { id }, data: { coverKey: key } });
-  if (current.coverKey) await store.delete(current.coverKey).catch(() => undefined);
-  return toFolderDTO(folder);
+  await requireFolder(ownerId, id);
+  const key = storageKeys.cover(id, randomUUID(), ext);
+  await getBlobStore().put(key, file.bytes, { contentType: file.mimeType });
+  const asset = await db.asset.create({
+    data: { ownerId, folderId: id, kind: "COVER", storageKey: key, mime: file.mimeType, bytes: file.bytes.byteLength, status: "READY" },
+  });
+  return setFolderCoverAsset(id, asset.id);
 }
 
 export async function removeFolderCover(ownerId: string, id: string): Promise<FolderDTO> {
-  const current = await requireFolder(ownerId, id);
-  const folder = await db.folder.update({ where: { id }, data: { coverKey: null } });
-  if (current.coverKey) await getBlobStore().delete(current.coverKey).catch(() => undefined);
-  return toFolderDTO(folder);
+  await requireFolder(ownerId, id);
+  return setFolderCoverAsset(id, null);
 }
 
-export async function getFolderCover(ownerId: string, id: string): Promise<{ bytes: Buffer; mimeType: string }> {
-  const folder = await requireFolder(ownerId, id);
-  if (!folder.coverKey) throw notFound("Cover");
-  const bytes = await getBlobStore().get(folder.coverKey);
-  if (!bytes) throw notFound("Cover");
-  const mimeType = EXT_MIME[folder.coverKey.split(".").pop() ?? ""] ?? "application/octet-stream";
-  return { bytes, mimeType };
+/** A short-lived signed URL for the folder's cover (owner only: folders are never shared). */
+export async function getFolderCoverUrl(ownerId: string, id: string): Promise<string> {
+  const folder = await db.folder.findFirst({ where: { id, ownerId }, select: { coverAsset: true } });
+  if (!folder) throw notFound("Folder");
+  const asset = folder.coverAsset;
+  if (!asset || asset.status !== "READY") throw notFound("Cover");
+  return getBlobStore().signGet(asset.storageKey, { contentType: asset.mime, expiresIn: 600 });
 }

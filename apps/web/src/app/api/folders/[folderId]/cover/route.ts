@@ -1,20 +1,12 @@
-import { handler, json, readBinary } from "@/server/http";
-import { getFolderCover, removeFolderCover, setFolderCover } from "@/server/services/folders";
+import { handler, json, readBinary, redirectToSigned } from "@/server/http";
+import { getFolderCoverUrl, removeFolderCover, setFolderCover } from "@/server/services/folders";
 import { MAX_COVER_BYTES } from "@outpost/core/contracts";
 
 type Ctx = RouteContext<"/api/folders/[folderId]/cover">;
 
 export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   const { folderId } = await ctx.params;
-  const cover = await getFolderCover(userId, folderId);
-  return new Response(new Uint8Array(cover.bytes), {
-    headers: {
-      "Content-Type": cover.mimeType,
-      // URLs are versioned (?v=<key>), so they can be cached aggressively.
-      "Cache-Control": "private, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return redirectToSigned(await getFolderCoverUrl(userId, folderId));
 });
 
 /** Raw image bytes as the body; the content type is validated by the service. */

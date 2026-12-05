@@ -8,16 +8,21 @@
     "vercel-build": "pnpm --filter @outpost/db db:generate && sh -c 'if [ -n \"$DATABASE_URL\" ]; then PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1 pnpm --filter @outpost/db db:deploy; fi' && next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --project unit --passWithNoTests",
+    "test:int": "vitest run --project int",
+    "test:e2e:platform": "playwright test --config e2e/platform/playwright.config.ts"
   },
   "dependencies": {
-    "dotenv": "^18.0.10",
     "@outpost/ai": "workspace:*",
     "@outpost/canvas-kit": "workspace:*",
     "@outpost/core": "workspace:*",
     "@outpost/db": "workspace:*",
+    "@outpost/storage": "workspace:*",
     "@outpost/ui": "workspace:*",
     "dexie": "^4.4.7",
+    "dotenv": "^18.0.10",
+    "jose": "^6.2.19",
     "lucide-react": "^1.77.0",
     "next": "16.4.6",
     "next-themes": "^0.4.6",
@@ -40,6 +45,7 @@
     "eslint": "^9",
     "fake-indexeddb": "^6.2.8",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "5.1.1"
   }
 }

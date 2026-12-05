@@ -2,55 +2,23 @@ import "server-only";
 import crypto from "node:crypto";
 import { db } from "@/server/db";
 import { forbidden, notFound } from "@/server/errors";
-import type { DrawingCommentDTO, ShareSettingsDTO } from "@outpost/core/contracts";
+import type { DrawingCommentDTO, DrawingMemberDTO } from "@outpost/core/contracts";
 import type { CollaboratorRole, DocumentVisibility } from "@outpost/db/enums";
+import type { ShareRole, ShareSettingsWithRoleDTO } from "@/server/contracts-local";
+import { requireDrawingAccess } from "./access";
 
 function generateShareToken(): string {
   return crypto.randomBytes(18).toString("base64url");
 }
 
-/**
- * Server-enforced permission check for a drawing.
- * Never trusts client-side role claims.
- */
-export async function resolveDrawingAccess(
-  drawingId: string,
-  userId: string,
-  options?: { shareToken?: string | null; memberEmail?: string | null },
-): Promise<CollaboratorRole> {
-  const drawing = await db.drawing.findUnique({
-    where: { id: drawingId },
-    select: { ownerId: true, visibility: true, shareToken: true },
-  });
-  if (!drawing) throw notFound("Drawing");
-
-  if (drawing.ownerId === userId) return "OWNER";
-  if (drawing.visibility === "PRIVATE") {
-    throw forbidden("This drawing is private");
-  }
-
-  if (options?.memberEmail) {
-    const member = await db.drawingMember.findUnique({
-      where: { drawingId_email: { drawingId, email: options.memberEmail.toLowerCase() } },
-      select: { role: true },
-    });
-    if (member) return member.role;
-  }
-
-  if (options?.shareToken && drawing.shareToken && options.shareToken === drawing.shareToken) {
-    return "EDITOR";
-  }
-
-  throw forbidden("Valid invite link or membership required to access this shared room");
-}
-
-export async function getShareSettings(userId: string, drawingId: string): Promise<ShareSettingsDTO> {
+export async function getShareSettings(userId: string, drawingId: string): Promise<ShareSettingsWithRoleDTO> {
   const drawing = await db.drawing.findFirst({
     where: { id: drawingId, ownerId: userId },
     select: {
       id: true,
       visibility: true,
       shareToken: true,
+      shareRole: true,
       members: { orderBy: { createdAt: "asc" } },
     },
   });
@@ -60,20 +28,27 @@ export async function getShareSettings(userId: string, drawingId: string): Promi
     drawingId: drawing.id,
     visibility: drawing.visibility,
     shareToken: drawing.shareToken,
+    shareRole: drawing.shareRole === "OWNER" ? "EDITOR" : drawing.shareRole,
     members: drawing.members.map((m) => ({
       id: m.id,
       email: m.email,
-      role: m.role,
+      // DrawingMemberDTO (core) predates COMMENTER.
+      role: m.role as DrawingMemberDTO["role"],
       createdAt: m.createdAt.toISOString(),
     })),
   };
 }
 
+/**
+ * Owner only. Rotating the token or making the board private revokes every
+ * share grant (they are deleted; they would be invalid anyway). Changing the
+ * link role applies to existing grants too.
+ */
 export async function updateShareSettings(
   userId: string,
   drawingId: string,
-  input: { visibility: DocumentVisibility; rotateToken?: boolean },
-): Promise<ShareSettingsDTO> {
+  input: { visibility: DocumentVisibility; rotateToken?: boolean; shareRole?: ShareRole },
+): Promise<ShareSettingsWithRoleDTO> {
   const existing = await db.drawing.findFirst({
     where: { id: drawingId, ownerId: userId },
     select: { id: true, shareToken: true },
@@ -87,9 +62,16 @@ export async function updateShareSettings(
         : existing.shareToken
       : null;
 
-  await db.drawing.update({
-    where: { id: drawingId },
-    data: { visibility: input.visibility, shareToken: nextToken },
+  await db.$transaction(async (tx) => {
+    await tx.drawing.update({
+      where: { id: drawingId },
+      data: { visibility: input.visibility, shareToken: nextToken, ...(input.shareRole ? { shareRole: input.shareRole } : {}) },
+    });
+    if (nextToken !== existing.shareToken) {
+      await tx.shareGrant.deleteMany({ where: { drawingId } });
+    } else if (input.shareRole) {
+      await tx.shareGrant.updateMany({ where: { drawingId }, data: { role: input.shareRole } });
+    }
   });
 
   return getShareSettings(userId, drawingId);
@@ -99,7 +81,7 @@ export async function upsertDrawingMember(
   userId: string,
   drawingId: string,
   input: { email: string; role: CollaboratorRole },
-): Promise<ShareSettingsDTO> {
+): Promise<ShareSettingsWithRoleDTO> {
   const drawing = await db.drawing.findFirst({
     where: { id: drawingId, ownerId: userId },
     select: { id: true },
@@ -120,7 +102,7 @@ export async function removeDrawingMember(
   userId: string,
   drawingId: string,
   memberId: string,
-): Promise<ShareSettingsDTO> {
+): Promise<ShareSettingsWithRoleDTO> {
   const drawing = await db.drawing.findFirst({
     where: { id: drawingId, ownerId: userId },
     select: { id: true },
@@ -134,23 +116,35 @@ export async function removeDrawingMember(
   return getShareSettings(userId, drawingId);
 }
 
+const toCommentDTO = (r: {
+  id: string;
+  drawingId: string;
+  authorName: string;
+  body: string;
+  x: number;
+  y: number;
+  reaction: string | null;
+  resolved: boolean;
+  createdAt: Date;
+}): DrawingCommentDTO => ({
+  id: r.id,
+  drawingId: r.drawingId,
+  authorName: r.authorName,
+  body: r.body,
+  x: r.x,
+  y: r.y,
+  reaction: r.reaction,
+  resolved: r.resolved,
+  createdAt: r.createdAt.toISOString(),
+});
+
 export async function listComments(userId: string, drawingId: string): Promise<DrawingCommentDTO[]> {
-  await resolveDrawingAccess(drawingId, userId);
+  await requireDrawingAccess(userId, drawingId, "VIEWER");
   const rows = await db.drawingComment.findMany({
     where: { drawingId },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    drawingId: r.drawingId,
-    authorName: r.authorName,
-    body: r.body,
-    x: r.x,
-    y: r.y,
-    reaction: r.reaction,
-    resolved: r.resolved,
-    createdAt: r.createdAt.toISOString(),
-  }));
+  return rows.map(toCommentDTO);
 }
 
 export async function createComment(
@@ -158,10 +152,8 @@ export async function createComment(
   drawingId: string,
   input: { authorName: string; body: string; x: number; y: number; reaction?: string },
 ): Promise<DrawingCommentDTO> {
-  const role = await resolveDrawingAccess(drawingId, userId);
-  if (role === "VIEWER") {
-    throw forbidden("Viewers cannot post comments");
-  }
+  const role = await requireDrawingAccess(userId, drawingId, "VIEWER");
+  if (role === "VIEWER") throw forbidden("Viewers cannot post comments");
   const r = await db.drawingComment.create({
     data: {
       drawingId,
@@ -172,15 +164,5 @@ export async function createComment(
       reaction: input.reaction ?? null,
     },
   });
-  return {
-    id: r.id,
-    drawingId: r.drawingId,
-    authorName: r.authorName,
-    body: r.body,
-    x: r.x,
-    y: r.y,
-    reaction: r.reaction,
-    resolved: r.resolved,
-    createdAt: r.createdAt.toISOString(),
-  };
+  return toCommentDTO(r);
 }
