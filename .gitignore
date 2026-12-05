@@ -58,3 +58,6 @@ playwright-report/
 # turbo
 .turbo
 /backups
+
+# planning docs stay local
+/docs/
