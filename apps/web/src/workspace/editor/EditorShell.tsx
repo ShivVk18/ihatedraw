@@ -59,7 +59,7 @@ import { SegmentedControl } from "@outpost/ui/components/segmented-control";
 import { StatusChip } from "@outpost/ui/components/status-chip";
 import { Avatar } from "@outpost/ui/components/agent-pill";
 import { cn } from "@outpost/ui/lib/utils";
-import { ApiError, api } from "@/lib/api-client";
+import { ApiError, api, type BoardRole } from "@/lib/api-client";
 import { notify, notifyError } from "@/lib/notifications";
 import { NAME_MAX, type DrawingDTO } from "@outpost/core/contracts";
 import type { BinaryFileData } from "@outpost/core/canvas-types";
@@ -73,9 +73,11 @@ import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, useWorkspaceActions } from "../actions";
 import { EmptyArt, EmptyState, Kbd, LogoTile, relativeTime } from "../components/primitives";
+import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@outpost/ui/labels";
+import { resolveMode, useProfile } from "@/features/profile/store";
 
 /** sessionStorage key prefix for a prompt handed over from the Home composer. */
-export const PENDING_PROMPT_PREFIX = "sketchai:pending-prompt:";
+export const PENDING_PROMPT_PREFIX = "outpost:pending-prompt:";
 
 type LoadResult =
   | { state: "loading" }
@@ -121,11 +123,13 @@ function SaveIndicator({ status, updatedAt, onRetry }: { status: SaveStatus; upd
   }
 }
 
-const VIEW_OPTIONS = [
-  { value: "canvas", label: "Canvas" },
-  { value: "split", label: "Split" },
-  { value: "doc", label: "Spec doc" },
-] as const satisfies readonly { value: BoardView; label: string }[];
+function viewOptions(labels: Labels): readonly { value: BoardView; label: string }[] {
+  return [
+    { value: "canvas", label: labels.t("view.canvas") },
+    { value: "split", label: labels.t("view.split") },
+    { value: "doc", label: labels.t("view.doc") },
+  ];
+}
 
 /* ------------------------------------------------------------------ Title */
 
@@ -153,14 +157,27 @@ function TitleEditor({ value, onCommit, onCancel }: { value: string; onCommit: (
         if (e.key === "Escape") finish(false);
       }}
       style={{ width: `${Math.min(Math.max(draft.length, 8) + 2, 48)}ch` }}
-      className="h-7 max-w-[40vw] rounded-[8px] bg-panel px-1.5 font-mono text-[12.5px] text-ink outline-none ring-2 ring-brand"
+      className="h-7 max-w-[40vw] rounded-[8px] bg-panel px-1.5 font-mono text-[12.5px] text-ink outline-none ring-2 ring-accent"
     />
   );
 }
 
 /* ------------------------------------------------------------------ Shell */
 
+/** Board mode: the board's own mode once C's DrawingDTO carries it, else the profile's. */
 export function EditorShell({ drawingId }: { drawingId: string }) {
+  const profile = useProfile((s) => s.profile);
+  const [boardMode, setBoardMode] = useState<BoardMode | null>(null);
+  const mode = resolveMode(profile, boardMode);
+  return (
+    <LabelsProvider mode={mode} technical={profile.technicalWords}>
+      <EditorShellInner drawingId={drawingId} onBoardMode={setBoardMode} />
+    </LabelsProvider>
+  );
+}
+
+function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoardMode: (mode: BoardMode | null) => void }) {
+  const labels = useLabels();
   const [reloadToken, setReloadToken] = useState(0);
   const loadKey = `${drawingId}:${reloadToken}`;
   const [result, setResult] = useState<{ key: string; value: LoadResult } | null>(null);
@@ -179,6 +196,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const [pendingPrompt, setPendingPrompt] = useState<string | undefined>(undefined);
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
+  const [role, setRole] = useState<BoardRole>("OWNER");
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const readOnly = role === "VIEWER" || role === "COMMENTER";
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const actions = useWorkspaceActions();
@@ -194,7 +214,15 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     (async () => {
       let value: LoadResult;
       try {
+        // Opened from a share link: refresh this device's grant first (C's join route).
+        const invite = new URLSearchParams(window.location.search).get("invite");
+        if (invite) {
+          setShareToken(invite);
+          await api.joinDrawing(drawingId, invite).catch(() => null);
+        }
         const drawing = await api.getDrawing(drawingId);
+        // TODO(agent/infra merge): DrawingDTO.role is typed in core.
+        setRole((drawing as { role?: BoardRole }).role ?? "OWNER");
         const files = await loadFiles(drawingId, drawing.fileIds);
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
         const mergedDrawing =
@@ -213,6 +241,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           });
         }
         value = { state: "ready", drawing: mergedDrawing, files };
+        // TODO(agent/infra merge): DrawingMetaDTO.mode is typed in core.
+        onBoardMode((drawing as { mode?: BoardMode | null }).mode ?? null);
         if (!cancelled) setInTrash(drawing.inTrash);
       } catch (err) {
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
@@ -259,7 +289,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [drawingId, loadKey]);
+  }, [drawingId, loadKey, onBoardMode]);
 
   const reload = () => {
     setStatus("saved");
@@ -307,7 +337,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         description: "Changes are kept locally. Click Retry or check your connection.",
       });
     } else if (s === "conflict") {
-      notify.warning("Drawing changed elsewhere", {
+      notify.warning("Board changed elsewhere", {
         id: "autosave-conflict",
         description: "Choose whether to keep your changes or load the latest version.",
       });
@@ -321,7 +351,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
   const folderName = useWorkspace((s) => (folderId ? s.folders[folderId]?.name : undefined));
 
   useEffect(() => {
-    if (title) document.title = `${title} · SketchAI`;
+    if (title) document.title = `${title} · Outpost`;
   }, [title]);
 
   const doExport = async (format: "png" | "svg" | "json") => {
@@ -339,7 +369,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       const fresh = await api.getDrawing(drawingId).catch(() => null);
       setInTrash(fresh?.inTrash ?? false);
     } catch (err) {
-      notifyError(err, "Couldn’t restore drawing");
+      notifyError(err, "Couldn’t restore board");
     }
   };
 
@@ -362,7 +392,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
               </TooltipTrigger>
               <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
             </Tooltip>
-            <Link href="/" aria-label="SketchAI home" className="shrink-0 rounded-[12px] max-sm:hidden">
+            <Link href="/" aria-label="Outpost home" className="shrink-0 rounded-[12px] max-sm:hidden">
               <LogoTile withWordmark={false} className="lg:hidden" />
               <LogoTile className="max-lg:hidden" />
             </Link>
@@ -398,7 +428,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   )}
                 </>
               ) : (
-                <div className="h-3.5 w-44 animate-pulse rounded-full bg-muted-bg" />
+                <div className="h-3.5 w-44 animate-pulse rounded-full bg-muted" />
               )}
               {ready && meta && (
                 <button
@@ -406,7 +436,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
                   aria-pressed={isFavorite}
                   onClick={() => void actions.toggleFavorite(drawingId)}
-                  className="grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-panel"
+                  className="grid size-7 shrink-0 place-items-center rounded-full transition-colors hover:bg-panel max-sm:hidden"
                 >
                   <Star className={cn("size-3.5", isFavorite ? "fill-warning text-warning" : "text-ink-4")} strokeWidth={1.75} />
                 </button>
@@ -418,7 +448,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           {ready && (
             <SegmentedControl
               label="Board view"
-              options={VIEW_OPTIONS}
+              options={viewOptions(labels)}
               value={view}
               onChange={setView}
               className="max-lg:order-last max-lg:mx-auto"
@@ -456,7 +486,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                   <button
                     type="button"
                     aria-label="Export"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
+                    className="max-sm:hidden inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-panel px-3.5 text-[13px] font-medium text-ink transition-colors duration-150 hover:bg-subtle"
                   >
                     <Download className="size-4" strokeWidth={1.75} /> <span className="max-sm:hidden">Export</span>
                   </button>
@@ -470,14 +500,14 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                     <ImageIcon /> SVG image
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void doExport("json")}>
-                    <FileJson /> Scene file (.json)
+                    <FileJson /> Board file (.json)
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-brand-ink"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-accent px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-accent-hover"
               >
                 <Share2 className="size-4 sm:hidden" strokeWidth={1.75} />
                 <span className="max-sm:sr-only">Share</span>
@@ -495,6 +525,15 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuItem onSelect={() => setRenaming(true)}>
                     <Pencil /> Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void actions.toggleFavorite(drawingId)}>
+                    <Star /> {isFavorite ? "Remove from favorites" : "Add to favorites"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void doExport("png")}>
+                    <Download /> Download PNG
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="sm:hidden" onSelect={() => void doExport("svg")}>
+                    <Download /> Download SVG
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onSelect={async () => {
@@ -534,9 +573,15 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
         </header>
       )}
 
+      {ready && readOnly && (
+        <div role="status" className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-2 rounded-full bg-muted px-4 py-2 text-[13px] text-ink-2">
+          {role === "VIEWER" ? "You can view this board." : "You can view and comment on this board."}
+        </div>
+      )}
+
       {ready && inTrash && (
         <div className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-3 rounded-full bg-changed px-4 py-2 text-[13px] text-changed-ink">
-          <Trash2 className="size-4" /> This drawing is in the trash. Changes are still saved.
+          <Trash2 className="size-4" /> This board is in the trash. Changes are still saved.
           <Button size="xs" variant="outline" onClick={() => void restore()}>
             <RotateCcw /> Restore
           </Button>
@@ -545,9 +590,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
       <div className={cn("relative min-h-0 flex-1 px-3 pb-3 max-lg:overflow-y-auto", focusMode && "pt-3")}>
         {load.state === "loading" && (
-          <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-line">
+          <div className="dot-grid absolute inset-x-3 top-0 bottom-3 grid place-items-center rounded-[var(--radius-panel)] border border-border">
             <span className="flex items-center gap-2 rounded-full bg-panel px-3.5 py-1.5 font-mono text-[12px] text-ink-3 shadow-card">
-              <Loader2 className="size-3.5 animate-spin" /> Opening drawing…
+              <Loader2 className="size-3.5 animate-spin" /> Opening board…
             </span>
           </div>
         )}
@@ -555,7 +600,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
           <div className="mx-auto max-w-lg px-6 pt-20">
             <EmptyState
               art={<EmptyArt kind={load.notFound ? "search" : "board"} />}
-              title={load.notFound ? "Drawing not found" : "Couldn’t open this drawing"}
+              title={load.notFound ? "Board not found" : "Couldn’t open this board"}
               description={load.notFound ? "It may have been deleted permanently." : load.message}
             >
               {!load.notFound && (
@@ -577,6 +622,8 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
             canvasMode={canvasMode}
+            readOnly={readOnly}
+            shareToken={shareToken}
             view={view}
             initialAiPrompt={pendingPrompt}
             updatedAt={meta?.updatedAt}
@@ -605,9 +652,9 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
             )}
           >
             <div className="max-w-sm text-center">
-              <div className="text-[16px] font-semibold tracking-[-0.01em] text-ink">A blank canvas</div>
+              <div className="text-[16px] font-semibold tracking-[-0.01em] text-ink">A blank board</div>
               <p className="mt-1.5 text-[13.5px] leading-relaxed text-ink-3">
-                Pick a tool on the left, or press <Kbd>R</Kbd> rectangle, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> for AI Create.
+                Pick a tool, or press <Kbd>R</Kbd> box, <Kbd>O</Kbd> ellipse, <Kbd>A</Kbd> arrow, <Kbd>T</Kbd> text, or <Kbd>⌘J</Kbd> to make a diagram.
               </p>
             </div>
           </div>
@@ -615,7 +662,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
 
         {/* Focus mode: the chrome collapses into one floating pill. */}
         {ready && focusMode && (
-          <div className="absolute bottom-24 left-7 z-10 flex items-center gap-1.5 rounded-full border border-line bg-panel py-1 pr-1 pl-1 shadow-lift animate-in fade-in-0 slide-in-from-bottom-2">
+          <div className="absolute bottom-24 left-7 z-10 flex items-center gap-1.5 rounded-full border border-border bg-panel py-1 pr-1 pl-1 shadow-lift animate-in fade-in-0 slide-in-from-bottom-2">
             <Button variant="ghost" size="icon-sm" asChild aria-label="Back to workspace" className="rounded-full">
               <Link href={folderHref(folderId)}>
                 <ArrowLeft />
@@ -640,7 +687,7 @@ export function EditorShell({ drawingId }: { drawingId: string }) {
       <AlertDialog open={status === "conflict"}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>This drawing changed somewhere else</AlertDialogTitle>
+            <AlertDialogTitle>This board changed somewhere else</AlertDialogTitle>
             <AlertDialogDescription>
               A newer version was saved from another tab or window. Your recent changes here have not been saved. Choose which
               version to keep.

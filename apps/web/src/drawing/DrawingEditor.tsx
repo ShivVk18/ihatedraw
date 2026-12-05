@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Drawing engine: hosts the SketchAI vector canvas (SketchCanvas)
+ * Drawing engine: hosts the Outpost vector canvas (SketchCanvas)
  * and owns autosave, file uploads, thumbnails and export for one drawing. It
  * knows nothing about folders or the workspace store — it talks to the outside
  * world through props.
@@ -51,6 +51,11 @@ import { YjsCollabRoom, type AwarenessPeer } from "@outpost/canvas-kit/collab/yj
 import { LiveCursors } from "@outpost/canvas-kit/collab/LiveCursors";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
 import { cn } from "@outpost/ui/lib/utils";
+import { canvasColors } from "@outpost/ui/tokens";
+import { createCanvasHandle, type CanvasHandleController } from "@outpost/canvas-kit/handle-adapter";
+import type { CanvasHandle } from "@outpost/canvas-kit/handle";
+import { CanvasHandleProvider } from "@outpost/canvas-kit/handle-provider";
+import { realtimeAuth } from "@/lib/platform/realtime";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -148,7 +153,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
 
     const [activeTool, setActiveTool] = useState<string>("selection");
     const [penStrokeWidth, setPenStrokeWidth] = useState<number>(2);
-    const [penStrokeColor, setPenStrokeColor] = useState<string>("#16181D");
+    const [penStrokeColor, setPenStrokeColor] = useState<string>(canvasColors.ink);
     const [penOpacity, setPenOpacity] = useState<number>(100);
     const [zoom, setZoom] = useState<number>(1);
     const [viewport, setViewport] = useState<{ scrollX: number; scrollY: number; zoom: number }>({
@@ -157,6 +162,11 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       zoom: 1,
     });
     const [aiCursor, setAiCursor] = useState<AICursorState>({ visible: false, x: 0, y: 0, action: "" });
+    // Canvas handle (contract B.3) for the AI engine and board UI.
+    const canvasPanelRef = useRef<HTMLDivElement>(null);
+    const handleControllerRef = useRef<CanvasHandleController | null>(null);
+    const [canvasHandle, setCanvasHandle] = useState<CanvasHandle | null>(null);
+    const [handleBusy, setHandleBusy] = useState<{ busy: boolean; status?: string }>({ busy: false });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [gridStyle, setGridStyle] = useState<GridStyle>("none");
     const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(initialAiPrompt ? "diagram" : undefined);
@@ -270,10 +280,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       }
 
       const wsUrl = process.env.NEXT_PUBLIC_COLLAB_WS_URL ?? "ws://localhost:1234";
+      const auth = realtimeAuth(drawingId, shareToken);
       const room = new YjsCollabRoom({
         drawingId,
         wsUrl,
-        token: shareToken,
+        token: auth.token,
+        documentName: auth.documentName,
         userName: "Collaborator",
         onRemoteElements: (remoteElements) => {
           if (remoteElements.length > 0) {
@@ -380,7 +392,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         // Default to neutral graphite stroke on warm drafting paper.
         appState: {
           viewBackgroundColor: DEFAULT_CANVAS_BACKGROUND,
-          currentItemStrokeColor: "#16181D",
+          currentItemStrokeColor: canvasColors.ink,
           currentItemRoughness: 0,
           currentItemFontFamily: 2,
           ...(drawing.sceneData.appState as Partial<AppState>),
@@ -398,6 +410,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const handleChange = useCallback(
       (elements: readonly CanvasElement[], appState: AppState, files: BinaryFiles) => {
         lastScene.current = { elements, appState, files };
+        handleControllerRef.current?.notify("change");
+        handleControllerRef.current?.notify("selection");
 
         const toolType = appState.activeTool?.type ?? "selection";
         setActiveTool((prev) => (prev === toolType ? prev : toolType));
@@ -429,7 +443,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           callbacks.current.onEmptyChange?.(empty);
         }
         const fp = sceneFingerprint(elements, appState, files);
-        if (lastFingerprint.current === null) {
+        // The canvas emits no onChange for an empty board on load, so on a new
+        // board the first onChange is already the user's first shape: save it.
+        const loadedEmpty = !drawing.sceneData.elements.some((el) => !(el as { isDeleted?: boolean }).isDeleted);
+        if (lastFingerprint.current === null && !(loadedEmpty && !empty)) {
           // First onChange reflects the loaded scene, not a user edit.
           lastFingerprint.current = fp;
           setCanvasElements(elements);
@@ -962,7 +979,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [canvasElements, selectedIds],
     );
 
-    const agentBusy = aiCursor.visible;
+    const agentBusy = aiCursor.visible || handleBusy.busy;
     const spec = useSpecState(canvasElements, selectedIds, agentBusy);
 
     /** Doc → canvas: select the linked card and bring it into view. */
@@ -1000,15 +1017,22 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     }, []);
 
     return (
+      <CanvasHandleProvider handle={canvasHandle}>
       <div
         className="flex h-full w-full flex-col gap-3 max-lg:h-auto lg:flex-row"
         data-mode={canvasMode}
         data-view={view}
       >
+        <p aria-live="polite" className="sr-only">
+          {agentBusy ? handleBusy.status || aiCursor.action || "Outpost is drawing" : ""}
+        </p>
         <div
+          ref={canvasPanelRef}
+          role="application"
+          aria-label="Board canvas. Press ? for shortcuts."
           aria-hidden={view === "doc" || undefined}
           className={cn(
-            "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
+            "relative min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-canvas-bg transition-[flex-grow,flex-basis,opacity,height] duration-200 ease-out",
             "max-lg:h-[68dvh] max-lg:shrink-0 lg:h-full",
             view === "doc" ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0" : "opacity-100 lg:flex-[1_1_0px]",
           )}
@@ -1028,6 +1052,20 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           <SketchCanvas
             onApiReady={(a) => {
               apiRef.current = a;
+              const controller = createCanvasHandle(a, {
+                getSize: () => ({
+                  width: canvasPanelRef.current?.clientWidth ?? 800,
+                  height: canvasPanelRef.current?.clientHeight ?? 600,
+                }),
+                getSafeArea: () => ({ offsets: aiCanvasOffsets, avoidRect: aiPanelRect() }),
+                setAgentCursor: (c) =>
+                  setAiCursor(c ? { visible: true, x: c.x, y: c.y, action: c.label ?? "" } : { visible: false, x: 0, y: 0, action: "" }),
+                setAgentBusy: (busy, status) => setHandleBusy({ busy, status }),
+                reducedMotion: () =>
+                  typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+              });
+              handleControllerRef.current = controller;
+              setCanvasHandle(controller.handle);
             }}
             initialData={initialData}
             onChange={handleChange}
@@ -1184,7 +1222,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           aria-hidden={view === "canvas" || undefined}
           inert={view === "canvas"}
           className={cn(
-            "min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-line bg-panel transition-[flex-grow,flex-basis,opacity] duration-200 ease-out",
+            "min-h-0 min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-panel transition-[flex-grow,flex-basis,opacity] duration-200 ease-out",
             view === "canvas"
               ? "pointer-events-none opacity-0 max-lg:hidden lg:flex-[0_0_0px] lg:border-0"
               : view === "doc"
@@ -1203,6 +1241,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           />
         </div>
       </div>
+      </CanvasHandleProvider>
     );
   },
 );

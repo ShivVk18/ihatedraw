@@ -1,18 +1,19 @@
 /**
- * Pure SVG / PNG vector renderer for SketchAI's CanvasElement model.
+ * Pure SVG / PNG vector renderer for Outpost's CanvasElement model.
  * Used both for export (SVG & PNG) and thumbnail generation without any
  * external canvas library dependency.
  */
 import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } from "@outpost/core/canvas-types";
+import { canvasColors, canvasTheme } from "@outpost/ui/tokens";
 
 export function fontStackForFamily(fontFamily?: number): string {
   switch (fontFamily) {
-    case 1:
-      return 'var(--font-kalam), "Kalam", "Caveat", "Comic Sans MS", cursive, sans-serif';
     case 3:
       return 'var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     case 5:
       return 'var(--font-instrument-serif), "Instrument Serif", Georgia, "Times New Roman", serif';
+    // Family 1 was the handwritten font; it renders as Inter Tight now (ADR-018).
+    case 1:
     case 2:
     default:
       return 'var(--font-inter-tight), "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -174,7 +175,7 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
   if (el.isDeleted || el.type === "selection") return "";
   const opacity = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100));
   const fill = el.backgroundColor === "transparent" || !el.backgroundColor ? "none" : el.backgroundColor;
-  const stroke = el.strokeColor || "#2B2A28";
+  const stroke = el.strokeColor || canvasColors.ink;
   const sw = el.strokeWidth || 2;
   const dash = strokeDashArrayForStyle(el.strokeStyle, sw);
   const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
@@ -195,8 +196,8 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
     const r = Math.min(el.width, el.height) / 2;
     inner = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${r}" ry="${r}" fill="${escapeXml(fill)}" stroke="${escapeXml(stroke)}" stroke-width="${sw}"${dashAttr} />`;
   } else if (el.type === "sticky") {
-    const noteBg = el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : "#FFFBD9";
-    const noteStroke = el.strokeColor || "#EFE3A0";
+    const noteBg = el.backgroundColor && el.backgroundColor !== "transparent" ? el.backgroundColor : canvasColors.stickyFill;
+    const noteStroke = el.strokeColor || canvasColors.stickyStroke;
     inner = `<path d="${stickyPath(el.x, el.y, el.width, el.height)}" fill="${escapeXml(noteBg)}" stroke="${escapeXml(noteStroke)}" stroke-width="${Math.min(sw, 1.5)}" stroke-linejoin="round" />`;
   } else if (el.type === "frame") {
     const label = el.name ? escapeXml(el.name) : "Frame";
@@ -254,7 +255,7 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
       .join("");
     const weight = typeof el.customData?.fontWeight === "number" ? ` font-weight="${el.customData.fontWeight}"` : "";
     const chip = el.customData?.chip
-      ? `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="6" ry="6" fill="#FFFFFF" />`
+      ? `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${Math.min(el.height / 2, 12)}" fill="${canvasTheme.light.chip.fill}" stroke="${canvasTheme.light.chip.stroke}" stroke-width="1" />`
       : "";
     inner = `${chip}<text font-family="${escapeXml(fontStackForFamily(el.fontFamily))}" font-size="${fontSize}"${weight} fill="${escapeXml(stroke)}" text-anchor="${anchor}">${tspans}</text>`;
   } else if (el.type === "image" && el.fileId) {
@@ -300,7 +301,7 @@ export function renderSceneToSvgString(
   const vy = Math.floor(minY - padding);
   const vw = Math.max(100, Math.ceil(maxX - minX + padding * 2));
   const vh = Math.max(100, Math.ceil(maxY - minY + padding * 2));
-  const bg = appState.viewBackgroundColor ?? "#FAF9F6";
+  const bg = appState.viewBackgroundColor ?? canvasColors.exportBackground;
   const bgRect = opts?.background !== false ? `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="${escapeXml(bg)}" />` : "";
 
   const body = visible.map((el) => renderElementSvg(el, files)).join("\n  ");

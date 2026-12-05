@@ -72,8 +72,8 @@ export function ActivityFeed({ limit = 10 }: { limit?: number }) {
       <div className="space-y-3" aria-hidden>
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="flex items-center gap-3">
-            <div className="size-6 animate-pulse rounded-full bg-sunken" />
-            <div className="h-3 flex-1 animate-pulse rounded bg-sunken" />
+            <div className="size-6 animate-pulse rounded-full bg-muted" />
+            <div className="h-3 flex-1 animate-pulse rounded bg-muted" />
           </div>
         ))}
       </div>
@@ -82,14 +82,14 @@ export function ActivityFeed({ limit = 10 }: { limit?: number }) {
 
   return (
     <ol className="relative">
-      <span aria-hidden className="absolute top-3 bottom-3 left-[11px] w-px bg-hairline" />
+      <span aria-hidden className="absolute top-3 bottom-3 left-[11px] w-px bg-border" />
       {items.map((a) => {
         const isFolder = a.type.startsWith("FOLDER");
         const live = isFolder ? Boolean(folders[a.targetId]) : Boolean(drawings[a.targetId]);
         const { verb, icon: Icon } = ACTIVITY[a.type];
         return (
           <li key={a.id} className="relative flex items-start gap-3 py-1.5 text-[13px]">
-            <span className="relative z-10 grid size-6 shrink-0 place-items-center rounded-full bg-surface text-muted-foreground ring-1 ring-hairline">
+            <span className="relative z-10 grid size-6 shrink-0 place-items-center rounded-full bg-panel text-muted-foreground ring-1 ring-border">
               <Icon className="size-3" />
             </span>
             <span className="min-w-0 flex-1 pt-0.5 leading-5">
@@ -102,7 +102,7 @@ export function ActivityFeed({ limit = 10 }: { limit?: number }) {
                 <span className="font-medium">{a.targetName}</span>
               )}
             </span>
-            <time dateTime={a.createdAt} title={absoluteTime(a.createdAt)} className="shrink-0 pt-0.5 text-[12px] text-faint tabular-nums">
+            <time dateTime={a.createdAt} title={absoluteTime(a.createdAt)} className="shrink-0 pt-0.5 text-[12px] text-ink-4 tabular-nums">
               {relativeTime(a.createdAt)}
             </time>
           </li>
@@ -116,11 +116,11 @@ export function ActivityFeed({ limit = 10 }: { limit?: number }) {
 
 export function CardSkeleton({ kind = "drawing" }: { kind?: "drawing" | "folder" }) {
   return (
-    <div className="overflow-hidden rounded-lg bg-surface ring-1 ring-hairline" aria-hidden>
-      <div className={cn("animate-pulse bg-sunken", kind === "drawing" ? "aspect-[16/10]" : "h-[112px]")} />
+    <div className="overflow-hidden rounded-lg bg-panel ring-1 ring-border" aria-hidden>
+      <div className={cn("animate-pulse bg-muted", kind === "drawing" ? "aspect-[16/10]" : "h-[112px]")} />
       <div className="space-y-2 p-3">
-        <div className="h-3.5 w-2/3 animate-pulse rounded bg-sunken" />
-        <div className="h-3 w-1/3 animate-pulse rounded bg-sunken" />
+        <div className="h-3.5 w-2/3 animate-pulse rounded bg-muted" />
+        <div className="h-3 w-1/3 animate-pulse rounded bg-muted" />
       </div>
     </div>
   );
@@ -129,9 +129,9 @@ export function CardSkeleton({ kind = "drawing" }: { kind?: "drawing" | "folder"
 export function PageSkeleton() {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 pt-10 sm:px-8" aria-busy aria-label="Loading">
-      <div className="mb-3 h-3 w-24 animate-pulse rounded bg-sunken" />
-      <div className="mb-12 h-7 w-72 animate-pulse rounded bg-sunken" />
-      <div className="mb-3 h-3.5 w-32 animate-pulse rounded bg-sunken" />
+      <div className="mb-3 h-3 w-24 animate-pulse rounded bg-muted" />
+      <div className="mb-12 h-7 w-72 animate-pulse rounded bg-muted" />
+      <div className="mb-3 h-3.5 w-32 animate-pulse rounded bg-muted" />
       <div className={drawingGrid}>
         {Array.from({ length: 4 }, (_, i) => (
           <CardSkeleton key={i} />

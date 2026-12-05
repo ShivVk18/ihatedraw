@@ -5,10 +5,20 @@
   "type": "module",
   "exports": {
     "./bindings": "./src/bindings.ts",
+    "./geometry": "./src/geometry.ts",
+    "./handle": "./src/handle.ts",
+    "./handle-adapter": "./src/handle-adapter.ts",
+    "./handle.mock": "./src/handle.mock.ts",
+    "./handle-provider": "./src/handle-provider.tsx",
+    "./diagram-port": "./src/diagram-port.ts",
     "./collab/yjs-room": "./src/collab/yjs-room.ts",
     "./collab/*": "./src/collab/*.tsx"
   },
-  "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "test": "vitest run"
+  },
   "dependencies": {
     "@hocuspocus/provider": "^4.9.0",
     "@outpost/core": "workspace:*",
@@ -18,6 +28,18 @@
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33"
   },
-  "peerDependencies": { "react": "19.3.0", "react-dom": "19.3.0" },
-  "devDependencies": { "react": "19.3.0", "react-dom": "19.3.0", "@types/react": "^19", "@types/react-dom": "^19", "@outpost/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@outpost/config": "workspace:*",
+    "eslint": "^9",
+    "typescript": "^5",
+    "vitest": "5.1.1"
+  }
 }

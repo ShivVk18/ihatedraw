@@ -52,12 +52,13 @@ function diagramTypeLabel(el: CanvasElement): string | null {
   return "service";
 }
 
-function inferTypeLabel(el: CanvasElement, text: string): string {
+function inferTypeLabel(el: CanvasElement, text: string, technical: boolean): string {
   const fromDiagram = diagramTypeLabel(el);
   if (fromDiagram) return fromDiagram;
   if (el.type === "sticky") return "note";
   if (el.type === "diamond") return "decision";
   if (el.type === "text") return "text";
+  if (!technical) return "box";
   const t = text.toLowerCase();
   if (/\b(db|database|postgres|mysql|redis|cache|store|storage|bucket|s3|queue|kafka|table|ledger)\b/.test(t)) return "store";
   if (/\b(client|web|app|ui|browser|mobile|ios|android|frontend|user|customer|dashboard)\b/.test(t)) return "client";
@@ -81,8 +82,9 @@ function readingOrder(a: CanvasElement, b: CanvasElement) {
   return ra !== rb ? ra - rb : a.x - b.x;
 }
 
-export function deriveSpec(elements: readonly CanvasElement[]): SpecGroup[] {
-  const live = elements.filter((el) => !el.isDeleted);
+export function deriveSpec(elements: readonly CanvasElement[], technical = false): SpecGroup[] {
+  // Diagram decorations (pins, axes, titles, caveat chips) are drawing aids, not content.
+  const live = elements.filter((el) => !el.isDeleted && roleOf(el) !== "decoration");
   const byId = new Map(live.map((el) => [el.id, el]));
 
   // Container id → its bound label text. Diagram cards hold a type tag,
@@ -132,7 +134,7 @@ export function deriveSpec(elements: readonly CanvasElement[]): SpecGroup[] {
   }
 
   const groups: SpecGroup[] = [];
-  const titles: Record<SpecKind, string> = { component: "Components", decision: "Decisions", note: "Notes" };
+  const titles: Record<SpecKind, string> = { component: technical ? "Components" : "Main points", decision: "Decisions", note: "Notes" };
   for (const kind of ["component", "decision", "note"] as const) {
     const items = buckets[kind];
     if (items.length === 0) continue;
@@ -146,7 +148,7 @@ export function deriveSpec(elements: readonly CanvasElement[]): SpecGroup[] {
           id: el.id,
           number: `${g}.${i + 1}`,
           kind,
-          typeLabel: inferTypeLabel(el, text),
+          typeLabel: inferTypeLabel(el, text, technical),
           title,
           body,
           outgoing: [...new Set(outgoing.get(el.id) ?? [])],
@@ -181,12 +183,12 @@ export function specToMarkdown(title: string, groups: readonly SpecGroup[]): str
   return out.join("\n").trim() + "\n";
 }
 
-export function specToTickets(groups: readonly SpecGroup[]): string {
+export function specToTickets(groups: readonly SpecGroup[], technical = false): string {
   const lines: string[] = [];
   for (const g of groups) {
     if (g.title === "Notes") continue;
     for (const s of g.sections) {
-      const detail = s.body || (s.kind === "decision" ? "Decide and document the outcome" : `Implement the ${s.typeLabel}`);
+      const detail = s.body || (s.kind === "decision" ? "Decide and document the outcome" : (technical ? `Implement the ${s.typeLabel}` : "To do"));
       lines.push(`- [ ] §${s.number} ${s.title} — ${detail}`);
     }
   }

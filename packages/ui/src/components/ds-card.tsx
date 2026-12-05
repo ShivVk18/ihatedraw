@@ -11,7 +11,7 @@ export function Card({
     <div
       data-slot="ds-card"
       className={cn(
-        "rounded-[var(--radius-card)] border border-line bg-panel shadow-card",
+        "rounded-[var(--radius-card)] border border-border bg-panel shadow-card",
         interactive && "transition-[transform,box-shadow] duration-150 ease-out hover:-translate-y-px hover:shadow-lift",
         className,
       )}

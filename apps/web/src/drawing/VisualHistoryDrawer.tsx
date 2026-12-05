@@ -20,7 +20,7 @@ export interface VisualHistoryDrawerProps {
 function SnapshotMiniPreview({ sceneData }: { sceneData: SceneData }) {
   const els = (sceneData.elements as Array<{ id: string; x?: number; y?: number; width?: number; height?: number }>).slice(0, 60);
   if (els.length === 0) {
-    return <div className="grid h-14 w-24 place-items-center rounded border border-hairline bg-sunken/50 text-[10px] text-faint">Empty</div>;
+    return <div className="grid h-14 w-24 place-items-center rounded border border-border bg-muted/50 text-[10px] text-ink-4">Empty</div>;
   }
   let minX = Infinity;
   let minY = Infinity;
@@ -40,7 +40,7 @@ function SnapshotMiniPreview({ sceneData }: { sceneData: SceneData }) {
   const vh = Math.max(maxY - minY + 40, 80);
 
   return (
-    <svg viewBox={`${minX - 20} ${minY - 20} ${vw} ${vh}`} className="h-14 w-24 shrink-0 rounded border border-hairline bg-background">
+    <svg viewBox={`${minX - 20} ${minY - 20} ${vw} ${vh}`} className="h-14 w-24 shrink-0 rounded border border-border bg-background">
       {els.map((e) => (
         <rect
           key={e.id}
@@ -101,9 +101,9 @@ export function VisualHistoryDrawer({
   return (
     <aside
       aria-label="Visual History"
-      className="pointer-events-auto absolute top-3 right-3 bottom-3 z-20 flex w-72 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[20px] border border-line bg-panel shadow-lift select-none"
+      className="pointer-events-auto absolute top-3 right-3 bottom-3 z-20 flex w-72 max-w-[calc(100%-24px)] flex-col overflow-hidden rounded-[20px] border border-border bg-panel shadow-lift select-none"
     >
-      <div className="flex items-center justify-between border-b border-hairline px-3 py-2">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-1.5 text-[12px] font-semibold">
           <Clock className="size-3.5 text-muted-foreground" />
           <span>Visual History</span>
@@ -116,7 +116,7 @@ export function VisualHistoryDrawer({
             type="button"
             aria-label="Close history"
             onClick={onClose}
-            className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+            className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-3.5" />
           </button>
@@ -129,9 +129,9 @@ export function VisualHistoryDrawer({
             No checkpoints yet. Save a checkpoint to capture the current state.
           </div>
         ) : (
-          <div className="divide-y divide-hairline">
+          <div className="divide-y divide-border">
             {snapshots.map((snap) => (
-              <div key={snap.id ?? snap.createdAt} className="flex items-center gap-2.5 p-3 hover:bg-sunken/40">
+              <div key={snap.id ?? snap.createdAt} className="flex items-center gap-2.5 p-3 hover:bg-muted/40">
                 <SnapshotMiniPreview sceneData={snap.sceneData} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] font-medium text-foreground">{snap.label}</div>
@@ -142,7 +142,7 @@ export function VisualHistoryDrawer({
                   <button
                     type="button"
                     onClick={() => onRestoreSnapshot(snap.sceneData)}
-                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-brand-ink hover:underline"
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-accent-hover hover:underline"
                   >
                     <RotateCcw className="size-3" /> Restore
                   </button>

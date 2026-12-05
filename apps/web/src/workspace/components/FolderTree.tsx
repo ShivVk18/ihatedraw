@@ -65,8 +65,8 @@ function rowClass(active: boolean, isOver: boolean) {
     "group/row relative flex h-[30px] w-full items-center gap-1.5 rounded-md pr-1.5 text-left text-[13px] outline-none select-none",
     "text-sidebar-foreground transition-colors hover:bg-sidebar-accent",
     "focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-inset",
-    active && "bg-surface font-medium text-foreground shadow-card ring-1 ring-hairline hover:bg-surface",
-    isOver && "bg-brand-soft text-brand-ink ring-1 ring-brand/40",
+    active && "bg-panel font-medium text-foreground shadow-card ring-1 ring-border hover:bg-panel",
+    isOver && "bg-accent-soft text-accent-hover ring-1 ring-accent/40",
   );
 }
 
@@ -98,7 +98,7 @@ function DrawingRow({ id, depth }: { id: string; depth: number }) {
           {...dragSourceProps(item)}
           draggable={!renaming}
         >
-          <FileText className="size-3.5 shrink-0 text-faint" />
+          <FileText className="size-3.5 shrink-0 text-ink-4" />
           {renaming ? (
             <InlineRename
               value={drawing.title}
@@ -160,7 +160,7 @@ function FolderRow({ id, depth }: { id: string; depth: number }) {
               role="button"
               tabIndex={-1}
               aria-label={expanded ? "Collapse folder" : "Expand folder"}
-              className="grid size-[18px] shrink-0 place-items-center rounded-[4px] text-faint hover:bg-foreground/8 hover:text-foreground"
+              className="grid size-[18px] shrink-0 place-items-center rounded-[4px] text-ink-4 hover:bg-foreground/8 hover:text-foreground"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
@@ -185,7 +185,7 @@ function FolderRow({ id, depth }: { id: string; depth: number }) {
               <span className="truncate">{folder.name}</span>
             )}
             {!renaming && drawingIds.length > 0 && (
-              <span className="ml-auto pl-1 text-[11px] text-faint tabular-nums opacity-0 transition-opacity group-hover/row:opacity-100">
+              <span className="ml-auto pl-1 text-[11px] text-ink-4 tabular-nums opacity-0 transition-opacity group-hover/row:opacity-100">
                 {drawingIds.length}
               </span>
             )}

@@ -28,6 +28,9 @@ type LoadState = "idle" | "loading" | "ready" | "error";
 
 export type DrawingPatch = { title?: string; folderId?: string | null; isFavorite?: boolean };
 
+/** TODO(agent/infra merge): `WorkspaceSnapshotDTO["sharedWithMe"][number]` from @outpost/core. */
+export type SharedBoard = DrawingMetaDTO & { role: "OWNER" | "EDITOR" | "COMMENTER" | "VIEWER" };
+
 interface WorkspaceState {
   folders: FolderMap;
   drawings: DrawingMap;
@@ -37,6 +40,8 @@ interface WorkspaceState {
   loadError: string | null;
   /** Bumped after mutations so the activity feed can refetch. */
   activityTick: number;
+  /** Boards other devices shared with this one (C's `sharedWithMe`; empty until it lands). */
+  sharedWithMe: SharedBoard[];
 
   load(): Promise<void>;
   loadTrash(): Promise<void>;
@@ -126,6 +131,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
     loadState: "idle",
     loadError: null,
     activityTick: 0,
+    sharedWithMe: [],
 
     async load() {
       if (get().loadState === "loading") return;
@@ -136,6 +142,7 @@ export const useWorkspace = create<WorkspaceState>()((set, get) => {
           folders: indexBy(snap.folders),
           drawings: indexBy(snap.drawings),
           settings: snap.settings,
+          sharedWithMe: (snap as { sharedWithMe?: SharedBoard[] }).sharedWithMe ?? [],
           trash,
           loadState: "ready",
         });

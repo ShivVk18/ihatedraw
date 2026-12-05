@@ -23,6 +23,7 @@ import { cn } from "@outpost/ui/lib/utils";
 import { PenPropertiesSection } from "./PenPropertiesSection";
 import { toFreeDrawElementPatch, type PenStylePatch } from "./pen-properties";
 import { ReferenceAttachments } from "./ReferenceAttachments";
+import { canvasColors, canvasSwatches } from "@outpost/ui/tokens";
 
 export interface RightInspectorProps {
   selectedElements: readonly CanvasElement[];
@@ -39,8 +40,8 @@ export interface RightInspectorProps {
   readOnly?: boolean;
 }
 
-const STROKE_PRESETS = ["#16181D", "#5B5F69", "#2F5BFF", "#9A5B12", "#17663A", "#1F8A86", "#C5283D"];
-const FILL_PRESETS = ["transparent", "#FFFFFF", "#F7F7F9", "#EEF1FF", "#FFFBD9", "#E3F7EA", "#FFF6EC"];
+const STROKE_PRESETS = canvasSwatches.stroke;
+const FILL_PRESETS = canvasSwatches.fill;
 
 function InspectorSection({
   title,
@@ -53,7 +54,7 @@ function InspectorSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="border-b border-hairline/70 py-2.5 last:border-b-0">
+    <div className="border-b border-border/70 py-2.5 last:border-b-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -79,7 +80,7 @@ function NumericBox({
   onCommit: (next: number) => void;
 }) {
   return (
-    <label className="flex h-7 items-center justify-between rounded-md border border-hairline bg-background px-2 text-[11.5px]">
+    <label className="flex h-7 items-center justify-between rounded-md border border-border bg-background px-2 text-[11.5px]">
       <span className="type-meta text-muted-foreground">{prefix}</span>
       <span className="flex items-center gap-0.5">
         <input
@@ -104,7 +105,7 @@ export function RightInspector({
   onAlignSelected,
   activeTool,
   toolStrokeWidth = 2,
-  toolStrokeColor = "#16181D",
+  toolStrokeColor = canvasColors.ink,
   toolOpacity = 100,
   onUpdateToolStyle,
   readOnly = false,
@@ -143,19 +144,19 @@ export function RightInspector({
     <aside
       aria-label="Inspector"
       data-testid="right-inspector"
-      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100%-96px)] w-[256px] flex-col overflow-hidden rounded-[20px] border border-line bg-panel shadow-lift select-none"
+      className="pointer-events-auto absolute top-3 right-3 z-10 flex max-h-[calc(100%-96px)] w-[256px] flex-col overflow-hidden rounded-[20px] border border-border bg-panel shadow-lift select-none"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-hairline px-3.5 py-2.5 text-[12px] font-medium text-foreground">
+      <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5 text-[12px] font-medium text-foreground">
         <span className="flex items-center gap-1.5">
-          <SlidersHorizontal className="size-3.5 text-brand-ink" />
+          <SlidersHorizontal className="size-3.5 text-accent-hover" />
           <span>Properties</span>
         </span>
         <button
           type="button"
           aria-label="Close properties"
           onClick={() => setDismissedKey(contextKey)}
-          className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-sunken hover:text-foreground"
+          className="grid size-5 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           <X className="size-3.5" />
         </button>
@@ -183,7 +184,7 @@ export function RightInspector({
         <ScrollArea className="flex-1">
           <div className="px-3.5 py-2 text-[12px]">
             {/* Selected Object Header */}
-            <div className="flex items-center justify-between border-b border-hairline/70 pb-2">
+            <div className="flex items-center justify-between border-b border-border/70 pb-2">
               <div className="flex items-center gap-2 font-medium text-foreground">
                 <Square className="size-3.5 text-muted-foreground" />
                 <span className="capitalize">
@@ -208,11 +209,11 @@ export function RightInspector({
               {hasClosedShape && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="w-12 text-muted-foreground">Fill</span>
-                  <div className="flex flex-1 items-center gap-1.5 rounded-md border border-hairline bg-background px-2 py-1">
+                  <div className="flex flex-1 items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1">
                     <input
                       type="color"
                       aria-label="Fill color picker"
-                      value={first.backgroundColor === "transparent" ? "#ffffff" : first.backgroundColor}
+                      value={first.backgroundColor === "transparent" ? canvasColors.white.toLowerCase() : first.backgroundColor}
                       onChange={(e) => onUpdateSelected({ backgroundColor: e.target.value, fillStyle: "solid" })}
                       className="size-4 cursor-pointer rounded border-0 bg-transparent p-0"
                     />
@@ -239,8 +240,8 @@ export function RightInspector({
                       className={cn(
                         "size-[18px] rounded-full transition-transform hover:scale-105",
                         first.backgroundColor === c
-                          ? "ring-2 ring-brand ring-offset-1 ring-offset-surface"
-                          : "ring-1 ring-hairline",
+                          ? "ring-2 ring-accent ring-offset-1 ring-offset-panel"
+                          : "ring-1 ring-border",
                       )}
                     />
                   ))}
@@ -250,7 +251,7 @@ export function RightInspector({
               {hasClosedShape && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="w-12 text-muted-foreground">Style</span>
-                  <div className="grid flex-1 grid-cols-4 gap-1 rounded-md border border-hairline bg-background p-0.5">
+                  <div className="grid flex-1 grid-cols-4 gap-1 rounded-md border border-border bg-background p-0.5">
                     {(
                       [
                         { id: "solid", label: "Solid" },
@@ -266,14 +267,14 @@ export function RightInspector({
                           onUpdateSelected({
                             fillStyle: fs.id,
                             ...(fs.id === "glass" && first.backgroundColor === "transparent"
-                              ? { backgroundColor: "#6366f1" }
+                              ? { backgroundColor: canvasColors.mixedSwatch }
                               : {}),
                           })
                         }
                         className={cn(
                           "h-6 rounded text-[11px] font-medium transition-colors",
                           first.fillStyle === fs.id
-                            ? "bg-brand-soft text-brand-ink"
+                            ? "bg-accent-soft text-accent-hover"
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
@@ -288,7 +289,7 @@ export function RightInspector({
                 <div className="flex items-center justify-between gap-2">
                   <span className="w-12 text-muted-foreground">Stroke</span>
                   <div className="flex flex-1 items-center gap-1.5">
-                    <div className="flex flex-1 items-center gap-1.5 rounded-md border border-hairline bg-background px-2 py-1">
+                    <div className="flex flex-1 items-center gap-1.5 rounded-md border border-border bg-background px-2 py-1">
                       <input
                         type="color"
                         aria-label="Stroke color picker"
@@ -309,7 +310,7 @@ export function RightInspector({
                         aria-label="Stroke width"
                         value={first.strokeWidth}
                         onChange={(e) => onUpdateSelected({ strokeWidth: Number(e.target.value) })}
-                        className="type-meta h-7 rounded-md border border-hairline bg-background px-1.5 text-foreground outline-none"
+                        className="type-meta h-7 rounded-md border border-border bg-background px-1.5 text-foreground outline-none"
                       >
                         <option value={1}>1 px</option>
                         <option value={2}>2 px</option>
@@ -332,7 +333,7 @@ export function RightInspector({
                       className={cn(
                         "size-[18px] rounded-full transition-transform hover:scale-105",
                         first.strokeColor.toLowerCase() === c.toLowerCase()
-                          ? "ring-2 ring-brand ring-offset-1 ring-offset-surface"
+                          ? "ring-2 ring-accent ring-offset-1 ring-offset-panel"
                           : "ring-1 ring-black/10 dark:ring-white/15",
                       )}
                     />
@@ -353,7 +354,7 @@ export function RightInspector({
                     onChange={(e) =>
                       onUpdateSelected({ roundness: Number(e.target.value) === 1 ? { type: 3 } : null })
                     }
-                    className="flex-1 accent-[var(--brand)]"
+                    className="flex-1 accent-[var(--accent)]"
                   />
                   <span className="type-meta w-10 text-right text-muted-foreground">
                     {first.roundness ? "12 px" : "0 px"}
@@ -371,7 +372,7 @@ export function RightInspector({
                   step={5}
                   value={first.opacity}
                   onChange={(e) => onUpdateSelected({ opacity: Number(e.target.value) })}
-                  className="flex-1 accent-[var(--brand)]"
+                  className="flex-1 accent-[var(--accent)]"
                 />
                 <span className="type-meta w-10 text-right text-muted-foreground">{first.opacity}%</span>
               </div>
@@ -387,12 +388,12 @@ export function RightInspector({
                     aria-label="Font family"
                     value={"fontFamily" in first ? first.fontFamily : 2}
                     onChange={(e) => onUpdateSelected({ fontFamily: Number(e.target.value) })}
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value={2}>Sans</option>
                     <option value={6}>Display</option>
                     <option value={3}>Mono</option>
-                    <option value={5}>Sketch</option>
+                    <option value={5}>Serif</option>
                   </select>
                   <select
                     aria-label="Font weight"
@@ -403,7 +404,7 @@ export function RightInspector({
                     onChange={(e) =>
                       onUpdateSelected({ customData: { ...(first.customData ?? {}), fontWeight: e.target.value } })
                     }
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value="regular">Regular</option>
                     <option value="medium">Medium</option>
@@ -412,13 +413,13 @@ export function RightInspector({
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center rounded-md border border-hairline bg-background">
+                  <div className="flex items-center rounded-md border border-border bg-background">
                     <span className="type-meta px-2 text-foreground">{Math.round(first.fontSize ?? 18)} px</span>
                     <button
                       type="button"
                       aria-label="Decrease font size"
                       onClick={() => onUpdateSelected({ fontSize: Math.max(10, (first.fontSize ?? 18) - 2) })}
-                      className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
+                      className="grid size-7 place-items-center border-l border-border text-muted-foreground hover:text-foreground"
                     >
                       <Minus className="size-3" />
                     </button>
@@ -426,14 +427,14 @@ export function RightInspector({
                       type="button"
                       aria-label="Increase font size"
                       onClick={() => onUpdateSelected({ fontSize: Math.min(64, (first.fontSize ?? 18) + 2) })}
-                      className="grid size-7 place-items-center border-l border-hairline text-muted-foreground hover:text-foreground"
+                      className="grid size-7 place-items-center border-l border-border text-muted-foreground hover:text-foreground"
                     >
                       <Plus className="size-3" />
                     </button>
                   </div>
 
                   {"textAlign" in first && (
-                    <div className="flex items-center rounded-md border border-hairline bg-background p-0.5">
+                    <div className="flex items-center rounded-md border border-border bg-background p-0.5">
                       {[
                         { id: "left", icon: AlignLeft },
                         { id: "center", icon: AlignCenter },
@@ -449,7 +450,7 @@ export function RightInspector({
                             className={cn(
                               "grid size-6 place-items-center rounded",
                               first.textAlign === al.id
-                                ? "bg-brand-soft text-brand-ink"
+                                ? "bg-accent-soft text-accent-hover"
                                 : "text-muted-foreground hover:text-foreground",
                             )}
                           >
@@ -466,7 +467,7 @@ export function RightInspector({
                     aria-label="Line height"
                     value={"lineHeight" in first ? first.lineHeight : 1.25}
                     onChange={(e) => onUpdateSelected({ lineHeight: Number(e.target.value) })}
-                    className="type-meta h-7 rounded-md border border-hairline bg-background px-2 text-foreground outline-none"
+                    className="type-meta h-7 rounded-md border border-border bg-background px-2 text-foreground outline-none"
                   >
                     <option value={1.15}>LH 1.15</option>
                     <option value={1.25}>LH 1.25</option>
@@ -483,7 +484,7 @@ export function RightInspector({
                         customData: { ...(first.customData ?? {}), letterSpacing: Number(e.target.value) },
                       })
                     }
-                    className="type-meta h-7 rounded-md border border-hairline bg-background px-2 text-foreground outline-none"
+                    className="type-meta h-7 rounded-md border border-border bg-background px-2 text-foreground outline-none"
                   >
                     <option value={-0.02}>Tight</option>
                     <option value={0}>Normal</option>
@@ -501,7 +502,7 @@ export function RightInspector({
                     aria-label="Connector routing"
                     value={"elbowed" in first && first.elbowed ? "elbow" : "straight"}
                     onChange={(e) => onUpdateSelected({ elbowed: e.target.value === "elbow" })}
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value="straight">Straight</option>
                     <option value="elbow">Elbowed</option>
@@ -510,7 +511,7 @@ export function RightInspector({
                     aria-label="Line style"
                     value={first.strokeStyle}
                     onChange={(e) => onUpdateSelected({ strokeStyle: e.target.value })}
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value="solid">Solid</option>
                     <option value="dashed">Dashed</option>
@@ -524,7 +525,7 @@ export function RightInspector({
                     onChange={(e) =>
                       onUpdateSelected({ startArrowhead: e.target.value === "none" ? null : e.target.value })
                     }
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value="none">Start: None</option>
                     <option value="arrow">Start: Arrow</option>
@@ -535,13 +536,13 @@ export function RightInspector({
                     onChange={(e) =>
                       onUpdateSelected({ endArrowhead: e.target.value === "none" ? null : e.target.value })
                     }
-                    className="h-7 rounded-md border border-hairline bg-background px-2 text-[11.5px] text-foreground outline-none"
+                    className="h-7 rounded-md border border-border bg-background px-2 text-[11.5px] text-foreground outline-none"
                   >
                     <option value="arrow">End: Arrow</option>
                     <option value="none">End: None</option>
                   </select>
                 </div>
-                <div className="type-meta flex items-center justify-between rounded border border-hairline bg-background px-2 py-1 text-muted-foreground">
+                <div className="type-meta flex items-center justify-between rounded border border-border bg-background px-2 py-1 text-muted-foreground">
                   <span>Start: {first.startBinding ? "Bound" : "Free"}</span>
                   <span>End: {first.endBinding ? "Bound" : "Free"}</span>
                 </div>
@@ -555,14 +556,14 @@ export function RightInspector({
                   <button
                     type="button"
                     onClick={() => onUpdateSelected({ crop: null })}
-                    className="h-7 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
+                    className="h-7 rounded-md border border-border bg-background text-[11.5px] text-foreground hover:bg-muted"
                   >
                     Reset crop
                   </button>
                   <button
                     type="button"
                     onClick={() => onUpdateSelected({ scale: [1, 1] })}
-                    className="h-7 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
+                    className="h-7 rounded-md border border-border bg-background text-[11.5px] text-foreground hover:bg-muted"
                   >
                     Fit 1:1
                   </button>
@@ -602,7 +603,7 @@ export function RightInspector({
                     type="button"
                     aria-label="Align left"
                     onClick={() => onAlignSelected("left")}
-                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                    className="grid h-7 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
                   >
                     <AlignLeft className="size-3.5" />
                   </button>
@@ -610,7 +611,7 @@ export function RightInspector({
                     type="button"
                     aria-label="Align horizontal center"
                     onClick={() => onAlignSelected("center-h")}
-                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                    className="grid h-7 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
                   >
                     <AlignHorizontalJustifyCenter className="size-3.5" />
                   </button>
@@ -618,7 +619,7 @@ export function RightInspector({
                     type="button"
                     aria-label="Align right"
                     onClick={() => onAlignSelected("right")}
-                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                    className="grid h-7 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
                   >
                     <AlignRight className="size-3.5" />
                   </button>
@@ -626,7 +627,7 @@ export function RightInspector({
                     type="button"
                     aria-label="Align vertical center"
                     onClick={() => onAlignSelected("center-v")}
-                    className="grid h-7 place-items-center rounded-md border border-hairline bg-background text-muted-foreground hover:text-foreground"
+                    className="grid h-7 place-items-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground"
                   >
                     <AlignVerticalJustifyCenter className="size-3.5" />
                   </button>
@@ -636,14 +637,14 @@ export function RightInspector({
                 <button
                   type="button"
                   onClick={() => onReorderSelected("forward")}
-                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
+                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-border bg-background text-[11.5px] text-foreground hover:bg-muted"
                 >
                   <ArrowUp className="size-3" /> Forward
                 </button>
                 <button
                   type="button"
                   onClick={() => onReorderSelected("backward")}
-                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-hairline bg-background text-[11.5px] text-foreground hover:bg-sunken"
+                  className="flex h-7 items-center justify-center gap-1 rounded-md border border-border bg-background text-[11.5px] text-foreground hover:bg-muted"
                 >
                   <ArrowDown className="size-3" /> Backward
                 </button>

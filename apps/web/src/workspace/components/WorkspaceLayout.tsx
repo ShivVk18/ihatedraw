@@ -56,7 +56,7 @@ function AppHeader() {
             <Menu className="size-4" strokeWidth={1.75} />
           </button>
         )}
-        <Link href="/" aria-label="SketchAI home" className="rounded-[12px]">
+        <Link href="/" aria-label="Outpost home" className="rounded-[12px]">
           <LogoTile />
         </Link>
       </div>
@@ -70,11 +70,11 @@ function AppHeader() {
         <button
           type="button"
           onClick={() => openPalette("search")}
-          className="inline-flex h-10 items-center gap-2.5 rounded-full border border-line bg-panel pr-2 pl-3.5 text-[13px] text-ink-3 shadow-card transition-colors duration-150 hover:text-ink"
+          className="inline-flex h-10 items-center gap-2.5 rounded-full border border-border bg-panel pr-2 pl-3.5 text-[13px] text-ink-3 shadow-card transition-colors duration-150 hover:text-ink"
         >
           <Search className="size-4" strokeWidth={1.75} />
           <span className="max-sm:sr-only">Search</span>
-          <span className="rounded-full bg-muted-bg px-2 py-0.5 font-mono text-[11px] text-ink-3">⌘K</span>
+          <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] text-ink-3">⌘K</span>
         </button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -138,7 +138,7 @@ export function WorkspaceLayout({ children }: { children: ReactNode }) {
         <main
           className={cn(
             "relative flex min-w-0 flex-1 overflow-hidden",
-            !home && "rounded-[var(--radius-panel)] border border-line bg-panel",
+            !home && "rounded-[var(--radius-panel)] border border-border bg-panel",
           )}
         >
           {children}
@@ -164,7 +164,7 @@ export function SearchTrigger({ className }: { className?: string }) {
 export function PageHeader({ folderId, crumbs, actions }: { folderId?: string | null; crumbs?: ReactNode; actions?: ReactNode }) {
   const currentFolderId = useCurrentFolderId();
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-line bg-panel/95 px-4 sm:px-6">
+    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-panel/95 px-4 sm:px-6">
       <div className="min-w-0 flex-1">
         {crumbs ?? <Breadcrumbs folderId={folderId ?? null} className="max-sm:[&_li:not(:last-child)]:hidden" />}
       </div>

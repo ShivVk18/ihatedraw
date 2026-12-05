@@ -19,7 +19,7 @@ export function MonoLabel({
         tone === "muted" && "text-ink-3",
         tone === "faint" && "text-ink-4",
         tone === "ink" && "text-ink",
-        tone === "accent" && "text-brand",
+        tone === "accent" && "text-accent",
         className,
       )}
       {...props}

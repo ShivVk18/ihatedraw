@@ -4,6 +4,7 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import type { CanvasElement } from "@outpost/core/canvas-types";
+import { peerColors } from "@outpost/ui/tokens";
 
 export interface AwarenessPeer {
   clientId: number;
@@ -16,7 +17,13 @@ export interface AwarenessPeer {
 export interface CollabRoomOptions {
   drawingId: string;
   wsUrl: string;
-  token?: string | null;
+  /**
+   * Share token (legacy `drawing:<id>` rooms) or, for `board:<id>` rooms, an
+   * async function that fetches a fresh realtime token on every (re)connect.
+   */
+  token?: string | null | (() => Promise<string>);
+  /** Hocuspocus document name. Default `drawing:<id>`; C's server uses `board:<id>`. */
+  documentName?: string;
   userName: string;
   userColor?: string;
   onRemoteElements: (elements: CanvasElement[]) => void;
@@ -24,12 +31,37 @@ export interface CollabRoomOptions {
   onConnectionChange?: (status: "connected" | "connecting" | "disconnected") => void;
 }
 
-const PEER_COLORS = ["#c4532d", "#2f8a86", "#5d7189", "#4f8a5b", "#94566f", "#c28a1e"];
+const PEER_COLORS = peerColors;
 
 export function pickPeerColor(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
   return PEER_COLORS[Math.abs(hash) % PEER_COLORS.length];
+}
+
+/** IndexedDB name for a board's offline Yjs copy (ADR-017). */
+export const yjsStoreName = (drawingId: string) => `outpost_yjs_${drawingId}`;
+const legacyYjsStoreName = (drawingId: string) => `sketchai_yjs_${drawingId}`;
+
+/**
+ * Copies a board's old `sketchai_yjs_<id>` store into the new doc (which
+ * persists it under `outpost_yjs_<id>`), then deletes the old store.
+ */
+export async function migrateLegacyYjsStore(drawingId: string, doc: Y.Doc): Promise<void> {
+  if (typeof indexedDB === "undefined") return;
+  const name = legacyYjsStoreName(drawingId);
+  try {
+    const dbs = typeof indexedDB.databases === "function" ? await indexedDB.databases() : null;
+    if (dbs && !dbs.some((d) => d.name === name)) return;
+    const legacyDoc = new Y.Doc();
+    const legacy = new IndexeddbPersistence(name, legacyDoc);
+    await legacy.whenSynced;
+    Y.applyUpdate(doc, Y.encodeStateAsUpdate(legacyDoc), "legacy-store");
+    await legacy.clearData();
+    legacyDoc.destroy();
+  } catch {
+    // Best effort: the server copy stays the source of truth.
+  }
 }
 
 export class YjsCollabRoom {
@@ -46,14 +78,12 @@ export class YjsCollabRoom {
     this.undoManager = new Y.UndoManager(this.elementsMap, {
       trackedOrigins: new Set(["local-canvas"]),
     });
-    this.idb =
-      typeof indexedDB !== "undefined"
-        ? new IndexeddbPersistence(`sketchai_yjs_${opts.drawingId}`, this.doc)
-        : null;
+    this.idb = typeof indexedDB !== "undefined" ? new IndexeddbPersistence(yjsStoreName(opts.drawingId), this.doc) : null;
+    if (this.idb) void migrateLegacyYjsStore(opts.drawingId, this.doc);
 
     this.provider = new HocuspocusProvider({
       url: opts.wsUrl,
-      name: `drawing:${opts.drawingId}`,
+      name: opts.documentName ?? `drawing:${opts.drawingId}`,
       document: this.doc,
       token: opts.token ?? undefined,
       onStatus: ({ status }) => {
@@ -96,7 +126,7 @@ export class YjsCollabRoom {
         peers.push({
           clientId,
           name: user.name,
-          color: user.color ?? "#5d7189",
+          color: user.color ?? peerColors[2],
           cursor: user.cursor ?? null,
           aiCursor: user.aiCursor ?? null,
         });

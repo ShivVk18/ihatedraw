@@ -11,6 +11,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run --project unit --passWithNoTests",
     "test:int": "vitest run --project int",
+    "test:e2e": "playwright test",
+    "test:e2e:screens": "E2E_SCREENS=1 playwright test screens",
     "test:e2e:platform": "playwright test --config e2e/platform/playwright.config.ts"
   },
   "dependencies": {
@@ -36,6 +38,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@outpost/config": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",

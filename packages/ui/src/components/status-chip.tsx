@@ -8,7 +8,7 @@ const TONES: Record<StatusTone, string> = {
   changed: "bg-changed text-changed-ink",
   none: "bg-none text-none-ink",
   error: "bg-destructive/10 text-destructive",
-  accent: "bg-brand-soft text-brand-ink",
+  accent: "bg-accent-soft text-accent-hover",
 };
 
 /** Pill status chip in mono type, with an optional leading dot. */

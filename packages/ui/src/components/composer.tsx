@@ -42,7 +42,7 @@ export interface ComposerProps {
   models?: readonly ComposerModelOption[];
   model?: string;
   onModelChange?: (model: string) => void;
-  /** Text button instead of the square send icon (e.g. "Generate board + spec"). */
+  /** Text button instead of the square send icon (e.g. "Make a board"). */
   submitLabel?: string;
   busy?: boolean;
   /** Extra controls placed before the model picker (e.g. voice input). */
@@ -61,7 +61,7 @@ export const Composer = React.forwardRef<HTMLTextAreaElement, ComposerProps>(fun
     value,
     onChange,
     onSubmit,
-    placeholder = "Tell the agent what to change…",
+    placeholder = "Ask Outpost to organise, explain or draw…",
     mentions = [],
     onRemoveMention,
     models,
@@ -72,7 +72,7 @@ export const Composer = React.forwardRef<HTMLTextAreaElement, ComposerProps>(fun
     extra,
     size = "md",
     className,
-    inputLabel = "Message the agent",
+    inputLabel = "Ask Outpost",
   },
   ref,
 ) {
@@ -120,7 +120,7 @@ export const Composer = React.forwardRef<HTMLTextAreaElement, ComposerProps>(fun
             rows={lg ? 2 : 1}
             value={value}
             aria-label={inputLabel}
-            placeholder={busy ? "Agent is working…" : placeholder}
+            placeholder={busy ? "Working on it…" : placeholder}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -190,7 +190,7 @@ function ComposerActions({
             <button
               type="button"
               aria-label="Choose model"
-              className="inline-flex h-8 items-center gap-1 rounded-[10px] px-2 font-mono text-[11.5px] text-on-ink-3 transition-colors duration-150 hover:bg-white/10 hover:text-panel"
+              className="inline-flex h-8 max-sm:hidden items-center gap-1 rounded-[10px] px-2 font-mono text-[11.5px] text-on-ink-3 transition-colors duration-150 hover:bg-white/10 hover:text-panel"
             >
               <span className="max-w-[120px] truncate">{current?.label ?? "Model"}</span>
               <ChevronDown className="size-3.5" strokeWidth={2} />
@@ -212,7 +212,7 @@ function ComposerActions({
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-brand px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-brand-ink disabled:opacity-60"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[12px] bg-accent px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-150 ease-out hover:bg-accent-hover disabled:opacity-60"
         >
           {busy && <Loader2 className="size-4 animate-spin" />}
           {submitLabel}
@@ -220,10 +220,10 @@ function ComposerActions({
       ) : (
         <button
           type="submit"
-          aria-label="Send to agent"
+          aria-label="Send"
           disabled={busy}
           className={cn(
-            "grid size-8 place-items-center rounded-[10px] bg-brand text-white transition-[background-color,opacity] duration-150 ease-out hover:bg-brand-ink disabled:opacity-60",
+            "grid size-8 place-items-center rounded-[10px] bg-accent text-white transition-[background-color,opacity] duration-150 ease-out hover:bg-accent-hover disabled:opacity-60",
             !canSubmit && "opacity-80",
           )}
         >

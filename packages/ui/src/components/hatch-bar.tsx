@@ -28,7 +28,7 @@ export function HatchBar({
         aria-valuemax={max}
         aria-valuenow={value}
         aria-label={typeof label === "string" ? label : undefined}
-        className="h-2.5 overflow-hidden rounded-full bg-muted-bg"
+        className="h-2.5 overflow-hidden rounded-full bg-muted"
       >
         <div className="hatch h-full rounded-full transition-[width] duration-200 ease-out" style={{ width: `${pct}%` }} />
       </div>

@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@outpost/ui/components/dropdown-menu";
 import { ToolDock, ToolDockButton, ToolDockSeparator, toolDockButtonClass } from "@outpost/ui/components/tool-dock";
+import { useLabels } from "@outpost/ui/labels";
 
 export type CanvasToolType =
   | "selection"
@@ -78,7 +79,7 @@ const GEOMETRY_TOOLS: Array<{
   shortcut: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
 }> = [
-  { type: "rectangle", label: "Card", shortcut: "R", icon: Square },
+  { type: "rectangle", label: "Box", shortcut: "R", icon: Square },
   { type: "squircle", label: "Squircle", shortcut: "U", icon: Squircle },
   { type: "pill", label: "Pill", shortcut: "B", icon: RectangleHorizontal },
   { type: "ellipse", label: "Ellipse", shortcut: "O", icon: Circle },
@@ -89,7 +90,7 @@ const GEOMETRY_TOOLS: Array<{
   { type: "sticky", label: "Note", shortcut: "S", icon: StickyNote },
   { type: "frame", label: "Frame", shortcut: "F", icon: Frame },
   { type: "line", label: "Line", shortcut: "L", icon: Minus },
-  { type: "arrow", label: "Arrow", shortcut: "A", icon: ArrowUpRight },
+  { type: "arrow", label: "Line arrow", shortcut: "A", icon: ArrowUpRight },
 ];
 
 export interface LeftToolbarProps {
@@ -108,6 +109,7 @@ export function LeftToolbar({
   readOnly = false,
 }: LeftToolbarProps) {
   const [lastGeom, setLastGeom] = useState<GeometrySubTool>("diamond");
+  const labels = useLabels();
 
   const moreItems = [
     ...GEOMETRY_TOOLS.filter((g) => g.type !== "rectangle" && g.type !== "sticky"),
@@ -119,9 +121,10 @@ export function LeftToolbar({
 
   return (
     <ToolDock
-      aria-label="Drawing tools"
+      aria-label="Tools"
       data-testid="left-toolbar"
-      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2"
+      orientation="responsive"
+      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2 max-sm:top-auto max-sm:right-3 max-sm:bottom-[84px] max-sm:max-h-none"
     >
       <ToolDockButton label="Select" shortcut="V" icon={MousePointer2} active={activeTool === "selection"} onClick={() => onSelectTool("selection")} />
       <ToolDockButton label="Pan" shortcut="H" icon={Hand} active={activeTool === "hand"} onClick={() => onSelectTool("hand")} />
@@ -129,11 +132,11 @@ export function LeftToolbar({
       {!readOnly && (
         <>
           <ToolDockSeparator />
-          <ToolDockButton label="Card" shortcut="R" icon={Square} active={activeTool === "rectangle"} onClick={() => onSelectTool("rectangle")} />
-          <ToolDockButton label="Note" shortcut="S" icon={StickyNote} active={activeTool === "sticky"} onClick={() => onSelectTool("sticky")} />
-          <ToolDockButton label="Connector" shortcut="C" icon={Spline} active={activeTool === "connector"} onClick={() => onSelectTool("connector")} />
-          <ToolDockButton label="Pen" shortcut="P" icon={Pencil} active={activeTool === "freedraw"} onClick={() => onSelectTool("freedraw")} />
-          <ToolDockButton label="Text" shortcut="T" icon={Type} active={activeTool === "text"} onClick={() => onSelectTool("text")} />
+          <ToolDockButton label={labels.t("tool.box")} shortcut="R" icon={Square} active={activeTool === "rectangle"} onClick={() => onSelectTool("rectangle")} />
+          <ToolDockButton label={labels.t("tool.note")} shortcut="S" icon={StickyNote} active={activeTool === "sticky"} onClick={() => onSelectTool("sticky")} />
+          <ToolDockButton label={labels.t("tool.arrow")} shortcut="C" icon={Spline} active={activeTool === "connector"} onClick={() => onSelectTool("connector")} />
+          <ToolDockButton label={labels.t("tool.pen")} shortcut="P" icon={Pencil} active={activeTool === "freedraw"} onClick={() => onSelectTool("freedraw")} />
+          <ToolDockButton label={labels.t("tool.text")} shortcut="T" icon={Type} active={activeTool === "text"} onClick={() => onSelectTool("text")} />
 
           <DropdownMenu>
             <Tooltip>
@@ -172,7 +175,7 @@ export function LeftToolbar({
           <ToolDockButton label="Eraser" shortcut="E" icon={Eraser} active={activeTool === "eraser"} onClick={() => onSelectTool("eraser")} />
 
           <ToolDockSeparator />
-          <ToolDockButton label="AI Create" shortcut="⌘J" icon={Wand2} active={aiOpen} testId="ai-create-trigger" onClick={onToggleAi} />
+          <ToolDockButton label={labels.t("tool.makeDiagram")} shortcut="⌘J" icon={Wand2} active={aiOpen} testId="ai-create-trigger" onClick={onToggleAi} />
         </>
       )}
     </ToolDock>

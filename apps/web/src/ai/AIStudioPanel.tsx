@@ -64,13 +64,13 @@ interface PlayableSession {
 const nowMs = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 const STAGE_LABELS: Record<Exclude<AIStage, "idle" | "done" | "error" | "cancelled">, string> = {
-  understanding: "Understanding prompt…",
-  structuring: "Structuring diagram…",
-  layout: "Calculating layout…",
-  nodes: "Creating nodes…",
-  connectors: "Drawing connectors…",
-  labels: "Rendering labels…",
-  finalizing: "Finalizing…",
+  understanding: "Reading your request…",
+  structuring: "Planning the diagram…",
+  layout: "Arranging boxes…",
+  nodes: "Adding boxes…",
+  connectors: "Drawing arrows…",
+  labels: "Writing labels…",
+  finalizing: "Finishing…",
 };
 
 export interface AIStudioPanelProps {
@@ -238,7 +238,7 @@ export function AIStudioPanel({
     setStage("nodes");
     playRendered(rendered, metrics, () => {
       const snap = metrics.snapshot();
-      console.info("[sketchai] diagram generated", {
+      console.info("[outpost] diagram generated", {
         model,
         quality: qualityMode,
         attempts: timings.attempts,
@@ -281,7 +281,7 @@ export function AIStudioPanel({
     if (!prompt.trim()) {
       notify.warning("Enter a prompt", {
         id: "ai-empty-prompt",
-        description: "Describe the diagram you want SketchAI to create.",
+        description: "Describe the diagram you want Outpost to make.",
       });
       return;
     }
@@ -391,7 +391,7 @@ export function AIStudioPanel({
           customBaseUrl,
           mode,
           qualityMode,
-          prompt: prompt.trim() || "Explain these selected elements.",
+          prompt: prompt.trim() || "Explain the selected boxes.",
           contextSummary,
           signal: abort.signal,
           metrics,
@@ -441,18 +441,18 @@ export function AIStudioPanel({
 
   return (
     <section
-      aria-label="AI Create"
+      aria-label="Make a diagram"
       data-testid="ai-studio-panel"
-      className="pointer-events-auto absolute top-3 left-[80px] z-20 flex max-h-[calc(100%-120px)] w-[340px] max-w-[calc(100%-96px)] flex-col overflow-hidden rounded-[20px] border border-line bg-panel shadow-lift"
+      className="pointer-events-auto absolute top-3 left-[80px] z-20 flex max-h-[calc(100%-120px)] w-[340px] max-w-[calc(100%-96px)] flex-col overflow-hidden rounded-[20px] border border-border bg-panel shadow-lift"
     >
       {/* Header */}
-      <div className="flex shrink-0 items-center justify-between border-b border-hairline px-3 py-2">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-3 py-2">
         <div className="flex items-center gap-2">
-          <span className="grid size-6 place-items-center rounded-md bg-brand-soft text-brand-ink">
+          <span className="grid size-6 place-items-center rounded-md bg-accent-soft text-accent-hover">
             <Wand2 className="size-3.5" />
           </span>
           <div>
-            <div className="text-[12.5px] font-semibold leading-tight">AI Create</div>
+            <div className="text-[12.5px] font-semibold leading-tight">Make a diagram</div>
             <div className="text-[10.5px] text-muted-foreground">
               {providerPreset.label} · {effectiveModel}
             </div>
@@ -463,7 +463,7 @@ export function AIStudioPanel({
             type="button"
             variant={prefsOpen ? "secondary" : "ghost"}
             size="icon-sm"
-            aria-label="AI Construction settings"
+            aria-label="Drawing settings"
             onClick={() => {
               setPrefsOpen((v) => !v);
               if (!prefsOpen) setSettingsOpen(false);
@@ -475,7 +475,7 @@ export function AIStudioPanel({
             type="button"
             variant={settingsOpen ? "secondary" : "ghost"}
             size="icon-sm"
-            aria-label="BYOK settings"
+            aria-label="Your AI key"
             onClick={() => {
               setSettingsOpen((v) => !v);
               if (!settingsOpen) setPrefsOpen(false);
@@ -483,7 +483,7 @@ export function AIStudioPanel({
           >
             <KeyRound className={cn("size-3.5", currentKey ? "text-success" : "text-warning")} />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close AI Studio" onClick={onClose}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Close" onClick={onClose}>
             <X className="size-3.5" />
           </Button>
         </div>
@@ -491,8 +491,8 @@ export function AIStudioPanel({
 
       {/* AI Construction Preferences Drawer */}
       {prefsOpen && (
-        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-hairline bg-sunken/50 px-3.5 py-3 text-[11.5px]">
-          <div className="font-semibold text-foreground">AI Construction</div>
+        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-border bg-muted/50 px-3.5 py-3 text-[11.5px]">
+          <div className="font-semibold text-foreground">Drawing settings</div>
           <div className="grid grid-cols-2 gap-2">
             <div>
               <div className="mb-1 text-[10.5px] text-muted-foreground">Speed</div>
@@ -505,8 +505,8 @@ export function AIStudioPanel({
                     className={cn(
                       "h-6 rounded border text-[10.5px] capitalize",
                       prefs.speed === sp
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline bg-surface text-muted-foreground",
+                        ? "border-accent bg-accent-soft text-accent-hover"
+                        : "border-border bg-panel text-muted-foreground",
                     )}
                   >
                     {sp}
@@ -531,8 +531,8 @@ export function AIStudioPanel({
                     className={cn(
                       "h-6 rounded border text-[10.5px]",
                       prefs.style === st.id
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline bg-surface text-muted-foreground",
+                        ? "border-accent bg-accent-soft text-accent-hover"
+                        : "border-border bg-panel text-muted-foreground",
                     )}
                   >
                     {st.label}
@@ -548,7 +548,7 @@ export function AIStudioPanel({
                 type="checkbox"
                 checked={prefs.pauseBetweenSections}
                 onChange={(e) => updatePrefs({ pauseBetweenSections: e.target.checked })}
-                className="accent-[var(--brand)]"
+                className="accent-[var(--accent)]"
               />
               <span>Section pauses</span>
             </label>
@@ -557,16 +557,16 @@ export function AIStudioPanel({
                 type="checkbox"
                 checked={prefs.connectorAnimation}
                 onChange={(e) => updatePrefs({ connectorAnimation: e.target.checked })}
-                className="accent-[var(--brand)]"
+                className="accent-[var(--accent)]"
               />
-              <span>Connector anim</span>
+              <span>Animate arrows</span>
             </label>
             <label className="flex cursor-pointer items-center gap-1.5">
               <input
                 type="checkbox"
                 checked={prefs.textReveal}
                 onChange={(e) => updatePrefs({ textReveal: e.target.checked })}
-                className="accent-[var(--brand)]"
+                className="accent-[var(--accent)]"
               />
               <span>Text reveal</span>
             </label>
@@ -575,7 +575,7 @@ export function AIStudioPanel({
                 type="checkbox"
                 checked={prefs.respectReducedMotion}
                 onChange={(e) => updatePrefs({ respectReducedMotion: e.target.checked })}
-                className="accent-[var(--brand)]"
+                className="accent-[var(--accent)]"
               />
               <span>Reduced motion</span>
             </label>
@@ -585,7 +585,7 @@ export function AIStudioPanel({
 
       {/* BYOK Settings Drawer */}
       {settingsOpen && (
-        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-hairline bg-sunken/60 px-3.5 py-3 text-[12px]">
+        <div className="max-h-[40vh] shrink-0 space-y-2.5 overflow-y-auto overflow-x-hidden border-b border-border bg-muted/60 px-3.5 py-3 text-[12px]">
           <div className="flex items-center justify-between">
             <span className="font-medium text-foreground">Provider &amp; BYOK Key</span>
             <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">
@@ -602,8 +602,8 @@ export function AIStudioPanel({
                 className={cn(
                   "rounded-lg border px-2.5 py-1 text-left text-[11.5px] font-medium transition-colors",
                   activeProvider === pid
-                    ? "border-brand bg-brand-soft text-brand-ink"
-                    : "border-hairline bg-surface text-muted-foreground hover:text-foreground",
+                    ? "border-accent bg-accent-soft text-accent-hover"
+                    : "border-border bg-panel text-muted-foreground hover:text-foreground",
                 )}
               >
                 {AI_PROVIDERS[pid].label}
@@ -635,8 +635,8 @@ export function AIStudioPanel({
                     className={cn(
                       "rounded-md border px-1.5 py-0.5 text-[10.5px] transition-colors",
                       currentModel === m
-                        ? "border-brand bg-brand-soft text-brand-ink"
-                        : "border-hairline bg-surface text-muted-foreground hover:text-foreground",
+                        ? "border-accent bg-accent-soft text-accent-hover"
+                        : "border-border bg-panel text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {m}
@@ -681,7 +681,7 @@ export function AIStudioPanel({
       {/* Fast/Detailed toggle */}
       <div className="shrink-0 px-3.5 pt-3">
         <div className="flex items-center justify-between gap-2 text-[11px]">
-          <div className="inline-flex rounded-md border border-hairline bg-sunken/50 p-0.5">
+          <div className="inline-flex rounded-md border border-border bg-muted/50 p-0.5">
             {(["fast", "detailed"] as const).map((q) => (
               <button
                 key={q}
@@ -690,7 +690,7 @@ export function AIStudioPanel({
                 className={cn(
                   "rounded px-2 py-0.5 text-[10.5px] font-medium capitalize transition-colors",
                   qualityMode === q
-                    ? "bg-surface text-foreground shadow-xs"
+                    ? "bg-panel text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -732,9 +732,9 @@ export function AIStudioPanel({
 
         {/* Real stage-driven progress & construction playback controls */}
         {isBusy && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-hairline bg-sunken/70 px-2.5 py-2 text-[11.5px]">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/70 px-2.5 py-2 text-[11.5px]">
             <span className="flex min-w-0 items-center gap-1.5 truncate text-foreground">
-              <Loader2 className={cn("size-3.5 shrink-0 text-brand", constructionStatus !== "paused" && "animate-spin")} />
+              <Loader2 className={cn("size-3.5 shrink-0 text-accent", constructionStatus !== "paused" && "animate-spin")} />
               <span className="truncate">
                 {isConstructing && constructionAction
                   ? constructionAction
@@ -747,7 +747,7 @@ export function AIStudioPanel({
                   type="button"
                   aria-label="Pause construction"
                   onClick={() => sessionRef.current?.pause()}
-                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
+                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-panel hover:text-foreground"
                 >
                   <Pause className="size-3" />
                 </button>
@@ -757,7 +757,7 @@ export function AIStudioPanel({
                   type="button"
                   aria-label="Resume construction"
                   onClick={() => sessionRef.current?.resume()}
-                  className="grid size-6 place-items-center rounded text-brand-ink hover:bg-brand-soft"
+                  className="grid size-6 place-items-center rounded text-accent-hover hover:bg-accent-soft"
                 >
                   <Play className="size-3" />
                 </button>
@@ -767,7 +767,7 @@ export function AIStudioPanel({
                   type="button"
                   aria-label="Skip animation"
                   onClick={() => sessionRef.current?.skip()}
-                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-surface hover:text-foreground"
+                  className="grid size-6 place-items-center rounded text-muted-foreground hover:bg-panel hover:text-foreground"
                 >
                   <FastForward className="size-3" />
                 </button>
@@ -800,14 +800,14 @@ export function AIStudioPanel({
         )}
 
         {explanation && (
-          <div className="max-h-40 overflow-y-auto rounded-lg border border-hairline bg-sunken/60 p-2.5 text-[12px] leading-relaxed text-foreground">
+          <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-muted/60 p-2.5 text-[12px] leading-relaxed text-foreground">
             {explanation}
           </div>
         )}
       </div>
 
       {/* Sticky Action Footer */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-hairline bg-surface px-3.5 py-2.5">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-panel px-3.5 py-2.5">
           <div className="flex flex-wrap items-center gap-1">
             {lastGeneratedIds.length > 0 && !isBusy && (
               <>
