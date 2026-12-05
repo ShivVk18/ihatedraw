@@ -1,6 +1,6 @@
 import { AppError } from "@/server/errors";
-import { handler, noContent, parseParam, readBinary } from "@/server/http";
-import { getDrawingFile, putDrawingFile } from "@/server/services/drawings";
+import { handler, noContent, parseParam, readBinary, redirectToSigned } from "@/server/http";
+import { getDrawingFileUrl, putDrawingFile } from "@/server/services/drawings";
 import { ALLOWED_FILE_MIME_TYPES, MAX_FILE_BYTES, fileIdSchema } from "@outpost/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/files/[fileId]">;
@@ -8,21 +8,16 @@ type Ctx = RouteContext<"/api/drawings/[drawingId]/files/[fileId]">;
 const isAllowedMime = (v: string): v is (typeof ALLOWED_FILE_MIME_TYPES)[number] =>
   (ALLOWED_FILE_MIME_TYPES as readonly string[]).includes(v);
 
+/** 302 to a short-lived signed URL for the file (owner or share-link holder). */
 export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   const { drawingId, fileId } = await ctx.params;
-  const file = await getDrawingFile(userId, drawingId, parseParam(fileId, fileIdSchema, "file id"));
-  return new Response(new Uint8Array(file.bytes), {
-    headers: {
-      "Content-Type": file.mimeType,
-      // Canvas file ids are content hashes, so the bytes never change.
-      "Cache-Control": "private, max-age=31536000, immutable",
-      "X-Content-Type-Options": "nosniff",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-    },
-  });
+  return redirectToSigned(await getDrawingFileUrl(userId, drawingId, parseParam(fileId, fileIdSchema, "file id")));
 });
 
-/** Idempotent upload of one canvas binary file (raw bytes as the body). */
+/**
+ * Idempotent upload of one canvas binary file (raw bytes as the body), through the server.
+ * On Vercel the body limit is 4.5 MB; larger files use POST /api/uploads (signed, direct).
+ */
 export const PUT = handler<Ctx>(async ({ req, ctx, userId }) => {
   const { drawingId, fileId } = await ctx.params;
   const mimeType = (req.headers.get("content-type") ?? "").split(";")[0].trim();

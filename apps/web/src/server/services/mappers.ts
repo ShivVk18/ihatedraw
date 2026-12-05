@@ -8,12 +8,12 @@ import {
   EMPTY_SCENE,
   type ActivityDTO,
   type DrawingDTO,
-  type DrawingMetaDTO,
   type FolderDTO,
   type SceneData,
 } from "@outpost/core/contracts";
 
-const versionOf = (key: string) => encodeURIComponent(key.split("/").pop() ?? "");
+import type { BoardMetaDTO, BoardMode, Language } from "@/server/contracts-local";
+import { BOARD_MODES, LANGUAGES } from "@/server/contracts-local";
 
 export function toFolderDTO(f: Folder): FolderDTO {
   return {
@@ -25,15 +25,34 @@ export function toFolderDTO(f: Folder): FolderDTO {
     color: (FOLDER_COLORS as readonly string[]).includes(f.color) ? (f.color as FolderColor) : "stone",
     icon: (FOLDER_ICONS as readonly string[]).includes(f.icon) ? (f.icon as FolderIcon) : "folder",
     isPinned: f.isPinned,
-    coverUrl: f.coverKey ? `/api/folders/${f.id}/cover?v=${versionOf(f.coverKey)}` : null,
+    coverUrl: f.coverAssetId ? `/api/folders/${f.id}/cover?v=${encodeURIComponent(f.coverAssetId)}` : null,
     createdAt: f.createdAt.toISOString(),
     updatedAt: f.updatedAt.toISOString(),
   };
 }
 
-type DrawingMetaRow = Omit<Drawing, "sceneData" | "shareToken">;
+type DrawingMetaRow = Pick<
+  Drawing,
+  | "id"
+  | "title"
+  | "folderId"
+  | "version"
+  | "isFavorite"
+  | "visibility"
+  | "thumbnailAssetId"
+  | "mode"
+  | "field"
+  | "language"
+  | "lastOpenedAt"
+  | "createdAt"
+  | "updatedAt"
+>;
 
-export function toDrawingMetaDTO(d: DrawingMetaRow): DrawingMetaDTO {
+// Stored as text (ADR-013 values); anything unknown falls back to the defaults.
+const toMode = (v: string): BoardMode => ((BOARD_MODES as readonly string[]).includes(v) ? (v as BoardMode) : "personal");
+const toLanguage = (v: string): Language => ((LANGUAGES as readonly string[]).includes(v) ? (v as Language) : "en");
+
+export function toDrawingMetaDTO(d: DrawingMetaRow): BoardMetaDTO {
   return {
     id: d.id,
     title: d.title,
@@ -41,9 +60,12 @@ export function toDrawingMetaDTO(d: DrawingMetaRow): DrawingMetaDTO {
     version: d.version,
     isFavorite: d.isFavorite,
     visibility: d.visibility,
-    thumbnailUrl: d.thumbnailKey
-      ? `/api/drawings/${d.id}/thumbnail?v=${versionOf(d.thumbnailKey)}`
+    thumbnailUrl: d.thumbnailAssetId
+      ? `/api/drawings/${d.id}/thumbnail?v=${encodeURIComponent(d.thumbnailAssetId)}`
       : null,
+    mode: toMode(d.mode),
+    field: d.field,
+    language: toLanguage(d.language),
     lastOpenedAt: d.lastOpenedAt?.toISOString() ?? null,
     createdAt: d.createdAt.toISOString(),
     updatedAt: d.updatedAt.toISOString(),
@@ -55,7 +77,7 @@ export function parseStoredScene(value: unknown): SceneData {
   return parsed.success ? parsed.data : EMPTY_SCENE;
 }
 
-export function toDrawingDTO(d: Drawing, fileIds: string[]): Omit<DrawingDTO, "inTrash"> {
+export function toDrawingDTO(d: Drawing, fileIds: string[]): Omit<DrawingDTO, "inTrash"> & BoardMetaDTO {
   return { ...toDrawingMetaDTO(d), sceneData: parseStoredScene(d.sceneData), fileIds };
 }
 
@@ -76,7 +98,10 @@ export const drawingMetaSelect = {
   folderId: true,
   ownerId: true,
   version: true,
-  thumbnailKey: true,
+  thumbnailAssetId: true,
+  mode: true,
+  field: true,
+  language: true,
   isFavorite: true,
   visibility: true,
   lastOpenedAt: true,

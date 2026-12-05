@@ -1,20 +1,13 @@
 import { AppError } from "@/server/errors";
-import { handler, json, readBinary } from "@/server/http";
-import { getThumbnail, putThumbnail } from "@/server/services/drawings";
+import { handler, json, readBinary, redirectToSigned } from "@/server/http";
+import { getThumbnailUrl, putThumbnail } from "@/server/services/drawings";
 import { MAX_THUMBNAIL_BYTES } from "@outpost/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/thumbnail">;
 
 export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   const { drawingId } = await ctx.params;
-  const bytes = await getThumbnail(userId, drawingId);
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      "Content-Type": "image/png",
-      // URLs are versioned (?v=<key>), so they can be cached aggressively.
-      "Cache-Control": "private, max-age=31536000, immutable",
-    },
-  });
+  return redirectToSigned(await getThumbnailUrl(userId, drawingId));
 });
 
 export const PUT = handler<Ctx>(async ({ req, ctx, userId }) => {

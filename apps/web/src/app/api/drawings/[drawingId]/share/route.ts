@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { updateShareSchema, upsertMemberSchema } from "@outpost/core/contracts";
+import { upsertMemberSchema } from "@outpost/core/contracts";
+import { updateShareSchema } from "@/server/contracts-local";
 import { handler, json, parseJson } from "@/server/http";
 import {
   getShareSettings,

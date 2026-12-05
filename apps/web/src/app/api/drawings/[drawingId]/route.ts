@@ -1,6 +1,6 @@
 import { handler, json, noContent, parseJson } from "@/server/http";
 import { deleteDrawing, getDrawing, updateDrawing } from "@/server/services/drawings";
-import { updateDrawingSchema } from "@outpost/core/contracts";
+import { updateBoardSchema } from "@/server/contracts-local";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]">;
 
@@ -11,7 +11,7 @@ export const GET = handler<Ctx>(async ({ ctx, userId }) => {
 
 export const PATCH = handler<Ctx>(async ({ req, ctx, userId }) => {
   const { drawingId } = await ctx.params;
-  const input = await parseJson(req, updateDrawingSchema);
+  const input = await parseJson(req, updateBoardSchema);
   return json(await updateDrawing(userId, drawingId, input));
 });
 

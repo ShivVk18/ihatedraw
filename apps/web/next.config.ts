@@ -12,7 +12,7 @@ const storageDir = process.env.STORAGE_DIR || "./storage";
 process.env.STORAGE_DIR = isAbsolute(storageDir) ? storageDir : resolve(repoRoot, storageDir);
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@outpost/ai", "@outpost/canvas-kit", "@outpost/core", "@outpost/db", "@outpost/ui"],
+  transpilePackages: ["@outpost/ai", "@outpost/canvas-kit", "@outpost/core", "@outpost/db", "@outpost/storage", "@outpost/ui"],
   turbopack: {
     rules: {
       "*.css": {

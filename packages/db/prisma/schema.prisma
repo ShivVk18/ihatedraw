@@ -7,40 +7,54 @@ datasource db {
   provider = "postgresql"
 }
 
-/// Single local user for now; every workspace row belongs to a user so that
-/// multi-user support can be added without a data migration.
+/// The device user (ADR-019: no sign-in). One row per browser, identified by the
+/// signed `outpost_uid` cookie. The profile fields come from onboarding.
 model User {
-  id        String     @id @default(cuid())
-  name          String
+  id             String       @id @default(cuid())
+  name           String
   /// Display name of the user's workspace (shown in the sidebar switcher).
-  workspaceName String     @default("My Workspace")
-  createdAt     DateTime   @default(now())
-  folders       Folder[]
-  drawings      Drawing[]
-  activity      Activity[]
+  workspaceName  String       @default("My Workspace")
+  /// Onboarding profile. Values are validated by @outpost/core/profile (ADR-013);
+  /// stored as text so a new enum value needs no migration.
+  displayName    String?
+  useCase        String?
+  field          String?
+  level          String?
+  language       String       @default("en")
+  liteMode       Boolean      @default(false)
+  technicalWords Boolean      @default(false)
+  onboardedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  folders        Folder[]
+  drawings       Drawing[]
+  activity       Activity[]
+  shareGrants    ShareGrant[]
+  assets         Asset[]
 }
 
 model Folder {
-  id          String    @id @default(cuid())
-  name        String
-  description String    @default("")
+  id           String    @id @default(cuid())
+  name         String
+  description  String    @default("")
   /// Palette key (see FOLDER_COLORS in src/lib/contracts.ts).
-  color       String    @default("stone")
+  color        String    @default("stone")
   /// Icon key (see FOLDER_ICONS in src/lib/contracts.ts).
-  icon        String    @default("folder")
-  isPinned    Boolean   @default(false)
-  /// Blob-storage key of an optional cover image.
-  coverKey    String?
+  icon         String    @default("folder")
+  isPinned     Boolean   @default(false)
+  coverAssetId String?   @unique
+  coverAsset   Asset?    @relation("FolderCover", fields: [coverAssetId], references: [id], onDelete: SetNull)
+  assets       Asset[]   @relation("FolderAssets")
   /// Set when the folder is in the trash. Its contents are hidden with it.
-  deletedAt   DateTime?
-  parentId  String?
-  parent    Folder?   @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children  Folder[]  @relation("FolderTree")
-  ownerId   String
-  owner     User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  drawings  Drawing[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  deletedAt    DateTime?
+  parentId     String?
+  parent       Folder?   @relation("FolderTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children     Folder[]  @relation("FolderTree")
+  ownerId      String
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drawings     Drawing[]
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@index([ownerId, parentId])
 }
@@ -53,33 +67,43 @@ enum DocumentVisibility {
 enum CollaboratorRole {
   OWNER
   EDITOR
+  /// Can read and comment, not edit.
+  COMMENTER
   VIEWER
 }
 
 model Drawing {
-  id           String             @id @default(cuid())
-  title        String
-  folderId     String?
-  folder       Folder?            @relation(fields: [folderId], references: [id], onDelete: Cascade)
-  ownerId      String
-  owner        User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  id               String             @id @default(cuid())
+  title            String
+  folderId         String?
+  folder           Folder?            @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  ownerId          String
+  owner            User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   /// Canvas elements + persisted appState. Binary files live in DrawingFile/blob storage.
-  sceneData    Json
+  sceneData        Json
   /// Monotonic revision used for optimistic concurrency on save.
-  version      Int                @default(1)
-  /// Blob-storage key of the PNG thumbnail (null until first render).
-  thumbnailKey String?
-  isFavorite   Boolean            @default(false)
-  visibility   DocumentVisibility @default(PRIVATE)
-  shareToken   String?            @unique
-  lastOpenedAt DateTime?
+  version          Int                @default(1)
+  thumbnailAssetId String?            @unique
+  thumbnailAsset   Asset?             @relation("DrawingThumbnail", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
+  assets           Asset[]            @relation("DrawingAssets")
+  isFavorite       Boolean            @default(false)
+  /// Board mode, field and language (§3). Mode values: @outpost/core BOARD_MODES.
+  mode             String             @default("personal")
+  field            String?
+  language         String             @default("en")
+  visibility       DocumentVisibility @default(PRIVATE)
+  shareToken       String?            @unique
+  /// Role a device gets when it joins through the share link.
+  shareRole        CollaboratorRole   @default(EDITOR)
+  lastOpenedAt     DateTime?
   /// Set when the drawing is in the trash.
-  deletedAt    DateTime?
-  files        DrawingFile[]
-  members      DrawingMember[]
-  comments     DrawingComment[]
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
+  deletedAt        DateTime?
+  files            DrawingFile[]
+  members          DrawingMember[]
+  comments         DrawingComment[]
+  grants           ShareGrant[]
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   @@index([ownerId, folderId])
   @@index([ownerId, lastOpenedAt])
@@ -94,6 +118,23 @@ model DrawingMember {
   createdAt DateTime         @default(now())
 
   @@unique([drawingId, email])
+}
+
+/// A device that opened a board through its share link (ADR-019: no accounts).
+/// Valid only while the board is SHARED and `shareToken` equals the board's
+/// current token, so rotating the link or making the board private revokes it.
+model ShareGrant {
+  drawingId    String
+  drawing      Drawing          @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         CollaboratorRole
+  shareToken   String
+  createdAt    DateTime         @default(now())
+  lastOpenedAt DateTime?
+
+  @@id([drawingId, userId])
+  @@index([userId, lastOpenedAt])
 }
 
 model DrawingComment {
@@ -111,18 +152,57 @@ model DrawingComment {
   @@index([drawingId, createdAt])
 }
 
-/// A canvas BinaryFile (e.g. pasted image). Bytes are stored on disk under `storageKey`.
+/// A canvas BinaryFile (e.g. pasted image) of a drawing; the bytes are an Asset.
 model DrawingFile {
-  drawingId  String
-  drawing    Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
+  drawingId String
+  drawing   Drawing  @relation(fields: [drawingId], references: [id], onDelete: Cascade)
   /// The canvas FileId (content hash) – unique per drawing.
-  fileId     String
-  mimeType   String
-  size       Int
-  storageKey String
-  createdAt  DateTime @default(now())
+  fileId    String
+  /// The stored bytes (key, mime type, size).
+  assetId   String
+  asset     Asset    @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
   @@id([drawingId, fileId])
+  @@index([assetId])
+}
+
+enum AssetKind {
+  BOARD_FILE
+  THUMBNAIL
+  COVER
+}
+
+enum AssetStatus {
+  /// A signed upload URL was issued; the bytes may not exist yet.
+  PENDING
+  READY
+}
+
+/// One stored blob (R2 or the local fs driver). Postgres keeps the key, never the bytes.
+model Asset {
+  id         String      @id @default(cuid())
+  ownerId    String
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  drawingId  String?
+  drawing    Drawing?    @relation("DrawingAssets", fields: [drawingId], references: [id], onDelete: Cascade)
+  folderId   String?
+  folder     Folder?     @relation("FolderAssets", fields: [folderId], references: [id], onDelete: Cascade)
+  kind       AssetKind
+  storageKey String      @unique
+  mime       String
+  /// Size in bytes (0 for thumbnails and covers backfilled from legacy keys).
+  bytes      Int
+  status     AssetStatus @default(PENDING)
+  createdAt  DateTime    @default(now())
+
+  thumbnailOf Drawing?      @relation("DrawingThumbnail")
+  coverOf     Folder?       @relation("FolderCover")
+  files       DrawingFile[]
+
+  @@index([drawingId])
+  @@index([folderId])
+  @@index([status, createdAt])
 }
 
 enum ActivityType {
