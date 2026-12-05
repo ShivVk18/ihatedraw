@@ -82,7 +82,7 @@ ADR-lite: date · decision · why · alternatives considered. Newest last. Statu
 ### ADR-013 · Profile, mode and context enums have one source: `@outpost/core`
 - **Decision:** A adds `useCaseSchema`, `languageSchema`, `userProfileSchema`, `USE_CASE_TO_MODE`, `MeDTO`, upload and realtime-token schemas, and `BoardRole` (with COMMENTER) next to `boardModeSchema`, `userLevelSchema` and `agentContextSchema`. B's `useLabels()` and C's Prisma enums use exactly these values. `technicalWords` (B) and `displayName` are part of the profile. **A delivers these schemas first in Wave 1**, so B and C can stop mocking them.
 
-### ADR-014 · Better Auth's Prisma adapter is built inside `packages/db`
+### ADR-014 · Better Auth's Prisma adapter is built inside `packages/db` — VOID (ADR-019)
 - **Decision:** `@outpost/db/auth` exports the configured Better Auth database adapter. `apps/web/src/lib/auth/server.ts` imports it. No `PrismaClient` import exists outside `packages/db`.
 
 ### ADR-015 · Who owns the shared files
