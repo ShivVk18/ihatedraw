@@ -2,7 +2,7 @@
  * Realtime room auth (C's contract): `board:<id>` with a fresh token from
  * POST /api/realtime/token on every (re)connect.
  */
-import type { RealtimeTokenDTO } from "@outpost/core/contracts";
+import type { RealtimeTokenDTO } from "@sketchdoc/core/contracts";
 
 export interface RealtimeRoomAuth {
   documentName: string;

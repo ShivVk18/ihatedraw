@@ -25,16 +25,16 @@ import {
   Wand2,
   Zap,
 } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
-import { ToolDock, ToolDockButton, ToolDockSeparator, toolDockButtonClass } from "@outpost/ui/components/tool-dock";
-import { useLabels } from "@outpost/ui/labels";
+} from "@sketchdoc/ui/components/dropdown-menu";
+import { ToolDock, ToolDockButton, ToolDockSeparator, toolDockButtonClass } from "@sketchdoc/ui/components/tool-dock";
+import { useLabels } from "@sketchdoc/ui/labels";
 
 export type CanvasToolType =
   | "selection"

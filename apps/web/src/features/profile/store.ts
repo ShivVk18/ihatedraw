@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { getMe, updateProfile } from "./profile-client";
 import { setLocalDbUser } from "@/local/db";
 import { EMPTY_PROFILE, USE_CASE_TO_MODE, type UpdateProfileInput, type UserProfileDTO } from "./types";
-import type { BoardMode } from "@outpost/ui/labels";
+import type { BoardMode } from "@sketchdoc/ui/labels";
 
 interface ProfileState {
   status: "idle" | "loading" | "ready" | "error";

@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 
-/** "What do you mostly use Outpost for?" (onboarding, §3). */
+/** "What do you mostly use SketchDoc for?" (onboarding, §3). */
 export const USE_CASES = [
   "study",
   "teaching",

@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/storage",
+  "name": "@sketchdoc/storage",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1184.0"
   },
   "devDependencies": {
-    "@outpost/config": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
     "@types/node": "^20",
     "eslint": "^9",
     "typescript": "^5",

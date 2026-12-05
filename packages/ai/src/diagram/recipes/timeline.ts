@@ -3,8 +3,8 @@
  * it on stems. Positions follow the dates to scale when every date parses,
  * otherwise they are evenly spaced. Groups (days, periods) become bands.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { bottom, overlaps, right, unionBox } from "../geometry";
 import { GROUP_PAD, groupLabelBox, makeCard, type RecipeOutput } from "../layout-common";
 import type { LaidOutDecoration, LaidOutGroup, LaidOutNode } from "../types";

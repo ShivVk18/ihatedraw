@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { cn } from "@outpost/ui/lib/utils";
-import { NAME_MAX } from "@outpost/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
+import { NAME_MAX } from "@sketchdoc/core/contracts";
 
 interface Props {
   value: string;

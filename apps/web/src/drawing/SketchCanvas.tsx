@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { expandMoveSet, rerouteBoundArrows } from "@outpost/canvas-kit/bindings";
+import { expandMoveSet, rerouteBoundArrows } from "@sketchdoc/canvas-kit/bindings";
 import {
   createDefaultAppState,
   type AppState,
@@ -10,7 +10,7 @@ import {
   type CanvasElement,
   type CanvasElementType,
   type SketchCanvasAPI,
-} from "@outpost/core/canvas-types";
+} from "@sketchdoc/core/canvas-types";
 import {
   buildSmoothFreehandPath,
   fontStackForFamily,
@@ -19,7 +19,7 @@ import {
   polygonPointsForShape,
   strokeDashArrayForStyle,
 } from "./vector-renderer";
-import { canvasColors, canvasTheme } from "@outpost/ui/tokens";
+import { canvasColors, canvasTheme } from "@sketchdoc/ui/tokens";
 
 export type GridStyle = "crosshair" | "dots" | "lines" | "none";
 

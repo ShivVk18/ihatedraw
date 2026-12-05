@@ -8,7 +8,7 @@ async function token(claims: { bid: string; role: string; sub?: string }, opts: 
   return new SignJWT({ bid: claims.bid, role: claims.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(claims.sub ?? "u_device_000000001")
-    .setAudience(opts.aud ?? "outpost-realtime")
+    .setAudience(opts.aud ?? "sketchdoc-realtime")
     .setExpirationTime(opts.exp ?? Math.floor(Date.now() / 1000) + 600)
     .sign(opts.key ?? secret);
 }
@@ -60,8 +60,8 @@ describe("helpers", () => {
   });
   it("checks origins", () => {
     expect(originAllowed("https://a.vercel.app", "")).toBe(true);
-    expect(originAllowed("https://a.vercel.app", "https://outpost.vercel.app,*.vercel.app")).toBe(true);
-    expect(originAllowed("https://evil.com", "https://outpost.vercel.app")).toBe(false);
-    expect(originAllowed(undefined, "https://outpost.vercel.app")).toBe(false);
+    expect(originAllowed("https://a.vercel.app", "https://sketchdoc.vercel.app,*.vercel.app")).toBe(true);
+    expect(originAllowed("https://evil.com", "https://sketchdoc.vercel.app")).toBe(false);
+    expect(originAllowed(undefined, "https://sketchdoc.vercel.app")).toBe(false);
   });
 });

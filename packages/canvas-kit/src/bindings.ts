@@ -6,7 +6,7 @@
  * - arrows bound to one moving element are re-routed as an orthogonal elbow
  *   from the binding's fixed point, and their bound label follows.
  */
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 
 type Pt = { x: number; y: number };
 type Side = "left" | "right" | "top" | "bottom";

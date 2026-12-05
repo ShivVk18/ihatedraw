@@ -1,5 +1,5 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import type { AgentPresence, CanvasViewport, DiagramCanvasPort } from "@outpost/core/canvas-port";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import type { AgentPresence, CanvasViewport, DiagramCanvasPort } from "@sketchdoc/core/canvas-port";
 
 /** Plain-object DiagramCanvasPort (ADR-011) that records every call. */
 export function createMockCanvasPort(viewport: CanvasViewport = { x: 0, y: 0, width: 1280, height: 720, zoom: 1 }) {

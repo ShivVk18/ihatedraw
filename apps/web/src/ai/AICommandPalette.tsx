@@ -14,9 +14,9 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@outpost/ui/components/command";
-import type { CanvasCommand } from "@outpost/ai/commands/schema";
-import type { AIGenerationMode } from "@outpost/ai/schema";
+} from "@sketchdoc/ui/components/command";
+import type { CanvasCommand } from "@sketchdoc/ai/commands/schema";
+import type { AIGenerationMode } from "@sketchdoc/ai/schema";
 
 export interface AICommandPaletteProps {
   open: boolean;
@@ -44,7 +44,7 @@ export function AICommandPalette({
 
   return (
     <CommandDialog open={open} onOpenChange={onOpenChange}>
-      <CommandInput placeholder="Make a diagram with Outpost…" />
+      <CommandInput placeholder="Make a diagram with SketchDoc…" />
       <CommandList>
         <CommandEmpty>No matching studio commands.</CommandEmpty>
         <CommandGroup heading="Create">

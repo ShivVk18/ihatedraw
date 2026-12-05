@@ -3,8 +3,8 @@
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { peerColors } from "@outpost/ui/tokens";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { peerColors } from "@sketchdoc/ui/tokens";
 
 export interface AwarenessPeer {
   clientId: number;

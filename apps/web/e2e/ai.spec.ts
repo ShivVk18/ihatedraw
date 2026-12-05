@@ -12,7 +12,7 @@ test("Make a diagram runs A's engine: pause, skip, replay, undo, autosave", asyn
   await seedProfile(page, null, { useCase: "personal" });
   const id = await boards.create("Goa");
   await page.addInitScript((raw) => {
-    (window as unknown as { __outpostDiagramFixture: string[] }).__outpostDiagramFixture = [raw];
+    (window as unknown as { __sketchdocDiagramFixture: string[] }).__sketchdocDiagramFixture = [raw];
   }, FIXTURE);
   await page.goto(`/d/${id}`);
   await page.getByRole("group", { name: "Board view" }).getByRole("button", { name: "Canvas" }).click();

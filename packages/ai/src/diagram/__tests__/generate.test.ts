@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DIAGRAM_KINDS } from "@outpost/core/diagram";
+import { DIAGRAM_KINDS } from "@sketchdoc/core/diagram";
 import { generateDiagram } from "../generate";
 import { DIAGRAM_SYSTEM_PROMPT, buildContextBlock, diagramResponseJsonSchema, toOpenApiSchema } from "../prompt";
 import { DiagramGenerationError, createFixtureTransport, createGeminiTransport } from "../transport";

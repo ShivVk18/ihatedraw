@@ -3,7 +3,7 @@
  * board and its written spec stay linked. Nothing here is persisted; every
  * section is computed from the current elements on each render.
  */
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 
 export type SpecKind = "component" | "decision" | "note";
 

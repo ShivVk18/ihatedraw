@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
 import { useTheme } from "next-themes";
 import { FolderPlus, Monitor, Moon, RotateCcw, Sun, Trash2 } from "lucide-react";
-import { Button } from "@outpost/ui/components/button";
+import { Button } from "@sketchdoc/ui/components/button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,8 +15,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@outpost/ui/components/alert-dialog";
-import { cn } from "@outpost/ui/lib/utils";
+} from "@sketchdoc/ui/components/alert-dialog";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { childFolders, countLabel, folderSummary, locationLabel, sortDrawings, sortFolders } from "../tree";

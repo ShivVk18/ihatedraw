@@ -1,11 +1,11 @@
 {
-  "name": "@outpost/web",
+  "name": "@sketchdoc/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "pnpm --filter @outpost/db db:generate && sh -c 'if [ -n \"$DATABASE_URL\" ]; then PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1 pnpm --filter @outpost/db db:deploy; fi' && next build",
+    "vercel-build": "pnpm --filter @sketchdoc/db db:generate && sh -c 'if [ -n \"$DATABASE_URL\" ]; then PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1 pnpm --filter @sketchdoc/db db:deploy; fi' && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
@@ -16,12 +16,12 @@
     "test:e2e:platform": "playwright test --config e2e/platform/playwright.config.ts"
   },
   "dependencies": {
-    "@outpost/ai": "workspace:*",
-    "@outpost/canvas-kit": "workspace:*",
-    "@outpost/core": "workspace:*",
-    "@outpost/db": "workspace:*",
-    "@outpost/storage": "workspace:*",
-    "@outpost/ui": "workspace:*",
+    "@sketchdoc/ai": "workspace:*",
+    "@sketchdoc/canvas-kit": "workspace:*",
+    "@sketchdoc/core": "workspace:*",
+    "@sketchdoc/db": "workspace:*",
+    "@sketchdoc/storage": "workspace:*",
+    "@sketchdoc/ui": "workspace:*",
     "dexie": "^4.4.7",
     "dotenv": "^18.0.10",
     "jose": "^6.2.19",
@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@outpost/config": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

@@ -1,1 +1,1 @@
-export { default } from "@outpost/config/eslint";
+export { default } from "@sketchdoc/config/eslint";

@@ -1,6 +1,6 @@
 [
   {
-    "AllowedOrigins": ["https://outpost.vercel.app", "https://*.vercel.app", "http://localhost:3000"],
+    "AllowedOrigins": ["https://sketchdoc.vercel.app", "https://*.vercel.app", "http://localhost:3000"],
     "AllowedMethods": ["GET", "PUT", "HEAD"],
     "AllowedHeaders": ["Content-Type"],
     "ExposeHeaders": ["ETag"],

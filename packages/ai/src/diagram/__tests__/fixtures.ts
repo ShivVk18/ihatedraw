@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { AgentContextInput } from "@outpost/core/context";
-import type { DiagramKind } from "@outpost/core/diagram";
+import type { AgentContextInput } from "@sketchdoc/core/context";
+import type { DiagramKind } from "@sketchdoc/core/diagram";
 
 export const FIXTURE_DIR = join(__dirname, "fixtures");
 

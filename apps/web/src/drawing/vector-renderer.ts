@@ -1,10 +1,10 @@
 /**
- * Pure SVG / PNG vector renderer for Outpost's CanvasElement model.
+ * Pure SVG / PNG vector renderer for SketchDoc's CanvasElement model.
  * Used both for export (SVG & PNG) and thumbnail generation without any
  * external canvas library dependency.
  */
-import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } from "@outpost/core/canvas-types";
-import { canvasColors, canvasTheme } from "@outpost/ui/tokens";
+import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } from "@sketchdoc/core/canvas-types";
+import { canvasColors, canvasTheme } from "@sketchdoc/ui/tokens";
 
 export function fontStackForFamily(fontFamily?: number): string {
   switch (fontFamily) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { db } from "@outpost/db";
+import { db } from "@sketchdoc/db";
 import * as me from "@/app/api/me/route";
 import { DEVICE_COOKIE, LEGACY_DEVICE_COOKIE, verifyDeviceCookieValue } from "@/lib/auth/device";
 import { call, jsonOf } from "@/test/api";

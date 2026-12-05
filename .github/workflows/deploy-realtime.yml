@@ -1,7 +1,7 @@
 name: Deploy realtime
 
 # Deploys apps/realtime to Fly.io (docs/DEPLOY.md). Needs the FLY_API_TOKEN repository
-# secret and the outpost-realtime Fly app; without the secret the job is skipped.
+# secret and the sketchdoc-realtime Fly app; without the secret the job is skipped.
 on:
   push:
     branches: [main]

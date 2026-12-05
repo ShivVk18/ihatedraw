@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { layoutDiagram, type Box, type DiagramLayout, type Point } from "../layout";
 import { renderDiagram } from "../render";
 import { DIAGRAM_LIMITS, parseDiagramSpecLenient, repairDiagram, type DiagramSpec } from "../schema";

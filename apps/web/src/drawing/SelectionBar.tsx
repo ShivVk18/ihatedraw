@@ -10,14 +10,14 @@ import {
   Trash2,
   Unlock,
 } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
+} from "@sketchdoc/ui/components/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
 
 export type AiContextAction = "edit" | "expand" | "restyle" | "explain";
 

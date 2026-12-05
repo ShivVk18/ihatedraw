@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api, type FolderPatch } from "@/lib/api-client";
 import { notifyError, sanitizeErrorMessage } from "@/lib/notifications";
-import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES } from "@outpost/core/contracts";
+import { ALLOWED_COVER_MIME_TYPES, MAX_COVER_BYTES } from "@sketchdoc/core/contracts";
 import { parseDrawingFile } from "@/drawing/io";
 import { uploadNewFiles } from "@/drawing/files";
 import { useWorkspace } from "./store";

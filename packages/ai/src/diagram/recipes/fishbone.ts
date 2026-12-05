@@ -3,8 +3,8 @@
  * each category is a slanted bone, alternating above and below the spine,
  * with its causes stacked to the left of the bone on short ribs.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { cy, right } from "../geometry";
 import { makeCard, type RecipeOutput } from "../layout-common";
 import { textBox } from "../measure";

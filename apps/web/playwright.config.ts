@@ -5,8 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * E2E smoke tests (Agent B, ADR-015/016). They run against `next start` on
  * port 3500 with the `*_e2e` database only, never the dev database.
- * Build first with `NEXT_PUBLIC_E2E=1 NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1240 pnpm --filter @outpost/web build`,
- * then `pnpm --filter @outpost/web test:e2e`. Realtime runs on 1240 (C's test port).
+ * Build first with `NEXT_PUBLIC_E2E=1 NEXT_PUBLIC_COLLAB_WS_URL=ws://localhost:1240 pnpm --filter @sketchdoc/web build`,
+ * then `pnpm --filter @sketchdoc/web test:e2e`. Realtime runs on 1240 (C's test port).
  */
 const repoRoot = resolve(__dirname, "../..");
 
@@ -28,7 +28,7 @@ if (!dbOk) process.env.E2E_SKIP_REASON = "E2E_DATABASE_URL is missing or does no
 process.env.E2E_DATABASE_URL = e2eUrl;
 
 const port = Number(process.env.E2E_PORT ?? 3500);
-const REALTIME_SECRET = "outpost-e2e-realtime-secret";
+const REALTIME_SECRET = "sketchdoc-e2e-realtime-secret";
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
@@ -64,12 +64,12 @@ export default defineConfig({
             STORAGE_DRIVER: "fs",
             STORAGE_DIR: resolve(repoRoot, ".storage-e2e"),
             NODE_ENV: "production",
-            OUTPOST_ALLOW_DEV_SECRETS: "1",
+            SKETCHDOC_ALLOW_DEV_SECRETS: "1",
             REALTIME_JWT_SECRET: REALTIME_SECRET,
           },
         },
         {
-          command: "pnpm --filter @outpost/realtime start",
+          command: "pnpm --filter @sketchdoc/realtime start",
           cwd: repoRoot,
           port: 1240,
           reuseExistingServer: false,

@@ -3,7 +3,7 @@
  * and runs the seed. Refuses any database whose name does not end in _e2e.
  * The URL comes from E2E_DATABASE_URL (env, or the root .env.e2e).
  *
- *   pnpm --filter @outpost/db db:e2e:reset
+ *   pnpm --filter @sketchdoc/db db:e2e:reset
  */
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";

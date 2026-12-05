@@ -3,7 +3,7 @@
  * `toDiagramPort`) use to drive the canvas. Contract: docs/CONTRACTS.md →
  * "From Agent B" → B.3. The handle executes; callers own timing and sequencing.
  */
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import type { Bounds } from "./geometry";
 
 export type { Bounds } from "./geometry";

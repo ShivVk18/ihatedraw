@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import { Menu, Moon, Plus, Search, Settings, Sun, Trash2 } from "lucide-react";
-import { Button } from "@outpost/ui/components/button";
+import { Button } from "@sketchdoc/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,11 +13,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
-import { PillNav } from "@outpost/ui/components/pill-nav";
-import { Avatar } from "@outpost/ui/components/agent-pill";
+} from "@sketchdoc/ui/components/dropdown-menu";
+import { PillNav } from "@sketchdoc/ui/components/pill-nav";
+import { Avatar } from "@sketchdoc/ui/components/agent-pill";
 import { useWorkspace } from "../store";
-import { cn } from "@outpost/ui/lib/utils";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useUi } from "../ui-store";
 import { NewMenu, Sidebar, useCurrentFolderId } from "./Sidebar";
 import { Breadcrumbs, LogoTile } from "./primitives";
@@ -56,7 +56,7 @@ function AppHeader() {
             <Menu className="size-4" strokeWidth={1.75} />
           </button>
         )}
-        <Link href="/" aria-label="Outpost home" className="rounded-[12px]">
+        <Link href="/" aria-label="SketchDoc home" className="rounded-[12px]">
           <LogoTile />
         </Link>
       </div>

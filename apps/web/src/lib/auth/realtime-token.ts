@@ -8,7 +8,7 @@ const DEV_REALTIME_SECRET = "outpost-dev-realtime-secret";
 
 export function realtimeSecret(): Uint8Array {
   const v = process.env.REALTIME_JWT_SECRET;
-  if (!v && process.env.NODE_ENV === "production" && process.env.OUTPOST_ALLOW_DEV_SECRETS !== "1") {
+  if (!v && process.env.NODE_ENV === "production" && process.env.SKETCHDOC_ALLOW_DEV_SECRETS !== "1") {
     throw new Error("REALTIME_JWT_SECRET is not set");
   }
   return new TextEncoder().encode(v || DEV_REALTIME_SECRET);
@@ -22,7 +22,7 @@ export async function mintRealtimeToken(userId: string, boardId: string, role: B
     .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime(exp)
-    .setAudience("outpost-realtime")
+    .setAudience("sketchdoc-realtime")
     .sign(realtimeSecret());
   return {
     token,

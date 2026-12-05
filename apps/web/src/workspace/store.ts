@@ -11,7 +11,7 @@
  */
 import { create } from "zustand";
 import { api, type FolderPatch } from "@/lib/api-client";
-import { FOLDER_COLORS } from "@outpost/core/contracts";
+import { FOLDER_COLORS } from "@sketchdoc/core/contracts";
 import type {
   DrawingMetaDTO,
   WorkspaceSnapshotDTO,
@@ -22,7 +22,7 @@ import type {
   SceneData,
   SettingsDTO,
   TrashDTO,
-} from "@outpost/core/contracts";
+} from "@sketchdoc/core/contracts";
 import { childFolders, descendantFolderIds, drawingsIn, uniqueName, type DrawingMap, type FolderMap } from "./tree";
 
 type LoadState = "idle" | "loading" | "ready" | "error";

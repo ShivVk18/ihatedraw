@@ -1,4 +1,4 @@
-import type { CanvasElement, PointBinding } from "@outpost/core/canvas-types";
+import type { CanvasElement, PointBinding } from "@sketchdoc/core/canvas-types";
 import { DIAGRAM_THEME, diagramNodeStyle } from "./design-tokens";
 import type { Box, DiagramLayout, LaidOutEdge, LaidOutGroup, LaidOutNode, Point } from "./layout";
 

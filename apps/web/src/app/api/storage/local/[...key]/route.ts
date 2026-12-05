@@ -1,5 +1,5 @@
-import { getBlobStore, localSigningSecret, verifyLocal } from "@outpost/storage";
-import { MAX_FILE_BYTES } from "@outpost/core/contracts";
+import { getBlobStore, localSigningSecret, verifyLocal } from "@sketchdoc/storage";
+import { MAX_FILE_BYTES } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/storage/local/[...key]">;
 

@@ -17,11 +17,11 @@ import {
   Wand2,
   X,
 } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { Button } from "@outpost/ui/components/button";
-import { Textarea } from "@outpost/ui/components/textarea";
-import { Input } from "@outpost/ui/components/input";
-import { cn } from "@outpost/ui/lib/utils";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { Button } from "@sketchdoc/ui/components/button";
+import { Textarea } from "@sketchdoc/ui/components/textarea";
+import { Input } from "@sketchdoc/ui/components/input";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import {
   AI_PROVIDERS,
   ENABLED_AI_PROVIDERS,
@@ -31,10 +31,10 @@ import {
   type AIProviderId,
   type GenerationQualityMode,
 } from "./key-store";
-import { AIProviderError, streamStructuredDiagram } from "@outpost/ai/providers";
+import { AIProviderError, streamStructuredDiagram } from "@sketchdoc/ai/providers";
 import { notify, notifyError } from "@/lib/notifications";
-import { summarizeElementsForAI, type AIStage } from "@outpost/ai/compiler";
-import { createDiagramId, findAvailableDiagramOrigin } from "@outpost/ai/diagram-placement";
+import { summarizeElementsForAI, type AIStage } from "@sketchdoc/ai/compiler";
+import { createDiagramId, findAvailableDiagramOrigin } from "@sketchdoc/ai/diagram-placement";
 import {
   animateInsert,
   createFixtureTransport,
@@ -48,16 +48,16 @@ import {
   toCanvasElements,
   type ModelTransport,
   type RenderedDiagram,
-} from "@outpost/ai/diagram";
-import { buildAgentContext } from "@outpost/core/context";
-import { useCanvasHandle } from "@outpost/canvas-kit/handle-provider";
-import { toDiagramPort } from "@outpost/canvas-kit/diagram-port";
-import { useLabels } from "@outpost/ui/labels";
-import { canvasTheme } from "@outpost/ui/tokens";
+} from "@sketchdoc/ai/diagram";
+import { buildAgentContext } from "@sketchdoc/core/context";
+import { useCanvasHandle } from "@sketchdoc/canvas-kit/handle-provider";
+import { toDiagramPort } from "@sketchdoc/canvas-kit/diagram-port";
+import { useLabels } from "@sketchdoc/ui/labels";
+import { canvasTheme } from "@sketchdoc/ui/tokens";
 import { useProfile } from "@/features/profile/store";
-import { type AICursorState, type ConstructionStatus } from "@outpost/ai/construction-controller";
-import { StreamingConstructionSession } from "@outpost/ai/streaming-session";
-import { GenerationMetricsTracker, type GenerationMetricsSnapshot } from "@outpost/ai/perf-metrics";
+import { type AICursorState, type ConstructionStatus } from "@sketchdoc/ai/construction-controller";
+import { StreamingConstructionSession } from "@sketchdoc/ai/streaming-session";
+import { GenerationMetricsTracker, type GenerationMetricsSnapshot } from "@sketchdoc/ai/perf-metrics";
 import {
   DEFAULT_CONSTRUCTION_PREFS,
   isReducedMotionActive,
@@ -67,17 +67,17 @@ import {
   type ConstructionSpeed,
   type ConstructionStyle,
 } from "./construction-prefs";
-import type { AIGenerationMode } from "@outpost/ai/schema";
+import type { AIGenerationMode } from "@sketchdoc/ai/schema";
 
 /**
- * Test hook: when `window.__outpostDiagramFixture` holds canned model
+ * Test hook: when `window.__sketchdocDiagramFixture` holds canned model
  * responses, the diagram engine replays them instead of calling Gemini
  * (A's createFixtureTransport; used by the E2E suite, ADR-020).
  */
 function fixtureTransport(): ModelTransport | null {
   // Compiled out unless the E2E build sets NEXT_PUBLIC_E2E=1.
   if (process.env.NEXT_PUBLIC_E2E !== "1") return null;
-  const f = (globalThis as { __outpostDiagramFixture?: unknown }).__outpostDiagramFixture;
+  const f = (globalThis as { __sketchdocDiagramFixture?: unknown }).__sketchdocDiagramFixture;
   return Array.isArray(f) && f.length > 0 ? createFixtureTransport(f.map(String)) : null;
 }
 
@@ -205,7 +205,7 @@ export function AIStudioPanel({
     const session = animateInsert(port, rendered, {
       instant: prefs.style === "instant" || isReducedMotionActive(prefs),
       stepMs: SPEED_STEP_MS[prefs.speed] ?? DIAGRAM_STEP_MS,
-      undoLabel: "Outpost diagram",
+      undoLabel: "SketchDoc diagram",
       onFirstCard: () => metrics?.markFirstVisibleNode(),
       onStatus: (status, label) => {
         setConstructionStatus(status);
@@ -272,7 +272,7 @@ export function AIStudioPanel({
     if (!prompt.trim()) {
       notify.warning("Enter a prompt", {
         id: "ai-empty-prompt",
-        description: "Describe the diagram you want Outpost to make.",
+        description: "Describe the diagram you want SketchDoc to make.",
       });
       return;
     }

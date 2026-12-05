@@ -1,7 +1,7 @@
 /**
  * Literal colours and type sizes for canvas elements (ADR-012). Canvas
  * elements store hex values, not CSS variables, so the theme is a plain
- * object. The type lives here; Agent B's `@outpost/ui/tokens` exports values
+ * object. The type lives here; Agent B's `@sketchdoc/ui/tokens` exports values
  * that satisfy it, and `toCanvasElements(graph, theme)` takes one.
  */
 

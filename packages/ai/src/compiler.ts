@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";
 import { computeBoundaryOrthogonalRoute } from "./elk-layout";
 import { placeEdgeLabelSafely, type RectBox } from "./geometry-check";

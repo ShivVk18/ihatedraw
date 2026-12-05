@@ -1,5 +1,5 @@
 /** Pure helpers over the folder/drawing graph (no React, no I/O). */
-import type { DrawingMetaDTO, FolderDTO } from "@outpost/core/contracts";
+import type { DrawingMetaDTO, FolderDTO } from "@sketchdoc/core/contracts";
 
 export type FolderMap = Record<string, FolderDTO>;
 export type DrawingMap = Record<string, DrawingMetaDTO>;

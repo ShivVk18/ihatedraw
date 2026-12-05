@@ -2,7 +2,7 @@
  * One-off: copies every blob under STORAGE_DIR to the R2 bucket, keeping the keys,
  * so rows created with the fs driver keep working after switching to STORAGE_DRIVER=r2.
  * Existing objects are skipped. Usage (env: STORAGE_DIR + R2_*):
- *   pnpm --filter @outpost/storage copy:fs-to-r2 [--dry-run]
+ *   pnpm --filter @sketchdoc/storage copy:fs-to-r2 [--dry-run]
  */
 import { readdir, readFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";

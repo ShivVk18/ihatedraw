@@ -1,4 +1,4 @@
-import type { Diagram, DiagramEdge, DiagramGroup, DiagramNode } from "@outpost/core/diagram";
+import type { Diagram, DiagramEdge, DiagramGroup, DiagramNode } from "@sketchdoc/core/diagram";
 
 export interface Point {
   x: number;

@@ -2,8 +2,8 @@
  * Process recipe: steps in reading order, left to right, wrapping into rows
  * of at most 5. Inputs hang above their step, outputs and questions below.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { bottom, cx, cy, right } from "../geometry";
 import { edgeId, makeCard, placeEdgeLabels, type RecipeOutput } from "../layout-common";
 import type { LaidOutEdge, LaidOutNode, Point } from "../types";

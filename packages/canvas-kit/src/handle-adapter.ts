@@ -9,7 +9,7 @@
  * puts the "before" scene back silently and re-applies the result with
  * "IMMEDIATELY", which leaves exactly one undo entry for the whole run.
  */
-import type { CanvasElement, SketchCanvasAPI } from "@outpost/core/canvas-types";
+import type { CanvasElement, SketchCanvasAPI } from "@sketchdoc/core/canvas-types";
 import { contains, intersects, unionBounds, type Bounds } from "./geometry";
 import type {
   AgentCursor,

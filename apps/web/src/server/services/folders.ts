@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { Prisma } from "@outpost/db/client";
+import type { Prisma } from "@sketchdoc/db/client";
 import { db } from "@/server/db";
 import { AppError, badRequest, notFound } from "@/server/errors";
 import { getBlobStore, storageKeys } from "@/server/storage/blob-store";
@@ -11,7 +11,7 @@ import type {
   FolderDeleteResultDTO,
   FolderIcon,
   RestoreResultDTO,
-} from "@outpost/core/contracts";
+} from "@sketchdoc/core/contracts";
 import { logActivity } from "./activity";
 import { drawingMetaSelect, toDrawingMetaDTO, toFolderDTO } from "./mappers";
 import { hiddenFolderIds, isFolderLive, requireLiveFolder } from "./visibility";

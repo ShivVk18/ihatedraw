@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 
 /** Axis-aligned rectangle in scene (world) coordinates. */
 export interface Bounds {

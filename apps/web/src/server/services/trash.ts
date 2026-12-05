@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
-import type { FolderDeleteResultDTO, TrashDTO } from "@outpost/core/contracts";
+import type { FolderDeleteResultDTO, TrashDTO } from "@sketchdoc/core/contracts";
 import { cleanupBlobs, lockTree, subtreeIds } from "./folders";
 import { drawingMetaSelect, toDrawingMetaDTO, toFolderDTO } from "./mappers";
 

@@ -14,10 +14,10 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { Button } from "@outpost/ui/components/button";
+import { Button } from "@sketchdoc/ui/components/button";
 import { api } from "@/lib/api-client";
-import type { ActivityDTO, ActivityTypeDTO } from "@outpost/core/contracts";
-import { cn } from "@outpost/ui/lib/utils";
+import type { ActivityDTO, ActivityTypeDTO } from "@sketchdoc/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { drawingHref, folderHref } from "../actions";
 import { drawingGrid } from "./DrawingCard";

@@ -45,8 +45,8 @@ jobs:
 
       # Postgres-backed integration tests (web services and routes, migration data checks).
       # One package at a time: both use ihatedraw_test.
-      - run: pnpm --filter @outpost/web test:int
-      - run: pnpm --filter @outpost/db test:int
+      - run: pnpm --filter @sketchdoc/web test:int
+      - run: pnpm --filter @sketchdoc/db test:int
 
   migrations:
     runs-on: ubuntu-latest
@@ -68,18 +68,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @outpost/db db:generate
+      - run: pnpm --filter @sketchdoc/db db:generate
 
       # Every migration with a down.sql: up → down restores the schema → up again.
-      - run: pnpm --filter @outpost/db db:roundtrip
+      - run: pnpm --filter @sketchdoc/db db:roundtrip
       # schema.prisma matches the migrations.
-      - run: pnpm --filter @outpost/db db:drift
+      - run: pnpm --filter @sketchdoc/db db:drift
       # The seed applies cleanly and is idempotent; the e2e reset works.
       - run: psql postgresql://postgres:postgres@localhost:5432/postgres -c 'CREATE DATABASE ihatedraw_e2e'
-      - run: pnpm --filter @outpost/db db:e2e:reset
+      - run: pnpm --filter @sketchdoc/db db:e2e:reset
         env:
           STORAGE_DIR: ${{ runner.temp }}/storage-e2e
-      - run: pnpm --filter @outpost/db db:seed && pnpm --filter @outpost/db db:seed
+      - run: pnpm --filter @sketchdoc/db db:seed && pnpm --filter @sketchdoc/db db:seed
         env:
           DATABASE_URL: ${{ env.E2E_DATABASE_URL }}
           STORAGE_DIR: ${{ runner.temp }}/storage-e2e

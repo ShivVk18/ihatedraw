@@ -4,8 +4,8 @@
  * Straight links run only through the empty gap between columns, so they
  * never cross a card.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { bottom, cy, right } from "../geometry";
 import { edgeId, makeCard, type RecipeOutput } from "../layout-common";
 import type { LaidOutEdge, LaidOutNode } from "../types";

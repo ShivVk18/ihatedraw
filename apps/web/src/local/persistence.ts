@@ -1,4 +1,4 @@
-import type { SceneData } from "@outpost/core/contracts";
+import type { SceneData } from "@sketchdoc/core/contracts";
 import {
   getLocalDb,
   type DocumentVisibility,

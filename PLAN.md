@@ -14,15 +14,15 @@
 ### Target layout after Phase 1
 
 ```
-ihatedraw/                          (root package renamed "outpost")
+ihatedraw/                          (root package renamed "sketchdoc")
 ├─ apps/
 │  ├─ web/                          Next.js app; src/ kept as is (ADR-004)
 │  │  ├─ src/app, drawing, workspace, local, server, lib/{api-client,notifications}.ts
 │  │  ├─ src/ai/                    UI only: AIStudioPanel, AskSketchAIBar, AICommandPalette,
 │  │  │                             AICursorOverlay, key-store (Zustand), construction-prefs (Dexie I/O)
-│  │  ├─ src/server/db.ts           `import "server-only"; export * from "@outpost/db"` (ADR-006)
+│  │  ├─ src/server/db.ts           `import "server-only"; export * from "@sketchdoc/db"` (ADR-006)
 │  │  ├─ public/, components.json, next.config.ts, eslint.config.mjs, tsconfig.json, vitest.config.mts
-│  └─ realtime/                     from server/collab-server.ts; runs with tsx; imports @outpost/db
+│  └─ realtime/                     from server/collab-server.ts; runs with tsx; imports @sketchdoc/db
 ├─ packages/
 │  ├─ core/                         canvas-types.ts, contracts.ts          (ADR-005)
 │  ├─ ai/                           src/ai logic + commands/ + __tests__/; new config.ts (see step 5)
@@ -51,14 +51,14 @@ The other §5 packages (`doc-kit`, `storage`, `integrations`, `apps/worker`) are
      - `build` (depends on `^build` and `db:generate`)
      - `typecheck`, `lint`, `test` (each depends on `db:generate`)
      - `db:generate`
-   - Root scripts become `turbo run <task>`. The root keeps `db:*` passthroughs (`pnpm --filter @outpost/db …`).
+   - Root scripts become `turbo run <task>`. The root keeps `db:*` passthroughs (`pnpm --filter @sketchdoc/db …`).
    - `packages/config` holds the shared tsconfig: strict, `moduleResolution: bundler`, and the current compiler options.
 2. **Move the web app.** `git mv src public components.json next.config.ts eslint.config.mjs tsconfig.json vitest.config.mts → apps/web/`. Dependencies are split from the root `package.json` into `apps/web/package.json`; versions are unchanged. `@/*` still resolves to `./src/*`.
 3. **`packages/db`.**
    - `git mv prisma prisma.config.ts → packages/db/`.
    - The generator output changes to `packages/db/src/generated/prisma` (gitignored).
    - `src/index.ts` holds today's `db.ts` without `server-only`.
-   - `apps/web/src/server/db.ts` becomes the guarded re-export, and the 7 `@/generated/prisma` imports become `@outpost/db/client`.
+   - `apps/web/src/server/db.ts` becomes the guarded re-export, and the 7 `@/generated/prisma` imports become `@sketchdoc/db/client`.
    - The migrations folder moves byte-for-byte, so `_prisma_migrations` checksums still match and no new migration is created.
 4. **`packages/core`.** `git mv` `drawing/canvas-types.ts` and `lib/contracts.ts`. Every `@/drawing/canvas-types` and `@/lib/contracts` import is rewritten by a codemod (`sed` over the import paths only).
 5. **`packages/ai`.**
@@ -67,10 +67,10 @@ The other §5 packages (`doc-kit`, `storage`, `integrations`, `apps/worker`) are
    - The web copies of `key-store.ts` and `construction-prefs.ts` keep `useBYOKStore` and `load/saveConstructionPrefs`, and re-export the rest, so their importers stay unchanged.
    - This is the only step that edits code beyond import paths.
 6. **`packages/ui`.** `git mv components/ui` and `lib/utils.ts`. `globals.css` gains `@source "../../../../packages/ui/src"`, plus the same for `canvas-kit`, so Tailwind 4 still finds their classes. This needs a visual check (see Verification).
-7. **`packages/canvas-kit`.** `git mv collab/*` and `drawing/bindings.ts`. The ai test that imports `bindings` gets `@outpost/canvas-kit` as a devDependency.
-8. **`apps/realtime`.** `git mv server/collab-server.ts → apps/realtime/src/server.ts` and import `@outpost/db`. This fixes the startup crash (STATUS debt #1). Scripts: `dev` is `tsx watch src/server.ts`; `start` is `tsx src/server.ts`.
+7. **`packages/canvas-kit`.** `git mv collab/*` and `drawing/bindings.ts`. The ai test that imports `bindings` gets `@sketchdoc/canvas-kit` as a devDependency.
+8. **`apps/realtime`.** `git mv server/collab-server.ts → apps/realtime/src/server.ts` and import `@sketchdoc/db`. This fixes the startup crash (STATUS debt #1). Scripts: `dev` is `tsx watch src/server.ts`; `start` is `tsx src/server.ts`.
 9. **Env (ADR-007).**
-   - `next.config.ts` calls `loadEnvConfig` on the repo root and sets `transpilePackages: ["@outpost/*" packages]`. The existing Tailwind turbopack rule stays.
+   - `next.config.ts` calls `loadEnvConfig` on the repo root and sets `transpilePackages: ["@sketchdoc/*" packages]`. The existing Tailwind turbopack rule stays.
    - `prisma.config.ts` and realtime load the root `.env` with `dotenv`.
    - Add `COLLAB_PORT` and `NEXT_PUBLIC_COLLAB_WS_URL` to `.env.example`.
 10. **Vercel.** `vercel-build` moves to `apps/web`. It runs `prisma migrate deploy` through the db package, then `next build`. The Vercel project's **Root Directory must change to `apps/web`** in the dashboard. That is a manual step for you; I'll list it in the PR.
@@ -112,7 +112,7 @@ The other §5 packages (`doc-kit`, `storage`, `integrations`, `apps/worker`) are
 
 ### Out of scope for Phase 1
 - The §5 route restructure.
-- The Outpost rename of UI copy, cookie and IndexedDB keys (ADR-008).
+- The SketchDoc rename of UI copy, cookie and IndexedDB keys (ADR-008).
 - Restoring the deleted tests.
 - R2, auth, and deployment of realtime.
 
@@ -136,7 +136,7 @@ Spec v2 is the good base: ELK group layout with lane routing and label placement
 
 | Keep and generalise | Replace | Leave alone in Wave 1 (deleted in Wave 2, once B's panel and the commands move to the new API and ops) |
 |---|---|---|
-| `layout.ts` → `diagram/recipes/layered.ts` (adds a direction, role-based sizing and tree mode) · `render.ts` builders → `diagram/render.ts` · `diagram-session.ts` → the core of `animateInsert` · `geometry-check.ts`, `text-measure.ts` · `providers.ts` `fetchGeminiWithFallback` / `mapHttpError` → the Gemini transport · `clampText` and the repair rules · the 3 existing fixtures | `DiagramSpec`, `DIAGRAM_NODE_TYPES`, `DIAGRAM_RESPONSE_SCHEMA` → `@outpost/core/diagram` · `DIAGRAM_SYSTEM_PROMPT` (tech-only) → the kind catalogue plus the context block · `diagram-model.ts` → `generateDiagram` with a transport | `compiler`, `elk-layout`, `incremental-layout`, `streaming-session`, `construction-controller`, `stream-protocol`, `graph-validator`, `commands/*`. Old exports stay importable, so `apps/web` keeps building until B migrates. |
+| `layout.ts` → `diagram/recipes/layered.ts` (adds a direction, role-based sizing and tree mode) · `render.ts` builders → `diagram/render.ts` · `diagram-session.ts` → the core of `animateInsert` · `geometry-check.ts`, `text-measure.ts` · `providers.ts` `fetchGeminiWithFallback` / `mapHttpError` → the Gemini transport · `clampText` and the repair rules · the 3 existing fixtures | `DiagramSpec`, `DIAGRAM_NODE_TYPES`, `DIAGRAM_RESPONSE_SCHEMA` → `@sketchdoc/core/diagram` · `DIAGRAM_SYSTEM_PROMPT` (tech-only) → the kind catalogue plus the context block · `diagram-model.ts` → `generateDiagram` with a transport | `compiler`, `elk-layout`, `incremental-layout`, `streaming-session`, `construction-controller`, `stream-protocol`, `graph-validator`, `commands/*`. Old exports stay importable, so `apps/web` keeps building until B migrates. |
 
 ### Design
 
@@ -149,7 +149,7 @@ Spec v2 is the good base: ELK group layout with lane routing and label placement
   - edge: `{ from, to, label? ≤18, style: normal|dashed|bidirectional, order? }`
   - `date` is for timelines, `fields` for ER attributes, edge `order` for sequence messages, `axes` for a 2×2, and `caveat` for the medical/legal "check with a professional" note.
 - `diagramModelOutputSchema` is the lenient shape the model may return: loose strings and no length limits. It is converted with `z.toJSONSchema` into Gemini's `responseJsonSchema`. When the user forces a kind, the role enum is narrowed to that kind's roles.
-- `agentContextSchema` (`@outpost/core/context`) is `{ mode, field?, level, language }`. The `mode` enum must match C's Prisma `Board.mode` (see Request). Wave 2 commands reuse it.
+- `agentContextSchema` (`@sketchdoc/core/context`) is `{ mode, field?, level, language }`. The `mode` enum must match C's Prisma `Board.mode` (see Request). Wave 2 commands reuse it.
 
 **Kinds → layout recipe → roles**
 
@@ -230,7 +230,7 @@ Spec v2 is the good base: ELK group layout with lane routing and label placement
 - `packages/core/src/context.ts` (new): `boardModeSchema`, `userLevelSchema`, `agentContextSchema`.
 - `packages/core/src/canvas-port.ts` (new): the `DiagramCanvasPort` interface.
 - `packages/core/package.json`: add the 3 exports and the vitest script, plus `src/__tests__/diagram.test.ts`.
-- `packages/ai/src/diagram/index.ts` (new public barrel `@outpost/ai/diagram`, added to `exports`).
+- `packages/ai/src/diagram/index.ts` (new public barrel `@sketchdoc/ai/diagram`, added to `exports`).
 - Under `packages/ai/src/diagram/`:
   - `generate.ts`
   - `transport.ts` (Gemini and fixture transports)
@@ -246,7 +246,7 @@ Spec v2 is the good base: ELK group layout with lane routing and label placement
   - `geometry.ts` (shared assertions)
   - `repair.test.ts`, `layout.test.ts`, `render.test.ts`, `insert.test.ts`, `generate.test.ts`
   - `canvas-port.mock.ts`
-- `packages/ai/scripts/eval-live.ts`, run with `pnpm --filter @outpost/ai eval:live`; it is not in CI.
+- `packages/ai/scripts/eval-live.ts`, run with `pnpm --filter @sketchdoc/ai eval:live`; it is not in CI.
 - `packages/ai/scripts/dump-svg.ts` writes gitignored SVGs of every fixture for visual review.
 - Old `schema.ts` / `layout.ts` / `render.ts` / `diagram-model.ts` are marked `@deprecated` and kept unchanged.
 
@@ -324,7 +324,7 @@ Spec v2 is the good base: ELK group layout with lane routing and label placement
 
 ## Agent B — Wave 1: New UI (§4), plain-language labels, onboarding, canvas handle
 
-**Branch:** `agent/ui` (worktree `../outpost-ui`). **Status:** Wave 1 implemented 2026-12-05, not merged. `pnpm check` green; Playwright 27 passed / 1 skipped (desktop 1440 + mobile 390) on `ihatedraw_ui_e2e`. Open: AIStudioPanel → `@outpost/ai/diagram` after agent/ai merges; mocks for C's `/api/me`, invite join and signed uploads swap in one file each.
+**Branch:** `agent/ui` (worktree `../outpost-ui`). **Status:** Wave 1 implemented 2026-12-05, not merged. `pnpm check` green; Playwright 27 passed / 1 skipped (desktop 1440 + mobile 390) on `ihatedraw_ui_e2e`. Open: AIStudioPanel → `@sketchdoc/ai/diagram` after agent/ai merges; mocks for C's `/api/me`, invite join and signed uploads swap in one file each.
 **Done when (§10):** no screen shows a hand-drawn or default look; every screen passes the three-person test; Playwright smoke tests pass; screenshots of every screen at 1440 and 390 px.
 **Contracts I publish / requests I make:** `docs/CONTRACTS.md` → "From Agent B" and "Requests".
 
@@ -347,16 +347,16 @@ Checked by reading the code and by screenshots of `next start -p 3500` at 1440 a
 ### 2. Key choices
 
 1. **Token naming (resolves STATUS debt #10):** the CSS variables become the **§4 names verbatim** (`--accent`, `--accent-soft`, `--accent-hover`, `--border`, `--border-strong`, `--bg-*`, `--ink*`, `--agent`, …). shadcn's hover wash moves from `--accent` to a new `--hover` token, and the ~16 shadcn files in `packages/ui` that use `bg-accent`/`focus:bg-accent` change to `bg-hover`. `--border` needs no change in meaning: shadcn's `--border` is already `#E1E2E7`. The legacy aliases (`hairline`, `surface`, `sunken`, `faint`, `canvas`, `brand*`, `line*`, `muted-bg`) are removed by a codemod, so there is **one vocabulary**. Values do not change, so the migration must be **pixel-identical** (checked by screenshot diff).
-2. **Mode drives labels, never features.** One `useLabels()` hook (in `@outpost/ui/labels`) reads the board's mode and returns plain words by default, tech words only in Tech mode (§3 table). All user-visible copy goes through it, so Hindi (Wave 2) becomes a new dictionary, not a rewrite.
+2. **Mode drives labels, never features.** One `useLabels()` hook (in `@sketchdoc/ui/labels`) reads the board's mode and returns plain words by default, tech words only in Tech mode (§3 table). All user-visible copy goes through it, so Hindi (Wave 2) becomes a new dictionary, not a rewrite.
 3. **Mode source, in order:** `board.mode` (once C adds it) → the user's profile `useCase` mapped to a mode → `"personal"` (plain words). Optional "Use technical words" switch in Settings overrides to tech labels for engineers in Team mode.
 4. **Onboarding is a client-side gate**, not `proxy.ts` (C will likely own proxy for auth). `WorkspaceProvider` loads the profile; if it is not onboarded it routes to `/welcome`. Every step is skippable; Settings can change everything later.
 5. **No URL or folder restructure in Wave 1.** The §5 `app/(app)/[workspace]` routes depend on C's orgs/workspaces; doing it now would collide with C's rebases. New code goes into `apps/web/src/features/{profile,onboarding,dashboard,board}`; old folders stay. The only new URL is `/welcome`.
-6. **Canvas handle lives in `@outpost/canvas-kit/handle`**: a thin adapter over today's `SketchCanvasAPI` (no SketchCanvas rewrite), plus a typed in-memory mock for A's tests. A owns timing (80 ms/node, skeletons); the handle owns primitives (insert with appear animation, transactions = one undo step, camera, tools). Interface in CONTRACTS.
+6. **Canvas handle lives in `@sketchdoc/canvas-kit/handle`**: a thin adapter over today's `SketchCanvasAPI` (no SketchCanvas rewrite), plus a typed in-memory mock for A's tests. A owns timing (80 ms/node, skeletons); the handle owns primitives (insert with appear animation, transactions = one undo step, camera, tools). Interface in CONTRACTS.
 7. **Handwriting goes.** Font family 1 (Kalam) renders as Inter Tight for old and new boards; Kalam stops loading; the inspector's "Sketch" option is renamed "Serif".
 
 ### 3. Naming and copy plan
 
-Product name: **Outpost** everywhere visible (logo wordmark, `<title>`, aria-labels "Outpost home", AI palette, export file `generator` field stays as data). Persisted keys (`sketchai_uid`, `sketchai_local`, `sketchai_yjs_*`, the `sketchai:pending-prompt:` sessionStorage key) are **not** renamed (ADR-008, C's job).
+Product name: **SketchDoc** everywhere visible (logo wordmark, `<title>`, aria-labels "SketchDoc home", AI palette, export file `generator` field stays as data). Persisted keys (`sketchai_uid`, `sketchai_local`, `sketchai_yjs_*`, the `sketchai:pending-prompt:` sessionStorage key) are **not** renamed (ADR-008, C's job).
 
 | Concept | Default | Study / Teaching / Research / Personal | Tech | Where it shows |
 |---|---|---|---|---|
@@ -365,7 +365,7 @@ Product name: **Outpost** everywhere visible (logo wordmark, `<title>`, aria-lab
 | Connector | **Arrow** | Arrow | Edge | tool dock ("Arrow", free arrow becomes "Line arrow"), AI status |
 | Agent output | **Changes** | Changes | Ops | AI panel, undo toast |
 | Export to tasks | **Checklist** / **Send to…** | Checklist | Tickets | doc footer |
-| The AI | **Outpost** ("Ask Outpost…") | same | agent | composer placeholder; the `agent` pill and lime styling stay (§4) |
+| The AI | **SketchDoc** ("Ask SketchDoc…") | same | agent | composer placeholder; the `agent` pill and lime styling stay (§4) |
 
 Per-mode copy (dashboard + doc footer, from §4):
 
@@ -383,7 +383,7 @@ Per-mode copy (dashboard + doc footer, from §4):
 
 Dashboard command bar: label "Make a board", placeholder "Paste your notes or describe what you need" (photo/PDF drop is Wave 2, so the copy does not promise it yet), submit "Make a board". Chips by **field** (fallback by mode): Biology `/krebs-cycle /cell-division /lab-report`; Business `/swot /customer-journey /pitch`; Tech `/system-design /erd /user-flow`; everyone `/mind-map /timeline /plan /study-sheet`. Each chip pre-fills a plain sentence, e.g. "Mind map of …".
 
-Board composer placeholder: "Ask Outpost to organise, explain or draw…" (tech: "Tell the agent what to change…"). Kicker on dashboard: "SAT 5 DEC · 1 BOARD CHANGED THIS WEEK" stays (mono, plain).
+Board composer placeholder: "Ask SketchDoc to organise, explain or draw…" (tech: "Tell the agent what to change…"). Kicker on dashboard: "SAT 5 DEC · 1 BOARD CHANGED THIS WEEK" stays (mono, plain).
 
 **Jargon guard:** a unit test renders every label set for non-tech modes and fails if any value matches `/\b(spec|node|edge|ops|ticket|PR|BYOK)\b/i`; a Playwright check does the same on the rendered dashboard and board text.
 
@@ -391,10 +391,10 @@ Board composer placeholder: "Ask Outpost to organise, explain or draw…" (tech:
 
 | Screen | Route | Changes |
 |---|---|---|
-| Onboarding (new) | `/welcome` | 4 steps on one route, progress hatch bar, Back / Skip / Continue. (1) **Use**: "What do you mostly use Outpost for?" 9 option cards + optional "What should we call you?". (2) **Field**: free text with suggestions filtered by use (Biology, Medicine, Computer science, Commerce, Law, Arts, …). (3) **Level**: School · College · Working (professional) · Teaching. (4) **Language**: English · हिन्दी · Hinglish · Other, with "Outpost answers in the language you write in". Finish → dashboard with that mode. |
-| Dashboard | `/` | Mode headline with name, "Make a board" bar, field chips, progress panel by mode, status chips "doc · none/changed/synced" relabelled via `useLabels`, Outpost logo. |
+| Onboarding (new) | `/welcome` | 4 steps on one route, progress hatch bar, Back / Skip / Continue. (1) **Use**: "What do you mostly use SketchDoc for?" 9 option cards + optional "What should we call you?". (2) **Field**: free text with suggestions filtered by use (Biology, Medicine, Computer science, Commerce, Law, Arts, …). (3) **Level**: School · College · Working (professional) · Teaching. (4) **Language**: English · हिन्दी · Hinglish · Other, with "SketchDoc answers in the language you write in". Finish → dashboard with that mode. |
+| Dashboard | `/` | Mode headline with name, "Make a board" bar, field chips, progress panel by mode, status chips "doc · none/changed/synced" relabelled via `useLabels`, SketchDoc logo. |
 | Board | `/d/[id]` | View switch Canvas · Split · Doc/Notes/Spec; doc kicker/footer by mode; tool dock labels + horizontal layout under 640 px; composer copy + quick commands ("Make a diagram", "Explain", "Organise"; they prefill the existing AI panel in Wave 1); no Kalam; canvas defaults from tokens; agent pill "drawing…" while busy. |
-| Folder / Projects / Recent / Favorites / Trash | existing | Copy pass ("drawing" → "board" in user text, Outpost name), token codemod only. |
+| Folder / Projects / Recent / Favorites / Trash | existing | Copy pass ("drawing" → "board" in user text, SketchDoc name), token codemod only. |
 | Settings | `/settings` | New "You" section: name, use, field, level, language, "Use technical words", "Lite mode" (stored; behaviour Wave 2). |
 | Share dialog, comments, AI panel, ⌘K | overlays | Copy pass through `useLabels`; "AI Create" → "Make a diagram"; "BYOK settings" → "Your AI key". |
 
@@ -413,7 +413,7 @@ Full interface in CONTRACTS → "From Agent B". Summary:
 ### 6. Token migration (B2)
 
 1. `packages/ui/src/styles/tokens.css`: `:root` and `.dark` variables (§4 names) + `--hover`. `packages/ui/src/styles/theme.css`: the `@theme inline` block, keyframes, `.hatch`, `.dot-grid`, type scale. `packages/ui/src/tokens.ts`: the same values as typed constants (no React import) for canvas element colours and Agent A's `toCanvasElements(graph, theme)`. A Vitest test asserts `tokens.css` and `tokens.ts` agree.
-2. `packages/ui/package.json` exports `./styles/*` and `./tokens`. `globals.css` becomes: `@import "tailwindcss"; @import "@outpost/ui/styles/tokens.css"; @import "@outpost/ui/styles/theme.css";` + the `@source` lines + app-only rules (`.ihd-canvas`, folder tones). If Tailwind's CSS resolver does not honour package `exports`, fall back to a relative `@import "../../../../packages/ui/src/styles/…"` (as the `@source` lines already do).
+2. `packages/ui/package.json` exports `./styles/*` and `./tokens`. `globals.css` becomes: `@import "tailwindcss"; @import "@sketchdoc/ui/styles/tokens.css"; @import "@sketchdoc/ui/styles/theme.css";` + the `@source` lines + app-only rules (`.ihd-canvas`, folder tones). If Tailwind's CSS resolver does not honour package `exports`, fall back to a relative `@import "../../../../packages/ui/src/styles/…"` (as the `@source` lines already do).
 3. Codemod (one commit): shadcn `accent` → `hover`; `brand` → `accent`; `hairline`/`line` → `border`; `surface`/`panel` → `bg-panel`; `sunken`/`muted-bg` → `bg-muted`; `faint` → `ink-4`; `muted-foreground` → `ink-3`. Then delete the aliases.
 4. Contrast fix: `ink-4` allowed only on `bg-panel`, `bg-subtle`, canvas; on `bg-app`/`bg-muted` use `ink-3`. Enforced by review + a small test over known pairs.
 5. Hex guard: a Vitest test fails if `#rgb`/`#rrggbb` appears in `packages/ui/src/components/**`, `packages/canvas-kit/src/**` or `apps/web/src/**` outside `tokens.*`, canvas swatch palettes (moved into `tokens.ts`) and import/export code.
@@ -431,7 +431,7 @@ Full interface in CONTRACTS → "From Agent B". Summary:
 ### 8. Accessibility
 
 - Tool dock: `role="toolbar"` + `aria-orientation`, roving tabindex with arrow keys, `aria-pressed` per tool (exists), shortcuts in tooltips (exist).
-- Canvas: `role="application"` with a label ("Board canvas. Press ? for shortcuts"), "Skip to doc" link, polite `aria-live` region announcing agent progress ("Outpost added 6 boxes").
+- Canvas: `role="application"` with a label ("Board canvas. Press ? for shortcuts"), "Skip to doc" link, polite `aria-live` region announcing agent progress ("SketchDoc added 6 boxes").
 - View switch: keep `aria-pressed` buttons; panels get `aria-label` from labels ("Notes", "Doc", "Spec").
 - Onboarding: each step is a `<fieldset>` with a `<legend>`, radio-card semantics, focus moves to the step heading on change.
 - Contrast fix (ink-4, §6.4); focus ring 2 px accent (exists); `prefers-reduced-motion` already collapses animations, and the handle uses duration 0.
@@ -440,7 +440,7 @@ Full interface in CONTRACTS → "From Agent B". Summary:
 ### 9. Playwright plan
 
 - Files: `apps/web/playwright.config.ts`, `apps/web/e2e/*.spec.ts`, script `test:e2e` (needs the Orchestrator's OK: see Requests).
-- Server: `webServer` runs `next start -p 3500` after `pnpm --filter @outpost/web build` (`PORT` overridable). Never 3000 / 3100 / 3200 / 3300.
+- Server: `webServer` runs `next start -p 3500` after `pnpm --filter @sketchdoc/web build` (`PORT` overridable). Never 3000 / 3100 / 3200 / 3300.
 - Projects: `desktop` 1440×900 and `mobile` 390×844 (touch), Chromium only.
 - Isolation: each test gets a fresh browser context, so a fresh device cookie and an empty workspace. Boards created by tests are trashed in `afterEach`. Uses the root `.env` database (open question 5).
 - Smoke specs:
@@ -467,14 +467,14 @@ Full interface in CONTRACTS → "From Agent B". Summary:
 | `packages/canvas-kit/src/collab/ShareDialog.tsx`, `CommentsOverlay.tsx` | Copy via `useLabels`, codemod |
 | `packages/canvas-kit/package.json` | Exports `./handle`, `./handle.mock`, `./handle-provider` |
 | `apps/web/src/app/globals.css` | Imports the package tokens; keeps app-only rules |
-| `apps/web/src/app/layout.tsx` | Outpost metadata; drop Kalam; `LabelsProvider` |
+| `apps/web/src/app/layout.tsx` | SketchDoc metadata; drop Kalam; `LabelsProvider` |
 | `apps/web/src/app/welcome/page.tsx` | New route |
 | `apps/web/src/features/profile/{profile-client.ts,profile-client.mock.ts,useProfile.ts,mode.ts}` | New: typed profile access (mock until C's API), use-case → mode map, field → chips map |
 | `apps/web/src/features/onboarding/*` | New: 4 step components |
 | `apps/web/src/workspace/components/WorkspaceProvider.tsx` | Loads profile; first-run redirect to `/welcome` |
 | `apps/web/src/workspace/components/WorkspaceDashboard.tsx` | Mode headline, chips, progress panel, copy |
-| `apps/web/src/workspace/components/{WorkspaceLayout,Sidebar,primitives,DrawingCard,CollectionPages,CommandPalette}.tsx` | Outpost name, copy pass, Settings "You" section |
-| `apps/web/src/workspace/editor/EditorShell.tsx` | View labels by mode, 390 px top bar, Outpost title |
+| `apps/web/src/workspace/components/{WorkspaceLayout,Sidebar,primitives,DrawingCard,CollectionPages,CommandPalette}.tsx` | SketchDoc name, copy pass, Settings "You" section |
+| `apps/web/src/workspace/editor/EditorShell.tsx` | View labels by mode, 390 px top bar, SketchDoc title |
 | `apps/web/src/drawing/DrawingEditor.tsx` | Provide the canvas handle; aria-live; skip link |
 | `apps/web/src/drawing/{LeftToolbar,SpecDocPanel,spec-doc,RightInspector,CanvasControls,SelectionBar,AssetsPopover}.tsx` | Labels, mode footer, horizontal dock, swatches from tokens, "Serif" |
 | `apps/web/src/drawing/{SketchCanvas.tsx,vector-renderer.ts}` | Family 1 → Inter Tight; appear set instead of `ai_` prefix; defaults from tokens (optionally `git mv` to canvas-kit) |
@@ -485,7 +485,7 @@ Full interface in CONTRACTS → "From Agent B". Summary:
 
 - **B1 Contracts + harness (day 1):** canvas-handle types + mock in canvas-kit (unblocks A); Playwright config; baseline screenshots of today's UI.
 - **B2 Tokens:** move to `packages/ui`, codemod to one vocabulary, hex guard, contrast fix. Gate: 0 % pixel diff except the ink-4 fix.
-- **B3 Labels + rename:** `useLabels`, mode resolution with the profile mock, Outpost name, copy pass on every screen, jargon guard test.
+- **B3 Labels + rename:** `useLabels`, mode resolution with the profile mock, SketchDoc name, copy pass on every screen, jargon guard test.
 - **B4 Onboarding + Settings "You":** `/welcome`, first-run gate, mock storage.
 - **B5 Dashboard by mode and field.**
 - **B6 Board:** view switch/doc labels and footer by mode, composer quick commands, tool dock labels, no Kalam, canvas defaults, real canvas-handle adapter wired into `DrawingEditor`.
@@ -575,7 +575,7 @@ Code that ships with M1–M3 only adds things. Before running on real data I reh
 ### Test databases, CI and tests
 - **Integration tests** (`*.int.test.ts`, run by `pnpm test:int`) use `ihatedraw_test` from the root `.env.test`, and refuse any DB whose name doesn't end in `_test`. A global setup runs `migrate reset --force`, tables are truncated before each file, files run serially (the services use interactive transactions), and the blob store is the fs driver in a temp dir. Route handlers are called directly with `new Request()` and a signed cookie from `testing/device.ts`.
 - **Covered:** board and folder CRUD, save conflicts, trash and restore, duplicate with assets · cookie signing and the legacy upgrade · the grant matrix (owner / editor / commenter / viewer / rotated token / private / trashed) on every route · `/api/me` and profile validation · uploads (limits, a `complete` size mismatch → 400, expiry) · realtime `authenticate()` (valid, expired, wrong doc, viewer read-only) · migration round trip · seed.
-- **E2E database** (ADR-016): `pnpm --filter @outpost/db db:e2e:reset` reads `E2E_DATABASE_URL` (from `.env.e2e` at the root, or the env), refuses any name that doesn't end in `_e2e`, runs `migrate reset --force` and seeds. B's Playwright config calls it in `globalSetup`.
+- **E2E database** (ADR-016): `pnpm --filter @sketchdoc/db db:e2e:reset` reads `E2E_DATABASE_URL` (from `.env.e2e` at the root, or the env), refuses any name that doesn't end in `_e2e`, runs `migrate reset --force` and seeds. B's Playwright config calls it in `globalSetup`.
 - **Done-when e2e** (`apps/web/e2e/platform/second-device.spec.ts`): two browser contexts = two devices. A draws and pastes an image, then shares. B opens the invite link → asserts the elements and that the image loads (through the redirect) → B edits → A sees it (realtime). Run against :3600 with realtime on :1240.
 - **CI:** a `postgres:17` service (`ihatedraw_test` and `ihatedraw_e2e`), then `db:deploy`, then `pnpm check` and `pnpm test:int`. A `migrations` job: round trip, drift (`prisma migrate diff --exit-code` with a shadow DB), seed twice. `deploy-realtime.yml` (Fly, `FLY_API_TOKEN`), which can't run until the human creates the Fly app.
 
@@ -586,7 +586,7 @@ A device user "Demo" (profile: study, biology, college, en) with folders and 3 b
 - `packages/db`: `prisma/schema.prisma`; M1–M4, each with `down.sql`; `prisma/seed.ts`; `prisma.config.ts` (seed, direct URL); `scripts/{db-down,migration-roundtrip,e2e-reset}.ts`; `src/repos/{profile,grants,assets}.ts`; `src/testing/*`; scripts in `package.json`.
 - `packages/storage` (new): `src/{index,types,fs-store,r2-store,keys,signing}.ts`, `r2-cors.json`, `scripts/copy-fs-to-r2.ts`, tests.
 - `apps/web/src/lib/auth/device.ts`: cookie sign/verify, `resolveDevice`, legacy upgrade.
-- `apps/web/src/server/`: `http.ts` (uses `device.ts`); `services/access.ts` (`requireDrawingAccess`), with `drawings`/`collaboration` switched to it; `services/{profile,grants,assets}.ts`; `storage/blob-store.ts` → re-exports `@outpost/storage`.
+- `apps/web/src/server/`: `http.ts` (uses `device.ts`); `services/access.ts` (`requireDrawingAccess`), with `drawings`/`collaboration` switched to it; `services/{profile,grants,assets}.ts`; `storage/blob-store.ts` → re-exports `@sketchdoc/storage`.
 - `apps/web/src/app/api/`: `me`, `me/profile`, `drawings/[id]/join`, `uploads`, `uploads/[assetId]/complete`, `realtime/token`, `storage/local/[...key]`, `dev/as-seed-user`; edits to the file, thumbnail, cover, scene, drawing and workspace routes.
 - `apps/realtime/`: `src/{server,auth}.ts`, `Dockerfile`, `fly.toml`, tests. `.github/workflows/{ci,deploy-realtime}.yml`. `.env.example`. `apps/web/vitest.config.mts` (integration project). `apps/web/e2e/platform/**`.
 
@@ -615,7 +615,7 @@ PRs: (1–4), (5), (6–8).
 
 ### Human must do (only for deploying; nothing blocks local work)
 1. **Neon:** a project (nearest region), the Vercel integration, the pooled and direct URLs in Vercel env; the Vercel function region to match.
-2. **Cloudflare R2:** enable it; buckets `outpost-prod` and `outpost-preview`; a bucket-scoped Object Read & Write token; apply `r2-cors.json` (it allows the `*.vercel.app` origin and localhost).
-3. **Fly.io:** `fly apps create outpost-realtime` (region `bom`); `fly secrets set DATABASE_URL REALTIME_JWT_SECRET REALTIME_ALLOWED_ORIGINS`; a deploy token → GitHub secret `FLY_API_TOKEN`.
-4. **Vercel env** (Production and Preview): the vars above; generate `COOKIE_SECRET`, `STORAGE_SIGNING_SECRET` and `REALTIME_JWT_SECRET`. `NEXT_PUBLIC_COLLAB_WS_URL=wss://outpost-realtime.fly.dev`.
+2. **Cloudflare R2:** enable it; buckets `sketchdoc-prod` and `sketchdoc-preview`; a bucket-scoped Object Read & Write token; apply `r2-cors.json` (it allows the `*.vercel.app` origin and localhost).
+3. **Fly.io:** `fly apps create sketchdoc-realtime` (region `bom`); `fly secrets set DATABASE_URL REALTIME_JWT_SECRET REALTIME_ALLOWED_ORIGINS`; a deploy token → GitHub secret `FLY_API_TOKEN`.
+4. **Vercel env** (Production and Preview): the vars above; generate `COOKIE_SECRET`, `STORAGE_SIGNING_SECRET` and `REALTIME_JWT_SECRET`. `NEXT_PUBLIC_COLLAB_WS_URL=wss://sketchdoc-realtime.fly.dev`.
 5. **Local:** create the `ihatedraw_test` and `ihatedraw_e2e` databases, plus a root `.env.e2e` with `E2E_DATABASE_URL`. Restart `next dev` on :3000 after each schema merge.

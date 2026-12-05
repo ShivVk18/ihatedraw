@@ -61,7 +61,7 @@ export const Composer = React.forwardRef<HTMLTextAreaElement, ComposerProps>(fun
     value,
     onChange,
     onSubmit,
-    placeholder = "Ask Outpost to organise, explain or draw…",
+    placeholder = "Ask SketchDoc to organise, explain or draw…",
     mentions = [],
     onRemoveMention,
     models,
@@ -72,7 +72,7 @@ export const Composer = React.forwardRef<HTMLTextAreaElement, ComposerProps>(fun
     extra,
     size = "md",
     className,
-    inputLabel = "Ask Outpost",
+    inputLabel = "Ask SketchDoc",
   },
   ref,
 ) {

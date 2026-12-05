@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LabelsProvider } from "@outpost/ui/labels";
+import { LabelsProvider } from "@sketchdoc/ui/labels";
 import { useMode, useProfile } from "@/features/profile/store";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
@@ -43,7 +43,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     void useProfile.getState().load();
   }, []);
 
-  // First run: ask what Outpost is for. Boards opened from a link are never interrupted.
+  // First run: ask what SketchDoc is for. Boards opened from a link are never interrupted.
   useEffect(() => {
     if (profileStatus === "ready" && !onboarded && !inEditor && pathname !== "/welcome") router.replace("/welcome");
   }, [profileStatus, onboarded, inEditor, pathname, router]);

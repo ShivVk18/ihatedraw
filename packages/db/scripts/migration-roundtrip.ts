@@ -9,7 +9,7 @@
  *     apply k again → snapshot must equal B
  *
  * Migrations are applied as raw SQL, like `prisma migrate deploy` does.
- * Usage: pnpm --filter @outpost/db db:roundtrip   (TEST_DATABASE_URL, or DATABASE_URL from the root .env.test)
+ * Usage: pnpm --filter @sketchdoc/db db:roundtrip   (TEST_DATABASE_URL, or DATABASE_URL from the root .env.test)
  */
 import { resolve } from "node:path";
 import {

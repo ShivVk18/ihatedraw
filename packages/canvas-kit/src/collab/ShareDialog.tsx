@@ -9,11 +9,11 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@outpost/ui/components/dialog";
-import { Button } from "@outpost/ui/components/button";
-import { Input } from "@outpost/ui/components/input";
-import type { ShareRole, ShareSettingsDTO } from "@outpost/core/contracts";
-import { cn } from "@outpost/ui/lib/utils";
+} from "@sketchdoc/ui/components/dialog";
+import { Button } from "@sketchdoc/ui/components/button";
+import { Input } from "@sketchdoc/ui/components/input";
+import type { ShareRole, ShareSettingsDTO } from "@sketchdoc/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
 
 export interface ShareDialogProps {
   open: boolean;

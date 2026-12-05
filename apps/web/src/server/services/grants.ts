@@ -1,5 +1,5 @@
 import "server-only";
-import { isGrantValid } from "@outpost/db/repos";
+import { isGrantValid } from "@sketchdoc/db/repos";
 import { db } from "@/server/db";
 import { forbidden, notFound } from "@/server/errors";
 import type { BoardMetaDTO, BoardRole, SharedBoardDTO } from "@/server/contracts-local";

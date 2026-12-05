@@ -1,6 +1,6 @@
 import { diagramElements, expect, sampleElements, seedProfile, test } from "./fixtures";
 
-test("no handwriting and the Outpost type and canvas", async ({ page, boards }) => {
+test("no handwriting and the SketchDoc type and canvas", async ({ page, boards }) => {
   const id = await boards.create("Look", sampleElements());
   await page.goto(`/d/${id}`);
   await expect(page.getByText("Needs sunlight and water").first()).toBeVisible();

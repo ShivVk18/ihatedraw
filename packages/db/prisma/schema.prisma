@@ -14,7 +14,7 @@ model User {
   name           String
   /// Display name of the user's workspace (shown in the sidebar switcher).
   workspaceName  String       @default("My Workspace")
-  /// Onboarding profile. Values are validated by @outpost/core/profile (ADR-013);
+  /// Onboarding profile. Values are validated by @sketchdoc/core/profile (ADR-013);
   /// stored as text so a new enum value needs no migration.
   displayName    String?
   useCase        String?
@@ -87,7 +87,7 @@ model Drawing {
   thumbnailAsset   Asset?             @relation("DrawingThumbnail", fields: [thumbnailAssetId], references: [id], onDelete: SetNull)
   assets           Asset[]            @relation("DrawingAssets")
   isFavorite       Boolean            @default(false)
-  /// Board mode, field and language (§3). Mode values: @outpost/core BOARD_MODES.
+  /// Board mode, field and language (§3). Mode values: @sketchdoc/core BOARD_MODES.
   mode             String             @default("personal")
   field            String?
   language         String             @default("en")

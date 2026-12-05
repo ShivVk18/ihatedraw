@@ -1,4 +1,4 @@
-import type { Activity, Drawing, Folder } from "@outpost/db/client";
+import type { Activity, Drawing, Folder } from "@sketchdoc/db/client";
 import {
   FOLDER_COLORS,
   FOLDER_ICONS,
@@ -10,7 +10,7 @@ import {
   type DrawingDTO,
   type FolderDTO,
   type SceneData,
-} from "@outpost/core/contracts";
+} from "@sketchdoc/core/contracts";
 
 import type { BoardMetaDTO, BoardMode, Language } from "@/server/contracts-local";
 import { BOARD_MODES, LANGUAGES } from "@/server/contracts-local";

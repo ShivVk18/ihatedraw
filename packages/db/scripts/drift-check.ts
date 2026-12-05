@@ -1,7 +1,7 @@
 /**
  * Fails if prisma/schema.prisma and the migrations disagree: applies every
  * migration to the throwaway test database, then diffs it against the schema.
- * Usage: pnpm --filter @outpost/db db:drift   (TEST_DATABASE_URL, or the root .env.test)
+ * Usage: pnpm --filter @sketchdoc/db db:drift   (TEST_DATABASE_URL, or the root .env.test)
  */
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";

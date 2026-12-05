@@ -1,5 +1,5 @@
 /**
- * Idempotent seed (fixed ids, upserts): `pnpm --filter @outpost/db db:seed`.
+ * Idempotent seed (fixed ids, upserts): `pnpm --filter @sketchdoc/db db:seed`.
  * - "Demo" device user (profile: study, Biology, college, en) with 2 folders and 3 boards
  *   across fields (Krebs cycle, bakery SWOT, URL shortener) and one image.
  * - The Krebs board is SHARED (SEED.shareToken); a second "guest" device holds an EDITOR grant.
@@ -8,7 +8,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
-import { createBlobStoreFromEnv, storageKeys } from "@outpost/storage";
+import { createBlobStoreFromEnv, storageKeys } from "@sketchdoc/storage";
 import { createDb } from "../src/index";
 import type { Prisma } from "../src/generated/prisma/client";
 import { SEED } from "../src/testing/seed-ids";

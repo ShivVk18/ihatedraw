@@ -40,10 +40,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@outpost/ui/components/context-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
-import { cn } from "@outpost/ui/lib/utils";
+} from "@sketchdoc/ui/components/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "@sketchdoc/ui/components/context-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { byName } from "../tree";
@@ -189,7 +189,7 @@ function WorkspaceSwitcher({ collapsed }: { collapsed: boolean }) {
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-display text-[13.5px] leading-4 font-semibold tracking-[-0.01em]">{name}</span>
-                <span className="block truncate text-[11px] leading-4 text-muted-foreground">Outpost</span>
+                <span className="block truncate text-[11px] leading-4 text-muted-foreground">SketchDoc</span>
               </span>
               <ChevronsUpDown className="size-3.5 shrink-0 text-ink-4" />
             </>

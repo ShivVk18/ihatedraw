@@ -1,5 +1,5 @@
-import type { CanvasTone } from "@outpost/core/canvas-theme";
-import type { DiagramKind } from "@outpost/core/diagram";
+import type { CanvasTone } from "@sketchdoc/core/canvas-theme";
+import type { DiagramKind } from "@sketchdoc/core/diagram";
 import type { CardShape } from "./types";
 
 /**

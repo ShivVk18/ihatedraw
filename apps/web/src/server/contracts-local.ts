@@ -1,6 +1,6 @@
-/** Re-exports of @outpost/core (Agent A). Kept so existing imports stay unchanged; import from core in new code. */
-export { BOARD_MODES, BOARD_ROLES, DEFAULT_USER_PROFILE, LANGUAGES, LEVELS, SHARE_ROLES, UPLOAD_PURPOSES, USE_CASES, USE_CASE_TO_MODE, boardModeSchema, boardRoleSchema, createUploadSchema, joinBoardSchema, languageSchema, levelSchema, modeForUseCase, realtimeTokenRequestSchema, shareRoleSchema, type BoardRole, type CreateUploadInput, type RealtimeTokenDTO, type RealtimeTokenRequest, type ShareRole, type UploadCompleteDTO, type UploadPurpose, type UploadTicketDTO, updateBoardContextSchema, updateShareSchema, updateUserProfileSchema, uploadPurposeSchema, useCaseSchema, userProfileSchema } from "@outpost/core/contracts";
-export { DISPLAY_NAME_MAX, FIELD_MAX, type BoardMode, type Language, type MeDTO, type UpdateUserProfileInput, type UseCase, type UserLevel, type UserProfile, type UserProfileDTO } from "@outpost/core/profile";
+/** Re-exports of @sketchdoc/core (Agent A). Kept so existing imports stay unchanged; import from core in new code. */
+export { BOARD_MODES, BOARD_ROLES, DEFAULT_USER_PROFILE, LANGUAGES, LEVELS, SHARE_ROLES, UPLOAD_PURPOSES, USE_CASES, USE_CASE_TO_MODE, boardModeSchema, boardRoleSchema, createUploadSchema, joinBoardSchema, languageSchema, levelSchema, modeForUseCase, realtimeTokenRequestSchema, shareRoleSchema, type BoardRole, type CreateUploadInput, type RealtimeTokenDTO, type RealtimeTokenRequest, type ShareRole, type UploadCompleteDTO, type UploadPurpose, type UploadTicketDTO, updateBoardContextSchema, updateShareSchema, updateUserProfileSchema, uploadPurposeSchema, useCaseSchema, userProfileSchema } from "@sketchdoc/core/contracts";
+export { DISPLAY_NAME_MAX, FIELD_MAX, type BoardMode, type Language, type MeDTO, type UpdateUserProfileInput, type UseCase, type UserLevel, type UserProfile, type UserProfileDTO } from "@sketchdoc/core/profile";
 
 /* ---- C-side helpers built on core (not shared contracts) ---------------- */
 import {
@@ -15,9 +15,9 @@ import {
   type DrawingMetaDTO,
   type ShareSettingsDTO,
   type WorkspaceSnapshotDTO,
-} from "@outpost/core/contracts";
-import type { BoardMode, Language } from "@outpost/core/profile";
-import type { BoardRole, ShareRole, UploadPurpose } from "@outpost/core/contracts";
+} from "@sketchdoc/core/contracts";
+import type { BoardMode, Language } from "@sketchdoc/core/profile";
+import type { BoardRole, ShareRole, UploadPurpose } from "@sketchdoc/core/contracts";
 
 export const UPLOAD_LIMITS: Record<UploadPurpose, { maxBytes: number; mime: readonly string[] }> = {
   "board-file": { maxBytes: MAX_FILE_BYTES, mime: ALLOWED_FILE_MIME_TYPES },

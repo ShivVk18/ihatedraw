@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/ai",
+  "name": "@sketchdoc/ai",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,15 +15,15 @@
     "dump:svg": "vitest run --config scripts/vitest.scripts.config.mts scripts/dump-svg.run.ts"
   },
   "dependencies": {
-    "@outpost/core": "workspace:*",
+    "@sketchdoc/core": "workspace:*",
     "elkjs": "^0.12.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@outpost/canvas-kit": "workspace:*",
+    "@sketchdoc/canvas-kit": "workspace:*",
     "@types/node": "^20",
     "vitest": "5.1.1",
-    "@outpost/config": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
     "eslint": "^9",
     "typescript": "^5"
   }

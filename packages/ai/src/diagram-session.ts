@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import type { AICursorState, ConstructionStatus } from "./construction-controller";
 import type { AIConstructionPreferences } from "./config";
 import type { RenderedDiagram } from "./render";

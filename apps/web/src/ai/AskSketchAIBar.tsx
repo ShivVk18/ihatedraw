@@ -2,13 +2,13 @@
 
 import { useCallback, useRef, useState } from "react";
 import { Check, Mic, MicOff, RotateCcw, X } from "lucide-react";
-import { Composer, prettyModelName, type ComposerMention } from "@outpost/ui/components/composer";
-import { cn } from "@outpost/ui/lib/utils";
-import type { CommandExecutionResult } from "@outpost/ai/commands/executor";
+import { Composer, prettyModelName, type ComposerMention } from "@sketchdoc/ui/components/composer";
+import { cn } from "@sketchdoc/ui/lib/utils";
+import type { CommandExecutionResult } from "@sketchdoc/ai/commands/executor";
 import { AI_PROVIDERS, useBYOKStore } from "./key-store";
-import type { CanvasCommand } from "@outpost/ai/commands/schema";
-import type { AIGenerationMode } from "@outpost/ai/schema";
-import { useLabels } from "@outpost/ui/labels";
+import type { CanvasCommand } from "@sketchdoc/ai/commands/schema";
+import type { AIGenerationMode } from "@sketchdoc/ai/schema";
+import { useLabels } from "@sketchdoc/ui/labels";
 
 export interface AskSketchAIBarProps {
   hasSelection: boolean;

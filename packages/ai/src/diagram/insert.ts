@@ -7,8 +7,8 @@
  *
  * All canvas access goes through DiagramCanvasPort (ADR-011).
  */
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import type { DiagramCanvasPort } from "@outpost/core/canvas-port";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import type { DiagramCanvasPort } from "@sketchdoc/core/canvas-port";
 import type { RenderedDiagram, RenderStep } from "./render";
 
 export const DIAGRAM_STEP_MS = 80;

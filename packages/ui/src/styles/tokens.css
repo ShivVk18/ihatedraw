@@ -1,5 +1,5 @@
 /* ============================================================================
- * Outpost design tokens (§4). The single source of colour, depth and pattern
+ * SketchDoc design tokens (§4). The single source of colour, depth and pattern
  * values. Names follow §4 verbatim; `--hover` is the neutral hover/focus wash
  * that shadcn components use (shadcn's own `--accent` meaning, renamed so that
  * `--accent` can be the blue accent). Mirrored in `../tokens.ts`; a unit test

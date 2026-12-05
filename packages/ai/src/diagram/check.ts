@@ -4,7 +4,7 @@
  * their bound element, no segment through another card, no merged
  * endpoints, readable size. Used by tests and by the eval script.
  */
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 import { CARD } from "./measure";
 import { inside, overlaps, segmentHitsBox, segmentsOf } from "./geometry";
 import type { Box, DiagramGraph, Point } from "./types";

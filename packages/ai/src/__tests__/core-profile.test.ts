@@ -1,5 +1,5 @@
 /**
- * Tests for @outpost/core profile, context and contract schemas. They live in
+ * Tests for @sketchdoc/core profile, context and contract schemas. They live in
  * the ai package because core has no test runner of its own yet.
  */
 import { describe, expect, it } from "vitest";
@@ -11,8 +11,8 @@ import {
   modeForUseCase,
   updateUserProfileSchema,
   userProfileSchema,
-} from "@outpost/core/profile";
-import { DEFAULT_AGENT_CONTEXT, agentContextSchema, buildAgentContext } from "@outpost/core/context";
+} from "@sketchdoc/core/profile";
+import { DEFAULT_AGENT_CONTEXT, agentContextSchema, buildAgentContext } from "@sketchdoc/core/context";
 import {
   boardRoleSchema,
   createUploadSchema,
@@ -21,9 +21,9 @@ import {
   updateDrawingSchema,
   updateShareSchema,
   upsertBoardMemberSchema,
-} from "@outpost/core/contracts";
-import { agentRunIdOf, createDefaultAppState, isAgentElement } from "@outpost/core/canvas-types";
-import { CANVAS_TONES, DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+} from "@sketchdoc/core/contracts";
+import { agentRunIdOf, createDefaultAppState, isAgentElement } from "@sketchdoc/core/canvas-types";
+import { CANVAS_TONES, DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 
 describe("profile", () => {
   it("maps every use case to a board mode", () => {

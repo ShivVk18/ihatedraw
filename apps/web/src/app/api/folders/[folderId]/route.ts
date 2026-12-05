@@ -1,6 +1,6 @@
 import { handler, json, parseJson } from "@/server/http";
 import { deleteFolder, updateFolder } from "@/server/services/folders";
-import { updateFolderSchema } from "@outpost/core/contracts";
+import { updateFolderSchema } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/folders/[folderId]">;
 

@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/realtime",
+  "name": "@sketchdoc/realtime",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,14 +12,14 @@
   },
   "dependencies": {
     "@hocuspocus/server": "^4.9.0",
-    "@outpost/db": "workspace:*",
+    "@sketchdoc/db": "workspace:*",
     "dotenv": "^18.0.10",
     "jose": "^6.2.19",
     "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@hocuspocus/provider": "^4.9.0",
-    "@outpost/config": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
     "@types/node": "^20",
     "eslint": "^9",
     "typescript": "^5",

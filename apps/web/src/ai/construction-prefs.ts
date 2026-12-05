@@ -1,5 +1,5 @@
 import { getPreference, setPreference } from "@/local/persistence";
-import { DEFAULT_CONSTRUCTION_PREFS, type AIConstructionPreferences } from "@outpost/ai/config";
+import { DEFAULT_CONSTRUCTION_PREFS, type AIConstructionPreferences } from "@sketchdoc/ai/config";
 
 export {
   DEFAULT_CONSTRUCTION_PREFS,
@@ -7,7 +7,7 @@ export {
   type AIConstructionPreferences,
   type ConstructionSpeed,
   type ConstructionStyle,
-} from "@outpost/ai/config";
+} from "@sketchdoc/ai/config";
 
 const PREF_KEY = "ai_construction_prefs";
 

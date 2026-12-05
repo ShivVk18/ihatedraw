@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { Toaster } from "@outpost/ui/components/sonner";
-import { TooltipProvider } from "@outpost/ui/components/tooltip";
+import { Toaster } from "@sketchdoc/ui/components/sonner";
+import { TooltipProvider } from "@sketchdoc/ui/components/tooltip";
 import { WorkspaceProvider } from "@/workspace/components/WorkspaceProvider";
 import "./globals.css";
-import { themeColor } from "@outpost/ui/tokens";
+import { themeColor } from "@sketchdoc/ui/tokens";
 
 /** Primary UI font. */
 const interTight = Inter_Tight({
@@ -30,8 +30,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Outpost", template: "%s · Outpost" },
-  description: "Dump your thoughts. Outpost makes them clear.",
+  title: { default: "SketchDoc", template: "%s · SketchDoc" },
+  description: "Dump your thoughts. SketchDoc makes them clear.",
 };
 
 export const viewport: Viewport = {

@@ -1,7 +1,7 @@
 import { AppError } from "@/server/errors";
 import { handler, noContent, parseParam, readBinary, redirectToSigned } from "@/server/http";
 import { getDrawingFileUrl, putDrawingFile } from "@/server/services/drawings";
-import { ALLOWED_FILE_MIME_TYPES, MAX_FILE_BYTES, fileIdSchema } from "@outpost/core/contracts";
+import { ALLOWED_FILE_MIME_TYPES, MAX_FILE_BYTES, fileIdSchema } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/files/[fileId]">;
 

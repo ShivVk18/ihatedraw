@@ -16,17 +16,17 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { Button } from "@outpost/ui/components/button";
+import { Button } from "@sketchdoc/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
-import { NAME_MAX, DESCRIPTION_MAX } from "@outpost/core/contracts";
-import { cn } from "@outpost/ui/lib/utils";
+} from "@sketchdoc/ui/components/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
+import { NAME_MAX, DESCRIPTION_MAX } from "@sketchdoc/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useUi, type GalleryView } from "../ui-store";
 import { childFolders, countLabel, drawingsIn, folderSummary, sortDrawings, sortFolders, type SortKey } from "../tree";

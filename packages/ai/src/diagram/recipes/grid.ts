@@ -5,8 +5,8 @@
  * - journey: one column per stage, rows by role (touchpoint, action,
  *   thought, pain point, opportunity), aligned across stages.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { bottom, right } from "../geometry";
 import { GROUP_PAD, groupLabelBox, makeCard, type RecipeOutput } from "../layout-common";
 import { textBox } from "../measure";

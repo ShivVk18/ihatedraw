@@ -34,7 +34,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
-import { Button } from "@outpost/ui/components/button";
+import { Button } from "@sketchdoc/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +43,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
   DropdownMenuTrigger,
-} from "@outpost/ui/components/dropdown-menu";
+} from "@sketchdoc/ui/components/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -53,27 +53,27 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@outpost/ui/components/alert-dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
-import { SegmentedControl } from "@outpost/ui/components/segmented-control";
-import { StatusChip } from "@outpost/ui/components/status-chip";
-import { Avatar } from "@outpost/ui/components/agent-pill";
-import { cn } from "@outpost/ui/lib/utils";
+} from "@sketchdoc/ui/components/alert-dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
+import { SegmentedControl } from "@sketchdoc/ui/components/segmented-control";
+import { StatusChip } from "@sketchdoc/ui/components/status-chip";
+import { Avatar } from "@sketchdoc/ui/components/agent-pill";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { ApiError, api, type BoardRole } from "@/lib/api-client";
 import { notify, notifyError } from "@/lib/notifications";
-import { NAME_MAX, type DrawingDTO } from "@outpost/core/contracts";
-import type { BinaryFileData } from "@outpost/core/canvas-types";
+import { NAME_MAX, type DrawingDTO } from "@sketchdoc/core/contracts";
+import type { BinaryFileData } from "@sketchdoc/core/canvas-types";
 import { DrawingEditor, type BoardView, type CanvasMode, type DrawingEditorHandle } from "@/drawing/DrawingEditor";
-import { ShareDialog } from "@outpost/canvas-kit/collab/ShareDialog";
+import { ShareDialog } from "@sketchdoc/canvas-kit/collab/ShareDialog";
 import { loadFiles } from "@/drawing/files";
 import type { SaveStatus } from "@/drawing/save-queue";
 import { getLocalDrawing, saveLocalDrawing } from "@/local/persistence";
-import type { AwarenessPeer } from "@outpost/canvas-kit/collab/yjs-room";
+import type { AwarenessPeer } from "@sketchdoc/canvas-kit/collab/yjs-room";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { folderHref, useWorkspaceActions } from "../actions";
 import { EmptyArt, EmptyState, Kbd, LogoTile, relativeTime } from "../components/primitives";
-import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@outpost/ui/labels";
+import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@sketchdoc/ui/labels";
 import { resolveMode, useProfile } from "@/features/profile/store";
 
 /** sessionStorage key prefix for a prompt handed over from the Home composer. */
@@ -347,7 +347,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
   const folderName = useWorkspace((s) => (folderId ? s.folders[folderId]?.name : undefined));
 
   useEffect(() => {
-    if (title) document.title = `${title} · Outpost`;
+    if (title) document.title = `${title} · SketchDoc`;
   }, [title]);
 
   const doExport = async (format: "png" | "svg" | "json") => {
@@ -388,7 +388,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
               </TooltipTrigger>
               <TooltipContent>Back to {folderId ? "folder" : "workspace"}</TooltipContent>
             </Tooltip>
-            <Link href="/" aria-label="Outpost home" className="shrink-0 rounded-[12px] max-sm:hidden">
+            <Link href="/" aria-label="SketchDoc home" className="shrink-0 rounded-[12px] max-sm:hidden">
               <LogoTile withWordmark={false} className="lg:hidden" />
               <LogoTile className="max-lg:hidden" />
             </Link>

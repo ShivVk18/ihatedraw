@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Clock, Plus, RotateCcw, X } from "lucide-react";
-import type { SceneData } from "@outpost/core/contracts";
+import type { SceneData } from "@sketchdoc/core/contracts";
 import { createLocalSnapshot, listLocalSnapshots } from "@/local/persistence";
 import type { LocalSnapshotRecord } from "@/local/db";
-import { Button } from "@outpost/ui/components/button";
-import { ScrollArea } from "@outpost/ui/components/scroll-area";
+import { Button } from "@sketchdoc/ui/components/button";
+import { ScrollArea } from "@sketchdoc/ui/components/scroll-area";
 import { notify, notifyError } from "@/lib/notifications";
 
 export interface VisualHistoryDrawerProps {

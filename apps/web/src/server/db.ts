@@ -1,3 +1,3 @@
 import "server-only";
 
-export { db } from "@outpost/db";
+export { db } from "@sketchdoc/db";

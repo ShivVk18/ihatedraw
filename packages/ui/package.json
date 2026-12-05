@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/ui",
+  "name": "@sketchdoc/ui",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@outpost/core": "workspace:*",
+    "@sketchdoc/core": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cmdk": "^1.1.1",
     "cn": "^0.5.2",
@@ -36,7 +36,7 @@
     "react-dom": "19.3.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@outpost/config": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
     "eslint": "^9",
     "typescript": "^5",
     "vitest": "5.1.1",

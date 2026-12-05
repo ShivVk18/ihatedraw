@@ -1,5 +1,5 @@
-import { agentContextSchema, type AgentContextInput } from "@outpost/core/context";
-import type { Diagram, DiagramKind } from "@outpost/core/diagram";
+import { agentContextSchema, type AgentContextInput } from "@sketchdoc/core/context";
+import type { Diagram, DiagramKind } from "@sketchdoc/core/diagram";
 import { DIAGRAM_SYSTEM_PROMPT, buildDiagramUserMessage, buildRepairMessage, diagramResponseJsonSchema } from "./prompt";
 import { DiagramParseError, repairDiagram } from "./repair";
 import { DiagramGenerationError, type ModelTransport, type ModelTurn } from "./transport";

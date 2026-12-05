@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { SceneData } from "@outpost/core/contracts";
+import type { SceneData } from "@sketchdoc/core/contracts";
 
 export type DocumentVisibility = "PRIVATE" | "SHARED";
 
@@ -34,7 +34,7 @@ export interface LocalPreferenceRecord {
   value: unknown;
 }
 
-export class OutpostLocalDB extends Dexie {
+export class SketchDocLocalDB extends Dexie {
   drawings!: Table<LocalDrawingRecord, string>;
   snapshots!: Table<LocalSnapshotRecord, number>;
   pendingSync!: Table<PendingSyncRecord, string>;
@@ -52,7 +52,7 @@ export class OutpostLocalDB extends Dexie {
 }
 
 /** @deprecated alias kept for existing imports. */
-export type SketchAILocalDB = OutpostLocalDB;
+export type SketchAILocalDB = SketchDocLocalDB;
 
 /**
  * Local cache per device user (ADR-017): `outpost_local_<userId>`. The user id
@@ -63,7 +63,7 @@ const LEGACY_DB = "sketchai_local";
 const USER_KEY = "outpost:local-user";
 const dbName = (userId: string | null) => `outpost_local_${userId ?? "device"}`;
 
-let dbInstance: OutpostLocalDB | null = null;
+let dbInstance: SketchDocLocalDB | null = null;
 
 function cachedUserId(): string | null {
   try {
@@ -73,16 +73,16 @@ function cachedUserId(): string | null {
   }
 }
 
-export function getLocalDb(): OutpostLocalDB | null {
+export function getLocalDb(): SketchDocLocalDB | null {
   if (typeof indexedDB === "undefined") return null;
-  dbInstance ??= new OutpostLocalDB(dbName(cachedUserId()));
+  dbInstance ??= new SketchDocLocalDB(dbName(cachedUserId()));
   return dbInstance;
 }
 
 /** Copies every table of `sourceName` into `target`, then deletes the source database. */
-async function moveInto(target: OutpostLocalDB, sourceName: string): Promise<void> {
+async function moveInto(target: SketchDocLocalDB, sourceName: string): Promise<void> {
   if (!(await Dexie.exists(sourceName))) return;
-  const source = new OutpostLocalDB(sourceName);
+  const source = new SketchDocLocalDB(sourceName);
   try {
     await source.open();
     for (const table of ["drawings", "snapshots", "pendingSync", "preferences"] as const) {
@@ -116,7 +116,7 @@ export async function setLocalDbUser(userId: string): Promise<void> {
   let current = previous;
   if (!current || current.name !== name) {
     previous?.close();
-    current = new OutpostLocalDB(name);
+    current = new SketchDocLocalDB(name);
     dbInstance = current;
     if (previous) await moveInto(current, previous.name).catch(() => undefined);
     await moveInto(current, dbName(null)).catch(() => undefined);

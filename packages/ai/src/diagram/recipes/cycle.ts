@@ -3,8 +3,8 @@
  * name in the centre. Inputs, outputs and enzymes sit outside their step on
  * the same ray, linked by short straight arrows.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { overlaps, straightEdge } from "../geometry";
 import { edgeId, makeCard, placeEdgeLabels, type RecipeOutput } from "../layout-common";
 import { measureLineWidth, wrapTextLines } from "../../text-measure";

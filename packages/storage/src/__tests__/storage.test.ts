@@ -8,7 +8,7 @@ describe("FileSystemBlobStore", () => {
   let dir: string;
   let store: FileSystemBlobStore;
   beforeAll(async () => {
-    dir = await mkdtemp(join(tmpdir(), "outpost-storage-"));
+    dir = await mkdtemp(join(tmpdir(), "sketchdoc-storage-"));
     store = new FileSystemBlobStore(dir, "secret");
   });
   afterAll(() => rm(dir, { recursive: true, force: true }));
@@ -48,12 +48,12 @@ describe("FileSystemBlobStore", () => {
 });
 
 describe("R2BlobStore presigning (offline)", () => {
-  const store = new R2BlobStore({ accountId: "acc", accessKeyId: "AKID", secretAccessKey: "SECRET", bucket: "outpost-test" });
+  const store = new R2BlobStore({ accountId: "acc", accessKeyId: "AKID", secretAccessKey: "SECRET", bucket: "sketchdoc-test" });
 
   it("presigns a PUT that binds content type and length", async () => {
     const put = await store.signPut("drawings/d1/files/f1", { contentType: "image/png", contentLength: 10, expiresIn: 60 });
     const url = new URL(put.url);
-    expect(url.host).toBe("outpost-test.acc.r2.cloudflarestorage.com");
+    expect(url.host).toBe("sketchdoc-test.acc.r2.cloudflarestorage.com");
     expect(url.pathname).toBe("/drawings/d1/files/f1");
     expect(url.searchParams.get("X-Amz-Expires")).toBe("60");
     const signed = url.searchParams.get("X-Amz-SignedHeaders")!.split(";");

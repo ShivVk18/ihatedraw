@@ -90,7 +90,7 @@ describe("share grants", () => {
     const res = await call(rtToken.POST, { device: guest, json: { drawingId: boardId } });
     const body = await jsonOf<{ token: string; documentName: string; role: string }>(res);
     expect(body).toMatchObject({ documentName: `board:${boardId}`, role: "EDITOR" });
-    const { payload } = await jwtVerify(body.token, new TextEncoder().encode("int-test-realtime-secret"), { audience: "outpost-realtime" });
+    const { payload } = await jwtVerify(body.token, new TextEncoder().encode("int-test-realtime-secret"), { audience: "sketchdoc-realtime" });
     expect(payload).toMatchObject({ sub: guest.userId, bid: boardId, role: "EDITOR" });
     expect((await call(rtToken.POST, { device: stranger, json: { drawingId: boardId } })).status).toBe(404);
   });

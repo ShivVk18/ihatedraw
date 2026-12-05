@@ -1,5 +1,5 @@
 import "server-only";
-import { resolveBoardRole, roleAtLeast } from "@outpost/db/repos";
+import { resolveBoardRole, roleAtLeast } from "@sketchdoc/db/repos";
 import { db } from "@/server/db";
 import { forbidden, notFound } from "@/server/errors";
 import type { BoardRole } from "@/server/contracts-local";

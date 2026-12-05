@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/db",
+  "name": "@sketchdoc/db",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -32,8 +32,8 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
-    "@outpost/config": "workspace:*",
-    "@outpost/storage": "workspace:*",
+    "@sketchdoc/config": "workspace:*",
+    "@sketchdoc/storage": "workspace:*",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "dotenv": "^18.0.10",

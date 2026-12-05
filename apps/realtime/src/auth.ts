@@ -20,7 +20,7 @@ const DEV_REALTIME_SECRET = "outpost-dev-realtime-secret";
 
 export function realtimeSecret(env: NodeJS.ProcessEnv = process.env): Uint8Array {
   const v = env.REALTIME_JWT_SECRET;
-  if (!v && env.NODE_ENV === "production" && env.OUTPOST_ALLOW_DEV_SECRETS !== "1") {
+  if (!v && env.NODE_ENV === "production" && env.SKETCHDOC_ALLOW_DEV_SECRETS !== "1") {
     throw new Error("REALTIME_JWT_SECRET is not set");
   }
   return new TextEncoder().encode(v || DEV_REALTIME_SECRET);
@@ -47,7 +47,7 @@ export async function authenticate(
   if (token.split(".").length === 3) {
     let payload;
     try {
-      ({ payload } = await jwtVerify(token, opts.secret, { algorithms: ["HS256"], audience: "outpost-realtime" }));
+      ({ payload } = await jwtVerify(token, opts.secret, { algorithms: ["HS256"], audience: "sketchdoc-realtime" }));
     } catch {
       throw new AuthError("Invalid or expired token");
     }

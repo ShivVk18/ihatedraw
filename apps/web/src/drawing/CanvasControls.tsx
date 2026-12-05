@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Grid3X3, LocateFixed, Map as MapIcon, Minus, Plus } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import type { GridStyle } from "./SketchCanvas";
-import { cn } from "@outpost/ui/lib/utils";
+import { cn } from "@sketchdoc/ui/lib/utils";
 
 export interface CanvasControlsProps {
   zoom: number;

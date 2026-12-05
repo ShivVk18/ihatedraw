@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DIAGRAM_KIND_SPECS } from "@outpost/core/diagram";
+import { DIAGRAM_KIND_SPECS } from "@sketchdoc/core/diagram";
 import { DiagramParseError, clampText, normalizeKind, repairDiagram } from "../repair";
 
 const n = (id: string, role: string, extra: Record<string, unknown> = {}) => ({ id, label: id.toUpperCase(), role, ...extra });

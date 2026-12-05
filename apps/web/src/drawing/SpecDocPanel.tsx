@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardCopy, ListChecks } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { deriveSpec, sectionIdFor, specToMarkdown, specToTickets, type SpecGroup, type SpecSection } from "./spec-doc";
-import { MonoLabel } from "@outpost/ui/components/mono-label";
-import { StatusChip } from "@outpost/ui/components/status-chip";
-import { AgentPill } from "@outpost/ui/components/agent-pill";
+import { MonoLabel } from "@sketchdoc/ui/components/mono-label";
+import { StatusChip } from "@sketchdoc/ui/components/status-chip";
+import { AgentPill } from "@sketchdoc/ui/components/agent-pill";
 import { notify, notifyError } from "@/lib/notifications";
-import { cn } from "@outpost/ui/lib/utils";
-import { useLabels } from "@outpost/ui/labels";
+import { cn } from "@sketchdoc/ui/lib/utils";
+import { useLabels } from "@sketchdoc/ui/labels";
 
 /* -------------------------------------------------------------- State */
 

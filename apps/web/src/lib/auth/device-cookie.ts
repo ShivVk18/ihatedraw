@@ -17,7 +17,7 @@ const DEV_COOKIE_SECRET = "outpost-dev-cookie-secret";
 function cookieSecret(): string {
   const v = process.env.COOKIE_SECRET;
   if (v) return v;
-  if (process.env.NODE_ENV === "production" && process.env.OUTPOST_ALLOW_DEV_SECRETS !== "1") {
+  if (process.env.NODE_ENV === "production" && process.env.SKETCHDOC_ALLOW_DEV_SECRETS !== "1") {
     throw new Error("COOKIE_SECRET is not set");
   }
   return DEV_COOKIE_SECRET;
@@ -60,7 +60,7 @@ export function parseCookies(header: string | null): Map<string, string> {
 }
 
 function cookieAttrs(maxAge: number): string {
-  const secure = process.env.NODE_ENV === "production" && process.env.OUTPOST_INSECURE_COOKIES !== "1" ? "; Secure" : "";
+  const secure = process.env.NODE_ENV === "production" && process.env.SKETCHDOC_INSECURE_COOKIES !== "1" ? "; Secure" : "";
   return `Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 

@@ -2,8 +2,8 @@ import "server-only";
 import crypto from "node:crypto";
 import { db } from "@/server/db";
 import { forbidden, notFound } from "@/server/errors";
-import type { DrawingCommentDTO, DrawingMemberDTO } from "@outpost/core/contracts";
-import type { CollaboratorRole, DocumentVisibility } from "@outpost/db/enums";
+import type { DrawingCommentDTO, DrawingMemberDTO } from "@sketchdoc/core/contracts";
+import type { CollaboratorRole, DocumentVisibility } from "@sketchdoc/db/enums";
 import type { ShareRole, ShareSettingsWithRoleDTO } from "@/server/contracts-local";
 import { requireDrawingAccess } from "./access";
 

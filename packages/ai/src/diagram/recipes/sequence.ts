@@ -3,8 +3,8 @@
  * messages top to bottom in order. Each message runs between two activation
  * bars (small rects on the lifelines), and its arrow binds to those bars.
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
 import { bottom, cx } from "../geometry";
 import { edgeId, makeCard, type RecipeOutput } from "../layout-common";
 import { measureEdgeLabel } from "../measure";

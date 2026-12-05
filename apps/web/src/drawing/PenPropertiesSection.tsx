@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "@outpost/ui/lib/utils";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import {
   PEN_MAX_WIDTH,
   PEN_MIN_WIDTH,

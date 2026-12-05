@@ -1,5 +1,5 @@
 {
-  "name": "@outpost/core",
+  "name": "@sketchdoc/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -14,5 +14,5 @@
   },
   "scripts": { "typecheck": "tsc --noEmit", "lint": "eslint" },
   "dependencies": { "zod": "4.6.7" },
-  "devDependencies": { "@outpost/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
+  "devDependencies": { "@sketchdoc/config": "workspace:*", "eslint": "^9", "typescript": "^5" }
 }

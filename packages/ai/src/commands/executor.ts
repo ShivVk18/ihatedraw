@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { computeBoundaryOrthogonalRoute, layoutAndRouteWithElk } from "../elk-layout";
 import type { AIEdge, AINode } from "../schema";
 import { canvasCommandSchema, type CanvasCommand, type TargetQuery } from "./schema";

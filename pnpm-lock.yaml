@@ -17,7 +17,7 @@ importers:
       '@hocuspocus/server':
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
-      '@outpost/db':
+      '@sketchdoc/db':
         specifier: workspace:*
         version: link:../../packages/db
       dotenv:
@@ -33,7 +33,7 @@ importers:
       '@hocuspocus/provider':
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../../packages/config
       '@types/node':
@@ -54,22 +54,22 @@ importers:
 
   apps/web:
     dependencies:
-      '@outpost/ai':
+      '@sketchdoc/ai':
         specifier: workspace:*
         version: link:../../packages/ai
-      '@outpost/canvas-kit':
+      '@sketchdoc/canvas-kit':
         specifier: workspace:*
         version: link:../../packages/canvas-kit
-      '@outpost/core':
+      '@sketchdoc/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@outpost/db':
+      '@sketchdoc/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@outpost/storage':
+      '@sketchdoc/storage':
         specifier: workspace:*
         version: link:../../packages/storage
-      '@outpost/ui':
+      '@sketchdoc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       dexie:
@@ -118,12 +118,12 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.65.1)
-      '@outpost/config':
-        specifier: workspace:*
-        version: link:../../packages/config
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
+      '@sketchdoc/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@tailwindcss/turbopack':
         specifier: 4.3.3
         version: 4.3.3
@@ -154,7 +154,7 @@ importers:
 
   packages/ai:
     dependencies:
-      '@outpost/core':
+      '@sketchdoc/core':
         specifier: workspace:*
         version: link:../core
       elkjs:
@@ -164,10 +164,10 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@outpost/canvas-kit':
+      '@sketchdoc/canvas-kit':
         specifier: workspace:*
         version: link:../canvas-kit
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -188,10 +188,10 @@ importers:
       '@hocuspocus/provider':
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
-      '@outpost/core':
+      '@sketchdoc/core':
         specifier: workspace:*
         version: link:../core
-      '@outpost/ui':
+      '@sketchdoc/ui':
         specifier: workspace:*
         version: link:../ui
       lucide-react:
@@ -207,7 +207,7 @@ importers:
         specifier: ^13.6.33
         version: 13.6.33
     devDependencies:
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
       '@types/react':
@@ -247,7 +247,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
       eslint:
@@ -269,10 +269,10 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
-      '@outpost/storage':
+      '@sketchdoc/storage':
         specifier: workspace:*
         version: link:../storage
       '@types/node':
@@ -309,7 +309,7 @@ importers:
         specifier: ^3.1184.0
         version: 3.1184.0
     devDependencies:
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -330,7 +330,7 @@ importers:
 
   packages/ui:
     dependencies:
-      '@outpost/core':
+      '@sketchdoc/core':
         specifier: workspace:*
         version: link:../core
       class-variance-authority:
@@ -355,7 +355,7 @@ importers:
         specifier: ^2.0.8
         version: 2.0.8(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
     devDependencies:
-      '@outpost/config':
+      '@sketchdoc/config':
         specifier: workspace:*
         version: link:../config
       '@types/node':
@@ -8010,7 +8010,7 @@ snapshots:
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0))
@@ -8044,7 +8044,7 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
@@ -8059,7 +8059,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.73.0(eslint@9.39.5(jiti@2.7.0))(typescript@5.9.3))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.0

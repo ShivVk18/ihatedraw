@@ -24,8 +24,8 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@outpost/ui/lib/utils";
-import type { FolderColor, FolderIcon } from "@outpost/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
+import type { FolderColor, FolderIcon } from "@sketchdoc/core/contracts";
 import { useWorkspace } from "../store";
 import { folderPath } from "../tree";
 import { folderHref, useWorkspaceActions } from "../actions";
@@ -61,7 +61,7 @@ export function LogoTile({ className, withWordmark = true }: { className?: strin
           <circle cx="5" cy="17.2" r="1.3" className="fill-white" />
         </svg>
       </span>
-      {withWordmark && <span className="text-[16px] font-semibold tracking-[-0.03em] text-ink">outpost</span>}
+      {withWordmark && <span className="text-[16px] font-semibold tracking-[-0.03em] text-ink">sketchdoc</span>}
     </span>
   );
 }

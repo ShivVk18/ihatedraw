@@ -1,6 +1,6 @@
 /**
  * The diagram data model (§7). The model decides WHAT is in a diagram; the
- * layout engine in @outpost/ai decides WHERE things go. No coordinates here.
+ * layout engine in @sketchdoc/ai decides WHERE things go. No coordinates here.
  *
  * `DIAGRAM_KIND_SPECS` is the single registry for kinds: the prompt, the
  * repair step and the model's response schema are all generated from it.

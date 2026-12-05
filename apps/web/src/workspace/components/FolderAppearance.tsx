@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ImagePlus, Pin, PinOff, Trash2, X } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { Button } from "@outpost/ui/components/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@outpost/ui/components/dialog";
-import { DESCRIPTION_MAX, FOLDER_COLORS, FOLDER_ICONS } from "@outpost/core/contracts";
-import { cn } from "@outpost/ui/lib/utils";
+import { Button } from "@sketchdoc/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@sketchdoc/ui/components/dialog";
+import { DESCRIPTION_MAX, FOLDER_COLORS, FOLDER_ICONS } from "@sketchdoc/core/contracts";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { countLabel, folderSummary } from "../tree";

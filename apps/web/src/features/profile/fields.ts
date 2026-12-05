@@ -1,4 +1,4 @@
-import type { BoardMode } from "@outpost/ui/labels";
+import type { BoardMode } from "@sketchdoc/ui/labels";
 import type { UseCase } from "./types";
 
 export interface Suggestion {

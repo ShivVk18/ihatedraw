@@ -6,7 +6,7 @@ test("top bar, view switch and doc panel labels (study)", async ({ page, boards 
   await page.goto(`/d/${id}`);
   const views = page.getByRole("group", { name: "Board view" });
   await expect(views.getByRole("button")).toHaveText(["Canvas", "Split", "Notes"]);
-  await expect(page.getByRole("link", { name: "Outpost home" }).or(page.getByRole("link", { name: /Back to/ })).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "SketchDoc home" }).or(page.getByRole("link", { name: /Back to/ })).first()).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "synced" })).toBeVisible();
   if (info.project.name === "desktop") await expect(page.getByRole("button", { name: "Export" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Share" })).toBeVisible();

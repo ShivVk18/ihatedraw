@@ -8,7 +8,7 @@
  */
 import { create } from "zustand";
 
-import { AI_PROVIDERS, type AIProviderId } from "@outpost/ai/config";
+import { AI_PROVIDERS, type AIProviderId } from "@sketchdoc/ai/config";
 
 export {
   AI_PROVIDERS,
@@ -19,7 +19,7 @@ export {
   type AIProviderId,
   type GenerationQualityMode,
   type ProviderPreset,
-} from "@outpost/ai/config";
+} from "@sketchdoc/ai/config";
 
 interface BYOKState {
   activeProvider: AIProviderId;

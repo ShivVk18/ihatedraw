@@ -1,5 +1,5 @@
 /**
- * @outpost/storage — blob storage behind one interface (§5). Server-only.
+ * @sketchdoc/storage — blob storage behind one interface (§5). Server-only.
  *   STORAGE_DRIVER=fs (default): local disk under STORAGE_DIR, signed URLs served by the web app.
  *   STORAGE_DRIVER=r2: Cloudflare R2 (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET).
  */
@@ -26,7 +26,7 @@ function required(name: string): string {
 export function localSigningSecret(): string {
   const v = process.env.STORAGE_SIGNING_SECRET;
   if (v) return v;
-  if (process.env.NODE_ENV === "production" && process.env.OUTPOST_ALLOW_DEV_SECRETS !== "1") {
+  if (process.env.NODE_ENV === "production" && process.env.SKETCHDOC_ALLOW_DEV_SECRETS !== "1") {
     throw new Error("STORAGE_SIGNING_SECRET is not set");
   }
   return DEV_SIGNING_SECRET;

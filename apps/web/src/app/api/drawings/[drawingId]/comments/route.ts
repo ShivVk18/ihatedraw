@@ -1,4 +1,4 @@
-import { createCommentSchema } from "@outpost/core/contracts";
+import { createCommentSchema } from "@sketchdoc/core/contracts";
 import { handler, json, parseJson } from "@/server/http";
 import { createComment, listComments } from "@/server/services/collaboration";
 

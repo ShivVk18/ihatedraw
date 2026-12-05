@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { Pin } from "lucide-react";
 import { useShallow } from "zustand/react/shallow";
-import { ContextMenu, ContextMenuTrigger } from "@outpost/ui/components/context-menu";
-import { cn } from "@outpost/ui/lib/utils";
+import { ContextMenu, ContextMenuTrigger } from "@sketchdoc/ui/components/context-menu";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useIsRenaming, useUi, type Surface } from "../ui-store";
 import { countLabel, folderSummary } from "../tree";

@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import type { AIProviderId } from "../config";
 import { canvasCommandSchema, type CanvasCommand } from "./schema";
 import { getElementDisplayLabel } from "./target-resolver";

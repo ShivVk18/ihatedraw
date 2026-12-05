@@ -9,7 +9,7 @@ import {
   type BinaryFiles,
   type CanvasElement,
   type SketchCanvasAPI,
-} from "@outpost/core/canvas-types";
+} from "@sketchdoc/core/canvas-types";
 import { createCanvasHandle, type CanvasHost } from "./handle-adapter";
 import type { AgentCursor, CanvasHandle, Viewport } from "./handle";
 import { unionBounds } from "./geometry";

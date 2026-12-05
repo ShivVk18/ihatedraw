@@ -1,5 +1,5 @@
 {
-  "extends": "@outpost/config/tsconfig/library.json",
+  "extends": "@sketchdoc/config/tsconfig/library.json",
   "include": ["src/**/*.ts", "src/**/*.tsx", "*.ts", "*.mts"],
   "exclude": ["node_modules"]
 }

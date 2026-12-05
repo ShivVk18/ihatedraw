@@ -1,5 +1,5 @@
 import "server-only";
-import type { Prisma } from "@outpost/db/client";
+import type { Prisma } from "@sketchdoc/db/client";
 import { db } from "@/server/db";
 import { notFound } from "@/server/errors";
 

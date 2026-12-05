@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { createDiagramId } from "./diagram-placement";
 import { layoutDiagramNodes } from "./compiler";
 import { resolveNodeColors, SKETCH_PALETTE } from "./design-tokens";

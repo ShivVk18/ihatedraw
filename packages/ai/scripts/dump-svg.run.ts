@@ -1,12 +1,12 @@
 /**
  * Writes an SVG of every fixture to packages/ai/.output/ for visual review:
- *   pnpm --filter @outpost/ai dump:svg
+ *   pnpm --filter @sketchdoc/ai dump:svg
  * A plain sketch of the graph (cards, groups, links, decorations), not the canvas renderer.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { it } from "vitest";
-import { DEFAULT_CANVAS_THEME as T } from "@outpost/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME as T } from "@sketchdoc/core/canvas-theme";
 import { checkGraph } from "../src/diagram/check";
 import { layoutDiagram } from "../src/diagram/layout";
 import { repairDiagram } from "../src/diagram/repair";

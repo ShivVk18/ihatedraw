@@ -3,7 +3,7 @@
  * context block at the top of the user turn carries mode, field, level and
  * language. Both are generated from DIAGRAM_KIND_SPECS.
  */
-import type { AgentContext, BoardMode, UserLevel } from "@outpost/core/context";
+import type { AgentContext, BoardMode, UserLevel } from "@sketchdoc/core/context";
 import {
   DIAGRAM_KINDS,
   DIAGRAM_KIND_SPECS,
@@ -12,7 +12,7 @@ import {
   QUESTION_ROLE,
   rolesForKind,
   type DiagramKind,
-} from "@outpost/core/diagram";
+} from "@sketchdoc/core/diagram";
 
 function kindCatalogue(): string {
   return DIAGRAM_KINDS.map((k) => {

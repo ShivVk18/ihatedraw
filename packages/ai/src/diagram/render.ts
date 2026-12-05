@@ -12,9 +12,9 @@
  * diagramId, role }` (ADR-017). Ids keep the `ai_` prefix for the current
  * canvas fade-in until B switches to `createdBy`.
  */
-import type { CanvasElement, PointBinding } from "@outpost/core/canvas-types";
-import type { CanvasTheme, CanvasTone, ToneColors } from "@outpost/core/canvas-theme";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+import type { CanvasElement, PointBinding } from "@sketchdoc/core/canvas-types";
+import type { CanvasTheme, CanvasTone, ToneColors } from "@sketchdoc/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 import { center } from "./geometry";
 import { CARD } from "./measure";
 import { toneForRole } from "./styles";

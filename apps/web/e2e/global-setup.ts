@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 export default function globalSetup() {
   if (process.env.E2E_SKIP_REASON) return;
   try {
-    execFileSync("pnpm", ["--filter", "@outpost/db", "db:e2e:reset"], {
+    execFileSync("pnpm", ["--filter", "@sketchdoc/db", "db:e2e:reset"], {
       cwd: resolve(__dirname, "../../.."),
       env: process.env,
       stdio: "pipe",

@@ -1,7 +1,7 @@
 import "server-only";
-import type { ActivityType, Prisma } from "@outpost/db/client";
+import type { ActivityType, Prisma } from "@sketchdoc/db/client";
 import { db } from "@/server/db";
-import type { ActivityDTO } from "@outpost/core/contracts";
+import type { ActivityDTO } from "@sketchdoc/core/contracts";
 import { toActivityDTO } from "./mappers";
 
 type Tx = Prisma.TransactionClient;

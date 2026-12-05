@@ -1,6 +1,6 @@
 import { handler, json, parseJson } from "@/server/http";
 import { saveScene } from "@/server/services/drawings";
-import { saveSceneSchema } from "@outpost/core/contracts";
+import { saveSceneSchema } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/scene">;
 

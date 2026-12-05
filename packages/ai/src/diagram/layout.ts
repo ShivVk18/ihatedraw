@@ -3,10 +3,10 @@
  * the caveat chip below it, bounds, origin, and placement beside existing
  * content. Pure geometry; no canvas access.
  */
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
-import type { Diagram, DiagramKind } from "@outpost/core/diagram";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
+import type { Diagram, DiagramKind } from "@sketchdoc/core/diagram";
 import { bottom, graphBounds, overlaps, right, translateGraph } from "./geometry";
 import type { Recipe, RecipeOutput } from "./layout-common";
 import { textBox } from "./measure";

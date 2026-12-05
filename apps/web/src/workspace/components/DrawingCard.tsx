@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { MoreHorizontal, Star } from "lucide-react";
-import { ContextMenu, ContextMenuTrigger } from "@outpost/ui/components/context-menu";
-import { DropdownMenu, DropdownMenuTrigger } from "@outpost/ui/components/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@outpost/ui/components/tooltip";
-import { cn } from "@outpost/ui/lib/utils";
+import { ContextMenu, ContextMenuTrigger } from "@sketchdoc/ui/components/context-menu";
+import { DropdownMenu, DropdownMenuTrigger } from "@sketchdoc/ui/components/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@sketchdoc/ui/components/tooltip";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { useWorkspace } from "../store";
 import { useIsRenaming, useUi, type ItemRef, type Surface } from "../ui-store";
 import { drawingHref, useWorkspaceActions } from "../actions";
@@ -13,8 +13,8 @@ import { dragSourceProps } from "../dnd";
 import { InlineRename } from "./InlineRename";
 import { ItemContextMenuContent, ItemDropdownContent, useItemKeyboard } from "./ItemMenu";
 import { FolderGlyph, absoluteTime, relativeTime } from "./primitives";
-import { StatusChip } from "@outpost/ui/components/status-chip";
-import { useLabels } from "@outpost/ui/labels";
+import { StatusChip } from "@sketchdoc/ui/components/status-chip";
+import { useLabels } from "@sketchdoc/ui/labels";
 
 /** Rendered preview of a drawing, or a quiet "blank sheet" when there is none yet. */
 export function Thumbnail({ url, className, padded = true }: { url: string | null; className?: string; padded?: boolean }) {

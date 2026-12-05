@@ -2,7 +2,7 @@
  * Signed uploads (C's contract): POST /api/uploads → PUT to the signed URL →
  * POST /api/uploads/:assetId/complete. The only upload path.
  */
-import type { UploadCompleteDTO, UploadPurpose, UploadTicketDTO } from "@outpost/core/contracts";
+import type { UploadCompleteDTO, UploadPurpose, UploadTicketDTO } from "@sketchdoc/core/contracts";
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);

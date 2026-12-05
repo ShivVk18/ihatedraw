@@ -13,9 +13,9 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@outpost/ui/components",
-    "utils": "@outpost/ui/lib/utils",
-    "ui": "@outpost/ui/components",
+    "components": "@sketchdoc/ui/components",
+    "utils": "@sketchdoc/ui/lib/utils",
+    "ui": "@sketchdoc/ui/components",
     "lib": "@/lib",
     "hooks": "@/hooks"
   },

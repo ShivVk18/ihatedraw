@@ -1,5 +1,5 @@
 {
-  "extends": "@outpost/config/tsconfig/nextjs.json",
+  "extends": "@sketchdoc/config/tsconfig/nextjs.json",
   "compilerOptions": {
     "paths": {
       "@/*": ["./src/*"]

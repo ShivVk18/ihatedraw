@@ -13,8 +13,8 @@ import {
   User,
   Users,
 } from "lucide-react";
-import { OptionCard } from "@outpost/ui/components/option-card";
-import { Stepper } from "@outpost/ui/components/stepper";
+import { OptionCard } from "@sketchdoc/ui/components/option-card";
+import { Stepper } from "@sketchdoc/ui/components/stepper";
 import { LogoTile } from "@/workspace/components/primitives";
 import { useProfile } from "@/features/profile/store";
 import { FIELD_SUGGESTIONS } from "@/features/profile/fields";
@@ -106,7 +106,7 @@ export function Onboarding() {
             <fieldset>
               <legend className="contents">
                 <h1 ref={headingRef} tabIndex={-1} className="type-page text-ink outline-none">
-                  What do you mostly use Outpost for?
+                  What do you mostly use SketchDoc for?
                 </h1>
               </legend>
               <p className="mt-2 text-[14px] text-ink-3">This sets your starting words and suggestions. You can change it any time.</p>
@@ -135,7 +135,7 @@ export function Onboarding() {
                   Which field?
                 </h1>
               </legend>
-              <p className="mt-2 text-[14px] text-ink-3">Outpost uses your field’s own words and diagrams.</p>
+              <p className="mt-2 text-[14px] text-ink-3">SketchDoc uses your field’s own words and diagrams.</p>
               <label className="mt-6 block">
                 <span className="sr-only">Your field</span>
                 <input
@@ -174,7 +174,7 @@ export function Onboarding() {
                   Where are you at?
                 </h1>
               </legend>
-              <p className="mt-2 text-[14px] text-ink-3">Outpost explains things at your level.</p>
+              <p className="mt-2 text-[14px] text-ink-3">SketchDoc explains things at your level.</p>
               <div className="mt-6 grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-3">
                 {LEVELS.map((l) => (
                   <OptionCard key={l.value} name="level" {...l} checked={level === l.value} onChange={(v) => setLevel(v as UserLevel)} />
@@ -190,7 +190,7 @@ export function Onboarding() {
                   Which language?
                 </h1>
               </legend>
-              <p className="mt-2 text-[14px] text-ink-3">This sets the menus. Outpost always answers in the language you write in.</p>
+              <p className="mt-2 text-[14px] text-ink-3">This sets the menus. SketchDoc always answers in the language you write in.</p>
               <div className="mt-6 grid grid-cols-1 gap-2.5 min-[480px]:grid-cols-2">
                 {LANGUAGES.map((l) => (
                   <OptionCard key={l.value} name="language" {...l} checked={language === l.value} onChange={(v) => setLanguage(v as Language)} />

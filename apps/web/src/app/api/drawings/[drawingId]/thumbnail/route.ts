@@ -1,7 +1,7 @@
 import { AppError } from "@/server/errors";
 import { handler, json, readBinary, redirectToSigned } from "@/server/http";
 import { getThumbnailUrl, putThumbnail } from "@/server/services/drawings";
-import { MAX_THUMBNAIL_BYTES } from "@outpost/core/contracts";
+import { MAX_THUMBNAIL_BYTES } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/thumbnail">;
 

@@ -1,6 +1,6 @@
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
-import type { Diagram, DiagramNode } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
+import type { Diagram, DiagramNode } from "@sketchdoc/core/diagram";
 import { distToSegment, overlaps, segmentsOf } from "./geometry";
 import { measureCard, measureEdgeLabel } from "./measure";
 import { shapeForRole, tagForRole } from "./styles";

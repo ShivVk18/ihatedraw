@@ -1,6 +1,6 @@
 import { handler, json, readBinary, redirectToSigned } from "@/server/http";
 import { getFolderCoverUrl, removeFolderCover, setFolderCover } from "@/server/services/folders";
-import { MAX_COVER_BYTES } from "@outpost/core/contracts";
+import { MAX_COVER_BYTES } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/folders/[folderId]/cover">;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { createMockCanvasHandle } from "../handle.mock";
 import { toDiagramPort } from "../diagram-port";
 import { intersects, unionBounds } from "../geometry";

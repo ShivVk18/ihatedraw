@@ -5,9 +5,9 @@
  * by ELK; labels are placed afterwards on the route.
  */
 import ELK from "elkjs/lib/elk.bundled.js";
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import type { Diagram } from "@outpost/core/diagram";
-import { DIAGRAM_KIND_SPECS } from "@outpost/core/diagram";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import type { Diagram } from "@sketchdoc/core/diagram";
+import { DIAGRAM_KIND_SPECS } from "@sketchdoc/core/diagram";
 import { groupLabelBox, GROUP_PAD, makeCard, placeEdgeLabels, separateEndpoints, edgeId, type RecipeOutput } from "../layout-common";
 import { roundBox, tidyPolyline, unionBox } from "../geometry";
 import { layoutDiagram as layoutColumns } from "../../layout";

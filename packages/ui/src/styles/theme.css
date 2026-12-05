@@ -1,5 +1,5 @@
 /* ============================================================================
- * Outpost theme: maps the tokens (tokens.css) onto Tailwind utilities, aliases
+ * SketchDoc theme: maps the tokens (tokens.css) onto Tailwind utilities, aliases
  * shadcn's semantic names onto them, and defines motion, base and type rules.
  * Import after tailwindcss and tokens.css.
  * ========================================================================= */

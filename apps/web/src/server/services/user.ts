@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
-import type { SettingsDTO } from "@outpost/core/contracts";
+import type { SettingsDTO } from "@sketchdoc/core/contracts";
 import {
   DEFAULT_USER_PROFILE,
   languageSchema,

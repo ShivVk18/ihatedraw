@@ -55,9 +55,9 @@ export function ProfileSettings() {
           className={control}
         />
       </Row>
-      <Row title="What you use Outpost for" description="Sets your starting words, headline and suggestions.">
+      <Row title="What you use SketchDoc for" description="Sets your starting words, headline and suggestions.">
         <select
-          aria-label="What you use Outpost for"
+          aria-label="What you use SketchDoc for"
           value={profile.useCase ?? ""}
           onChange={(e) => void update({ useCase: (e.target.value || null) as UseCase | null })}
           className={control}
@@ -70,7 +70,7 @@ export function ProfileSettings() {
           ))}
         </select>
       </Row>
-      <Row title="Field" description="Outpost uses your field’s words and diagrams.">
+      <Row title="Field" description="SketchDoc uses your field’s words and diagrams.">
         <input
           aria-label="Field"
           defaultValue={profile.field ?? ""}
@@ -80,7 +80,7 @@ export function ProfileSettings() {
           className={control}
         />
       </Row>
-      <Row title="Level" description="How Outpost explains things.">
+      <Row title="Level" description="How SketchDoc explains things.">
         <select
           aria-label="Level"
           value={profile.level ?? ""}
@@ -95,7 +95,7 @@ export function ProfileSettings() {
           ))}
         </select>
       </Row>
-      <Row title="Language" description="Outpost answers in the language you write in; this is the default.">
+      <Row title="Language" description="SketchDoc answers in the language you write in; this is the default.">
         <select aria-label="Language" value={profile.language} onChange={(e) => void update({ language: e.target.value as Language })} className={control}>
           {LANGS.map(([v, l]) => (
             <option key={v} value={v}>

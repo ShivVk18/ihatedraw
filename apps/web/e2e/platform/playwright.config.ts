@@ -4,8 +4,8 @@ import { config as loadDotenv } from "dotenv";
 
 /**
  * Agent C's platform e2e (ADR-015/016): web on :3600 against ihatedraw_e2e.
- *   pnpm --filter @outpost/web test:e2e:platform
- * globalSetup resets and seeds the e2e database (pnpm --filter @outpost/db db:e2e:reset).
+ *   pnpm --filter @sketchdoc/web test:e2e:platform
+ * globalSetup resets and seeds the e2e database (pnpm --filter @sketchdoc/db db:e2e:reset).
  */
 const repoRoot = resolve(__dirname, "../../../..");
 const storageDir = resolve(repoRoot, ".storage-e2e");

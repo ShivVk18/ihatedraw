@@ -18,7 +18,7 @@ import {
   type DiagramNode,
   type DiagramModelOutput,
   type EdgeStyle,
-} from "@outpost/core/diagram";
+} from "@sketchdoc/core/diagram";
 
 export class DiagramParseError extends Error {
   constructor(

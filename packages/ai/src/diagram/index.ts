@@ -1,5 +1,5 @@
 /**
- * @outpost/ai/diagram — the Wave 1 diagram engine (§7).
+ * @sketchdoc/ai/diagram — the Wave 1 diagram engine (§7).
  *
  *   const { diagram } = await generateDiagram(prompt, ctx, { transport: createGeminiTransport({ apiKey, model }) });
  *   const graph = placeDiagram(await layoutDiagram(diagram), port.getSceneElements(), port.getViewport());

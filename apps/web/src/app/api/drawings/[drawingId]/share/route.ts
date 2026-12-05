@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { upsertMemberSchema } from "@outpost/core/contracts";
+import { upsertMemberSchema } from "@sketchdoc/core/contracts";
 import { updateShareSchema } from "@/server/contracts-local";
 import { handler, json, parseJson } from "@/server/http";
 import {

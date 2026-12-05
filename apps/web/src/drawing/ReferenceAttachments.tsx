@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileText, Link2, Plus, Trash2 } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 
 export interface ObjectReference {
   id: string;

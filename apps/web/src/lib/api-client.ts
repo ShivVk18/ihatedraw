@@ -18,8 +18,8 @@ import type {
   SettingsDTO,
   TrashDTO,
   WorkspaceSnapshotDTO,
-} from "@outpost/core/contracts";
-import type { BoardRole, JoinBoardResultDTO, UploadCompleteDTO } from "@outpost/core/contracts";
+} from "@sketchdoc/core/contracts";
+import type { BoardRole, JoinBoardResultDTO, UploadCompleteDTO } from "@sketchdoc/core/contracts";
 import { signedUpload } from "./platform/uploads";
 
 export type { BoardRole };

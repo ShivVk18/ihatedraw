@@ -3,8 +3,8 @@
  * and removes its row from _prisma_migrations, so `migrate deploy` can apply
  * it again. Only the most recently applied migration may be rolled back.
  *
- *   pnpm --filter @outpost/db db:down <migration_name>            # uses DATABASE_URL
- *   pnpm --filter @outpost/db db:down <migration_name> --yes      # required for non-throwaway DBs
+ *   pnpm --filter @sketchdoc/db db:down <migration_name>            # uses DATABASE_URL
+ *   pnpm --filter @sketchdoc/db db:down <migration_name> --yes      # required for non-throwaway DBs
  */
 import { config } from "dotenv";
 import { resolve } from "node:path";

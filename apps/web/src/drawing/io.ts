@@ -1,11 +1,11 @@
 /**
  * Import / export and thumbnail rendering using the native vector renderer.
  */
-import type { AppState, BinaryFiles, CanvasElement, NonDeleted } from "@outpost/core/canvas-types";
-import type { SceneData } from "@outpost/core/contracts";
+import type { AppState, BinaryFiles, CanvasElement, NonDeleted } from "@sketchdoc/core/canvas-types";
+import type { SceneData } from "@sketchdoc/core/contracts";
 import { toSceneData } from "./scene";
 import { renderSceneToPngBlob, renderSceneToSvgString } from "./vector-renderer";
-import { canvasColors } from "@outpost/ui/tokens";
+import { canvasColors } from "@sketchdoc/ui/tokens";
 
 export interface SceneSource {
   elements: readonly CanvasElement[];

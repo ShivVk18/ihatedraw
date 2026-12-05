@@ -1,6 +1,6 @@
 import { handler, json, parseJson } from "@/server/http";
 import { getSettings, updateSettings } from "@/server/services/user";
-import { updateSettingsSchema } from "@outpost/core/contracts";
+import { updateSettingsSchema } from "@sketchdoc/core/contracts";
 
 export const GET = handler(async ({ userId }) => json(await getSettings(userId)));
 

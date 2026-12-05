@@ -1,4 +1,4 @@
-import type { CanvasElement } from "@outpost/core/canvas-types";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 
 export function createDiagramId(): string {
   return `diag_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;

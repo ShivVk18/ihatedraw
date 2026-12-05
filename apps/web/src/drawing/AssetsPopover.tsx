@@ -1,10 +1,10 @@
 "use client";
 
 import { Database, Diamond, Frame, Square, StickyNote, X } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { compileStructuredDiagram } from "@outpost/ai/compiler";
-import type { LayoutDiagramInput } from "@outpost/ai/schema";
-import { starterFills } from "@outpost/ui/tokens";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { compileStructuredDiagram } from "@sketchdoc/ai/compiler";
+import type { LayoutDiagramInput } from "@sketchdoc/ai/schema";
+import { starterFills } from "@sketchdoc/ui/tokens";
 
 interface AssetTemplate {
   id: string;

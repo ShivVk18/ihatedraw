@@ -18,7 +18,7 @@ async function token(bid: string, role: string) {
   return new SignJWT({ bid, role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(`u_${role.toLowerCase()}_device_0001`)
-    .setAudience("outpost-realtime")
+    .setAudience("sketchdoc-realtime")
     .setExpirationTime("5m")
     .sign(new TextEncoder().encode(SECRET));
 }

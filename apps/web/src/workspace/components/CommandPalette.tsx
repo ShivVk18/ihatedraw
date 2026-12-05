@@ -20,8 +20,8 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@outpost/ui/components/command";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@outpost/ui/components/dialog";
+import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@sketchdoc/ui/components/command";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@sketchdoc/ui/components/dialog";
 import { toast } from "sonner";
 import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";

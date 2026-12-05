@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AgentPill } from "@outpost/ui/components/agent-pill";
-import type { AICursorState } from "@outpost/ai/construction-controller";
+import { AgentPill } from "@sketchdoc/ui/components/agent-pill";
+import type { AICursorState } from "@sketchdoc/ai/construction-controller";
 
 export interface AICursorOverlayProps {
   cursor: AICursorState;

@@ -2,8 +2,8 @@
  * Card sizes from measured text (§7: at least 160×52, label 18 px, note 13 px,
  * mono role tag 11 px above the label).
  */
-import type { CanvasTheme } from "@outpost/core/canvas-theme";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 import { measureLineWidth, wrapTextLines } from "../text-measure";
 import type { Box, CardText } from "./types";
 

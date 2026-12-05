@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from "@outpost/core/contracts";
+import type { ApiErrorCode } from "@sketchdoc/core/contracts";
 
 /** Domain error carrying an HTTP status and a stable error code. */
 export class AppError extends Error {

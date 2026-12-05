@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 import { canvasTheme, darkTokens, lightTokens, type TokenName } from "../tokens";
 
 const root = resolve(__dirname, "../../../..");

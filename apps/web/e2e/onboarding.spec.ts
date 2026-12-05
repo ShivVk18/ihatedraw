@@ -1,9 +1,9 @@
 import { expect, test } from "./fixtures";
 
-test("first visit asks what Outpost is for, then greets by mode and field", async ({ page }) => {
+test("first visit asks what SketchDoc is for, then greets by mode and field", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/welcome$/);
-  await expect(page.getByRole("heading", { name: "What do you mostly use Outpost for?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you mostly use SketchDoc for?" })).toBeVisible();
   await page.getByText("Study", { exact: true }).click();
   await page.getByLabel("What should we call you? (optional)").fill("Asha");
   await page.getByRole("button", { name: "Continue" }).click();

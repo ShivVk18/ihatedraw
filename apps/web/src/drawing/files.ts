@@ -3,7 +3,7 @@
  * data URLs in memory; we upload raw bytes once per file id and fetch them back
  * on open, so Postgres never stores image payloads.
  */
-import type { BinaryFileData, BinaryFiles, DataURL, FileId } from "@outpost/core/canvas-types";
+import type { BinaryFileData, BinaryFiles, DataURL, FileId } from "@sketchdoc/core/canvas-types";
 import { api } from "@/lib/api-client";
 
 async function dataUrlToBlob(dataURL: string, mimeType: string): Promise<Blob> {

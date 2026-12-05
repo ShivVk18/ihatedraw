@@ -1,6 +1,6 @@
 import "./env";
 import { Server } from "@hocuspocus/server";
-import { db } from "@outpost/db";
+import { db } from "@sketchdoc/db";
 import { AuthError, authenticate, isReadOnly, originAllowed, realtimeSecret, type AuthContext } from "./auth";
 
 const PORT = Number(process.env.PORT ?? process.env.COLLAB_PORT ?? 1234);
@@ -47,5 +47,5 @@ const server = new Server<AuthContext>({
 });
 
 void server.listen().then(() => {
-  console.log(`Outpost realtime server listening on ws://localhost:${PORT}`);
+  console.log(`SketchDoc realtime server listening on ws://localhost:${PORT}`);
 });

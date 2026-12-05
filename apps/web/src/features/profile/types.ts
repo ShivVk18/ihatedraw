@@ -1,4 +1,4 @@
-/** Profile types come from `@outpost/core/profile` (ADR-013); this file only re-exports them. */
+/** Profile types come from `@sketchdoc/core/profile` (ADR-013); this file only re-exports them. */
 export {
   USE_CASES,
   LEVELS as USER_LEVELS,
@@ -11,4 +11,4 @@ export {
   type UserProfileDTO,
   type MeDTO,
   type UpdateUserProfileInput as UpdateProfileInput,
-} from "@outpost/core/profile";
+} from "@sketchdoc/core/profile";

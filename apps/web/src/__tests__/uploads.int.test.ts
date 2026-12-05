@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { db } from "@outpost/db";
+import { db } from "@sketchdoc/db";
 import * as drawings from "@/app/api/drawings/route";
 import * as drawing from "@/app/api/drawings/[drawingId]/route";
 import * as duplicate from "@/app/api/drawings/[drawingId]/duplicate/route";
@@ -69,7 +69,7 @@ describe("signed uploads (fs driver)", () => {
     expect((await call(complete.POST, { device, params: { assetId: ticket.assetId } })).status).toBe(400);
 
     // Bytes on disk that differ from the declared size are refused at complete.
-    const store = (await import("@outpost/storage")).getBlobStore();
+    const store = (await import("@sketchdoc/storage")).getBlobStore();
     const asset = await db.asset.findUniqueOrThrow({ where: { id: ticket.assetId } });
     await store.put(asset.storageKey, bytes(9));
     expect((await call(complete.POST, { device, params: { assetId: ticket.assetId } })).status).toBe(400);

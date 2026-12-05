@@ -5,7 +5,7 @@
  * which is why canvas code reads these values rather than CSS variables.
  */
 
-import type { CanvasTheme, ToneColors } from "@outpost/core/canvas-theme";
+import type { CanvasTheme, ToneColors } from "@sketchdoc/core/canvas-theme";
 
 export const lightTokens = {
   "--bg-app": "#ecedf0",
@@ -105,8 +105,8 @@ export const themeColor = { light: lightTokens["--bg-app"], dark: darkTokens["--
 
 /* ------------------------------------------------------------------ Canvas */
 
-export type { CanvasTheme, CanvasTone, ToneColors } from "@outpost/core/canvas-theme";
-export { CANVAS_TONES } from "@outpost/core/canvas-theme";
+export type { CanvasTheme, CanvasTone, ToneColors } from "@sketchdoc/core/canvas-theme";
+export { CANVAS_TONES } from "@sketchdoc/core/canvas-theme";
 
 /** Canvas-only colours with no UI token (connector lines need more contrast than UI dividers). */
 interface CanvasExtras {

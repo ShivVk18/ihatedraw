@@ -3,7 +3,7 @@ import { z } from "zod";
 import { AppError, badRequest } from "@/server/errors";
 import { ensureUser } from "@/server/services/user";
 import { resolveDevice } from "@/lib/auth/device";
-import type { ApiErrorBody } from "@outpost/core/contracts";
+import type { ApiErrorBody } from "@sketchdoc/core/contracts";
 
 function withCookies(res: Response, setCookie: string[]): Response {
   if (setCookie.length === 0) return res;

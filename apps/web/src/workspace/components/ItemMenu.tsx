@@ -28,13 +28,13 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
-} from "@outpost/ui/components/context-menu";
+} from "@sketchdoc/ui/components/context-menu";
 import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-} from "@outpost/ui/components/dropdown-menu";
+} from "@sketchdoc/ui/components/dropdown-menu";
 import { useWorkspace } from "../store";
 import { useUi, type ItemRef, type Surface } from "../ui-store";
 import { drawingHref, folderHref, useWorkspaceActions } from "../actions";

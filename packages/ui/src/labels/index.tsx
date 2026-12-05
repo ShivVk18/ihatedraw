@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 
-import { BOARD_MODES, type BoardMode } from "@outpost/core/profile";
+import { BOARD_MODES, type BoardMode } from "@sketchdoc/core/profile";
 
 export { BOARD_MODES, type BoardMode };
 
@@ -70,7 +70,7 @@ export const LABEL_KEYS = (): LabelKey[] => Object.keys(base) as LabelKey[];
 const NOTES_MODES: ReadonlySet<BoardMode> = new Set(["study", "teaching", "research", "personal"]);
 
 const base: Dict = {
-  "product.name": "Outpost",
+  "product.name": "SketchDoc",
   "doc.name": "Doc",
   "doc.kicker": "Doc · linked to canvas",
   "doc.empty": "Add boxes, notes or decisions to the canvas. Each one becomes a numbered section here, linked both ways.",
@@ -79,16 +79,16 @@ const base: Dict = {
   "connector.one": "arrow",
   "connector.many": "arrows",
   "agent.output": "Changes",
-  "agent.name": "Outpost",
+  "agent.name": "SketchDoc",
   "tasks.export": "Checklist",
   "dashboard.headline": "What are we working on, {name}?",
   "dashboard.headlineNoName": "What are we working on today?",
   "dashboard.progressTitle": "Recently finished",
-  "dashboard.agentEmpty": "Paste your notes or describe what you need above, and Outpost will make your first board.",
+  "dashboard.agentEmpty": "Paste your notes or describe what you need above, and SketchDoc will make your first board.",
   "dashboard.agentChanged": "“{title}” changed {when}. Open it to pick up where you left off.",
   "dashboard.review": "Open board",
   "composer.placeholder.dashboard": "Paste your notes or describe what you need",
-  "composer.placeholder.board": "Ask Outpost to organise, explain or draw…",
+  "composer.placeholder.board": "Ask SketchDoc to organise, explain or draw…",
   "composer.submit.dashboard": "Make a board",
   "tool.box": "Box",
   "tool.note": "Note",

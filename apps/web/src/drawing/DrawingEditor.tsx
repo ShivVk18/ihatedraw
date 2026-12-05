@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Drawing engine: hosts the Outpost vector canvas (SketchCanvas)
+ * Drawing engine: hosts the SketchDoc vector canvas (SketchCanvas)
  * and owns autosave, file uploads, thumbnails and export for one drawing. It
  * knows nothing about folders or the workspace store — it talks to the outside
  * world through props.
@@ -21,9 +21,9 @@ import type {
   BinaryFiles,
   CanvasElement,
   SketchCanvasAPI,
-} from "@outpost/core/canvas-types";
+} from "@sketchdoc/core/canvas-types";
 import { ApiError, api } from "@/lib/api-client";
-import type { DrawingDTO, DrawingMetaDTO, SceneData } from "@outpost/core/contracts";
+import type { DrawingDTO, DrawingMetaDTO, SceneData } from "@sketchdoc/core/contracts";
 import { SaveConflictError, SaveQueue, type SaveStatus } from "./save-queue";
 import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
@@ -40,21 +40,21 @@ import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
 import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
 import { AICursorOverlay } from "@/ai/AICursorOverlay";
-import type { AICursorState } from "@outpost/ai/construction-controller";
-import { CanvasCommandExecutor, type CommandExecutionResult } from "@outpost/ai/commands/executor";
-import { parseDeterministicCommand } from "@outpost/ai/commands/local-parser";
-import { planCanvasCommandWithLLM } from "@outpost/ai/commands/llm-planner";
-import type { CanvasCommand } from "@outpost/ai/commands/schema";
+import type { AICursorState } from "@sketchdoc/ai/construction-controller";
+import { CanvasCommandExecutor, type CommandExecutionResult } from "@sketchdoc/ai/commands/executor";
+import { parseDeterministicCommand } from "@sketchdoc/ai/commands/local-parser";
+import { planCanvasCommandWithLLM } from "@sketchdoc/ai/commands/llm-planner";
+import type { CanvasCommand } from "@sketchdoc/ai/commands/schema";
 import { useBYOKStore } from "@/ai/key-store";
-import type { AIGenerationMode } from "@outpost/ai/schema";
-import { YjsCollabRoom, type AwarenessPeer } from "@outpost/canvas-kit/collab/yjs-room";
-import { LiveCursors } from "@outpost/canvas-kit/collab/LiveCursors";
+import type { AIGenerationMode } from "@sketchdoc/ai/schema";
+import { YjsCollabRoom, type AwarenessPeer } from "@sketchdoc/canvas-kit/collab/yjs-room";
+import { LiveCursors } from "@sketchdoc/canvas-kit/collab/LiveCursors";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
-import { cn } from "@outpost/ui/lib/utils";
-import { canvasColors } from "@outpost/ui/tokens";
-import { createCanvasHandle, type CanvasHandleController } from "@outpost/canvas-kit/handle-adapter";
-import type { CanvasHandle } from "@outpost/canvas-kit/handle";
-import { CanvasHandleProvider } from "@outpost/canvas-kit/handle-provider";
+import { cn } from "@sketchdoc/ui/lib/utils";
+import { canvasColors } from "@sketchdoc/ui/tokens";
+import { createCanvasHandle, type CanvasHandleController } from "@sketchdoc/canvas-kit/handle-adapter";
+import type { CanvasHandle } from "@sketchdoc/canvas-kit/handle";
+import { CanvasHandleProvider } from "@sketchdoc/canvas-kit/handle-provider";
 import { realtimeAuth } from "@/lib/platform/realtime";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
@@ -1022,7 +1022,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         data-view={view}
       >
         <p aria-live="polite" className="sr-only">
-          {agentBusy ? handleBusy.status || aiCursor.action || "Outpost is drawing" : ""}
+          {agentBusy ? handleBusy.status || aiCursor.action || "SketchDoc is drawing" : ""}
         </p>
         <div
           ref={canvasPanelRef}

@@ -2,8 +2,8 @@
  * Conversion between the canvas's live editor state and the persisted
  * `SceneData` shape. Binary files are handled separately (see files.ts).
  */
-import type { AppState, BinaryFiles, CanvasElement } from "@outpost/core/canvas-types";
-import type { SceneData } from "@outpost/core/contracts";
+import type { AppState, BinaryFiles, CanvasElement } from "@sketchdoc/core/canvas-types";
+import type { SceneData } from "@sketchdoc/core/contracts";
 
 /** AppState fields worth restoring when a drawing is reopened. */
 const PERSISTED_APP_STATE_KEYS = [

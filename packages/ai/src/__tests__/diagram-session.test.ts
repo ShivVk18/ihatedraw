@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { expandMoveSet, rerouteBoundArrows } from "@outpost/canvas-kit/bindings";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { expandMoveSet, rerouteBoundArrows } from "@sketchdoc/canvas-kit/bindings";
 import { DEFAULT_CONSTRUCTION_PREFS } from "../config";
 import { DiagramDrawSession, DIAGRAM_STEP_MS } from "../diagram-session";
 import { layoutDiagram } from "../layout";

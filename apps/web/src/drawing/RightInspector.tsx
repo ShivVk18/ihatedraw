@@ -17,13 +17,13 @@ import {
   Square,
   X,
 } from "lucide-react";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { ScrollArea } from "@outpost/ui/components/scroll-area";
-import { cn } from "@outpost/ui/lib/utils";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { ScrollArea } from "@sketchdoc/ui/components/scroll-area";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { PenPropertiesSection } from "./PenPropertiesSection";
 import { toFreeDrawElementPatch, type PenStylePatch } from "./pen-properties";
 import { ReferenceAttachments } from "./ReferenceAttachments";
-import { canvasColors, canvasSwatches } from "@outpost/ui/tokens";
+import { canvasColors, canvasSwatches } from "@sketchdoc/ui/tokens";
 
 export interface RightInspectorProps {
   selectedElements: readonly CanvasElement[];

@@ -8,9 +8,9 @@
  * - setAgentPresence → setAgentCursor + setAgentBusy
  */
 import type { CanvasHandle, CanvasTransaction } from "./handle";
-import type { DiagramCanvasPort } from "@outpost/core/canvas-port";
+import type { DiagramCanvasPort } from "@sketchdoc/core/canvas-port";
 
-export type { DiagramCanvasPort } from "@outpost/core/canvas-port";
+export type { DiagramCanvasPort } from "@sketchdoc/core/canvas-port";
 
 export function toDiagramPort(handle: CanvasHandle): DiagramCanvasPort {
   let run: CanvasTransaction | null = null;

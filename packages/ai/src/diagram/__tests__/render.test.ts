@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CanvasElement } from "@outpost/core/canvas-types";
-import { DEFAULT_CANVAS_THEME } from "@outpost/core/canvas-theme";
+import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { DEFAULT_CANVAS_THEME } from "@sketchdoc/core/canvas-theme";
 import { inside } from "../geometry";
 import { layoutDiagram, placeDiagram } from "../layout";
 import { toCanvasElements } from "../render";

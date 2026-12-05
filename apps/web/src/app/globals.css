@@ -6,7 +6,7 @@
 @source "../../../../packages/ui/src";
 @source "../../../../packages/canvas-kit/src";
 
-/* App-only rules. Tokens and the theme live in @outpost/ui (packages/ui/src/styles). */
+/* App-only rules. Tokens and the theme live in @sketchdoc/ui (packages/ui/src/styles). */
 
 /* ============================================================================
  * Native vector canvas

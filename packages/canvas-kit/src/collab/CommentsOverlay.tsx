@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { MessageSquare, Send, X } from "lucide-react";
-import type { DrawingCommentDTO } from "@outpost/core/contracts";
-import { Button } from "@outpost/ui/components/button";
-import { ScrollArea } from "@outpost/ui/components/scroll-area";
+import type { DrawingCommentDTO } from "@sketchdoc/core/contracts";
+import { Button } from "@sketchdoc/ui/components/button";
+import { ScrollArea } from "@sketchdoc/ui/components/scroll-area";
 
 export interface CommentsOverlayProps {
   open: boolean;
