@@ -16,7 +16,10 @@ import { DEFAULT_AGENT_CONTEXT, agentContextSchema, buildAgentContext } from "@o
 import {
   boardRoleSchema,
   createUploadSchema,
+  joinBoardSchema,
   realtimeTokenRequestSchema,
+  updateDrawingSchema,
+  updateShareSchema,
   upsertBoardMemberSchema,
 } from "@outpost/core/contracts";
 import { agentRunIdOf, createDefaultAppState, isAgentElement } from "@outpost/core/canvas-types";
@@ -70,7 +73,7 @@ describe("contracts", () => {
   it("checks upload purpose, size and type", () => {
     const ok = createUploadSchema.safeParse({
       purpose: "board-file",
-      boardId: "b1",
+      drawingId: "b1",
       fileId: "f".repeat(40),
       mime: "image/png",
       bytes: 1000,
@@ -78,7 +81,7 @@ describe("contracts", () => {
     expect(ok.success).toBe(true);
     expect(createUploadSchema.safeParse({ purpose: "cover", mime: "image/png", bytes: 10 }).success).toBe(false);
     expect(
-      createUploadSchema.safeParse({ purpose: "thumbnail", boardId: "b1", mime: "image/png", bytes: 50 * 1024 * 1024 })
+      createUploadSchema.safeParse({ purpose: "thumbnail", drawingId: "b1", mime: "image/png", bytes: 50 * 1024 * 1024 })
         .success,
     ).toBe(false);
     expect(
@@ -86,8 +89,17 @@ describe("contracts", () => {
     ).toBe(false);
   });
 
+  it("validates join and share-role inputs", () => {
+    expect(joinBoardSchema.safeParse({ shareToken: "abc" }).success).toBe(true);
+    expect(joinBoardSchema.safeParse({ shareToken: "" }).success).toBe(false);
+    expect(updateShareSchema.safeParse({ visibility: "SHARED", shareRole: "COMMENTER" }).success).toBe(true);
+    expect(updateShareSchema.safeParse({ visibility: "SHARED", shareRole: "OWNER" }).success).toBe(false);
+    expect(updateDrawingSchema.safeParse({ mode: "study" }).success).toBe(true);
+    expect(updateDrawingSchema.safeParse({}).success).toBe(false);
+  });
+
   it("validates realtime token requests", () => {
-    expect(realtimeTokenRequestSchema.safeParse({ boardId: "b1" }).success).toBe(true);
+    expect(realtimeTokenRequestSchema.safeParse({ drawingId: "b1" }).success).toBe(true);
     expect(realtimeTokenRequestSchema.safeParse({}).success).toBe(false);
   });
 });

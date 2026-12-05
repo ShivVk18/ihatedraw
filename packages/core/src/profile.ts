@@ -108,6 +108,7 @@ export const updateProfileSchema = updateUserProfileSchema;
 
 /** GET /api/me. No accounts (ADR-019): the user is the device user. */
 export interface MeDTO {
-  user: { id: string; displayName: string | null };
+  /** The device user's id. Safe to expose (the cookie is signed); B may namespace IndexedDB with it. */
+  id: string;
   profile: UserProfileDTO;
 }
