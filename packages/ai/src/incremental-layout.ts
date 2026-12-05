@@ -329,7 +329,7 @@ export function compileNodeElements(
       ...baseProps(node.exShapeId, "text", node.x, node.y, node.width, 32),
       groupIds,
       customData,
-      strokeColor: node.strokeColor ?? "#2B2A28",
+      strokeColor: node.strokeColor ?? "#16181D",
       text: node.label,
       originalText: node.label,
       fontSize: 18,

@@ -64,8 +64,7 @@ function cssFontVar(name: string, fallback: string): string {
 
 function fontFamilyCss(fontFamily: number): string {
   switch (fontFamily) {
-    case 1:
-      return cssFontVar("--font-kalam", "'Comic Sans MS', cursive, sans-serif");
+    // Family 1 (formerly Kalam) renders as Inter Tight since ADR-017.
     case 3:
       return cssFontVar("--font-jetbrains-mono", "ui-monospace, monospace");
     default:
@@ -91,7 +90,7 @@ export function measureLineWidth(
   }
 
   // Deterministic fallback calibrated to Helvetica / generic sans metrics
-  const familyScale = fontFamily === 3 ? 0.62 : fontFamily === 1 ? 0.6 : 0.56;
+  const familyScale = fontFamily === 3 ? 0.62 : 0.56;
   const weightScale = fontWeight >= 600 ? 1.05 : 1.0;
   let width = 0;
   for (let i = 0; i < text.length; i++) {
