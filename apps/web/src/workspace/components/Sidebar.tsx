@@ -48,7 +48,7 @@ import { useWorkspace } from "../store";
 import { useUi } from "../ui-store";
 import { byName } from "../tree";
 import { folderHref, useWorkspaceActions } from "../actions";
-import { TRASH_TARGET, useDropTarget, type DropHandler } from "../dnd";
+import { FAVORITES_TARGET, TRASH_TARGET, useDropTarget, type DropHandler } from "../dnd";
 import { FolderTree } from "./FolderTree";
 import { InlineRename } from "./InlineRename";
 import { FolderGlyph, Kbd, LogoMark } from "./primitives";
@@ -73,7 +73,7 @@ function NavItem({
   count,
   shortcut,
   collapsed,
-  onDrop,
+  drop,
 }: {
   href: string;
   icon: React.ReactNode;
@@ -81,11 +81,13 @@ function NavItem({
   count?: number;
   shortcut?: string;
   collapsed: boolean;
-  onDrop?: DropHandler;
+  /** Makes the item a drop target: Trash (danger tone) or Favorites (accent tone). */
+  drop?: { target: typeof TRASH_TARGET | typeof FAVORITES_TARGET; onDrop: DropHandler };
 }) {
   const pathname = usePathname();
   const active = pathname === href;
-  const { isOver, dropProps } = useDropTarget(onDrop ? TRASH_TARGET : undefined, onDrop);
+  const { isOver, dropProps } = useDropTarget(drop?.target, drop?.onDrop);
+  const danger = drop?.target === TRASH_TARGET;
   const link = (
     <Link
       href={href}
@@ -97,7 +99,8 @@ function NavItem({
         collapsed ? "w-[34px] justify-center" : "px-2",
         "hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring",
         active && "bg-panel font-medium text-foreground shadow-card ring-1 ring-border hover:bg-panel",
-        isOver && "bg-destructive/10 text-destructive ring-1 ring-destructive/40",
+        isOver && danger && "bg-destructive/10 text-destructive ring-1 ring-destructive/40",
+        isOver && !danger && "bg-accent-soft text-accent ring-1 ring-accent/40",
       )}
     >
       <span className={cn("shrink-0 text-muted-foreground [&_svg]:size-4", active && "text-foreground")}>{icon}</span>
@@ -307,7 +310,15 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
         <NavItem collapsed={collapsed} href="/" icon={<House />} label="Home" shortcut="G H" />
         <NavItem collapsed={collapsed} href="/projects" icon={<LayoutGrid />} label="All projects" shortcut="G P" />
         <NavItem collapsed={collapsed} href="/recent" icon={<Clock />} label="Recent" shortcut="G R" />
-        <NavItem collapsed={collapsed} href="/favorites" icon={<Star />} label="Favorites" count={favoriteCount} shortcut="G F" />
+        <NavItem
+          collapsed={collapsed}
+          href="/favorites"
+          icon={<Star />}
+          label="Favorites"
+          count={favoriteCount}
+          shortcut="G F"
+          drop={{ target: FAVORITES_TARGET, onDrop: (item) => void actions.toggleFavorite(item.id) }}
+        />
         <NavItem
           collapsed={collapsed}
           href="/trash"
@@ -315,7 +326,7 @@ export function Sidebar({ className, forceExpanded = false }: { className?: stri
           label="Trash"
           count={trashCount}
           shortcut="G T"
-          onDrop={(item) => void actions.trash(item.kind, item.id, pathname)}
+          drop={{ target: TRASH_TARGET, onDrop: (item) => void actions.trash(item.kind, item.id, pathname) }}
         />
       </nav>
 
