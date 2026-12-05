@@ -243,7 +243,7 @@ export const DIAGRAM_KIND_SPECS: Readonly<Record<DiagramKind, DiagramKindSpec>> 
     groups: "none",
     edgeLabelCap: UNCAPPED,
     edges: "required",
-    nodeRange: [2, 10],
+    nodeRange: [3, 10],
     uses: ["fields"],
   }),
   sequence: spec({
@@ -255,7 +255,7 @@ export const DIAGRAM_KIND_SPECS: Readonly<Record<DiagramKind, DiagramKindSpec>> 
     groups: "none",
     edgeLabelCap: UNCAPPED,
     edges: "required",
-    nodeRange: [2, 6],
+    nodeRange: [3, 6],
     uses: ["order"],
   }),
 };

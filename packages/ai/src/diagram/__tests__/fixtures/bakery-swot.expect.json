@@ -1,0 +1,20 @@
+{
+ "prompt": "SWOT for a local bakery",
+ "context": {
+  "mode": "business",
+  "field": "Small business",
+  "level": "professional",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "matrix"
+ ],
+ "requiredTerms": [
+  "Strengths",
+  "Weaknesses",
+  "Opportunities",
+  "Threats"
+ ],
+ "minNodes": 8,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

@@ -1,0 +1,145 @@
+/**
+ * Model transports. `generateDiagram` only sees `ModelTransport`, so the same
+ * engine runs with the user's key in the browser (Wave 1) and with a server
+ * key in the worker (Wave 2).
+ */
+import { toOpenApiSchema } from "./prompt";
+
+export interface ModelTurn {
+  role: "user" | "model";
+  text: string;
+}
+
+export interface ModelRequest {
+  system: string;
+  turns: ModelTurn[];
+  responseJsonSchema: Record<string, unknown>;
+  quality: "fast" | "detailed";
+  temperature: number;
+  signal?: AbortSignal;
+}
+
+export interface ModelResponse {
+  text: string;
+  model: string;
+  usage?: { inputTokens: number; outputTokens: number };
+}
+
+export type ModelTransport = (req: ModelRequest) => Promise<ModelResponse>;
+
+export type DiagramErrorCode = "MISSING_KEY" | "INVALID_KEY" | "ABORTED" | "INVALID_OUTPUT" | "RATE_LIMITED" | "PROVIDER_ERROR";
+
+export class DiagramGenerationError extends Error {
+  constructor(
+    readonly code: DiagramErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DiagramGenerationError";
+  }
+}
+
+export function httpError(status: number, body: string, provider = "Gemini"): DiagramGenerationError {
+  if (status === 401 || status === 403) return new DiagramGenerationError("INVALID_KEY", `${provider}: the API key was refused.`);
+  if (status === 429) return new DiagramGenerationError("RATE_LIMITED", `${provider}: too many requests. Wait a moment and try again.`);
+  if (status === 503) return new DiagramGenerationError("PROVIDER_ERROR", `${provider} is busy right now (503). Try again.`);
+  return new DiagramGenerationError("PROVIDER_ERROR", `${provider} error (${status}): ${body.slice(0, 180) || "request failed"}`);
+}
+
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+/** Tried in order when the chosen model is overloaded, rate-limited or missing. */
+const GEMINI_FALLBACKS = ["gemini-3-flash-preview", "gemini-3.1-flash-lite"] as const;
+
+export interface GeminiTransportOptions {
+  apiKey: string;
+  model: string;
+  /** Injected for tests and for runtimes without a global fetch. */
+  fetch?: typeof fetch;
+  /** Fall back to other Flash models on 503/429/404 (default true). */
+  fallback?: boolean;
+}
+
+interface GeminiResponse {
+  candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+}
+
+export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransport {
+  const doFetch = opts.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  return async (req) => {
+    if (!opts.apiKey.trim()) throw new DiagramGenerationError("MISSING_KEY", "Add your Gemini API key before generating.");
+
+    const body = (config: Record<string, unknown>) =>
+      JSON.stringify({
+        systemInstruction: { parts: [{ text: req.system }] },
+        contents: req.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+        generationConfig: config,
+      });
+
+    let config: Record<string, unknown> = {
+      responseMimeType: "application/json",
+      responseJsonSchema: req.responseJsonSchema,
+      temperature: req.temperature,
+      ...(req.quality === "fast" ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+    };
+
+    const call = (model: string, cfg: Record<string, unknown>) =>
+      doFetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": opts.apiKey },
+        body: body(cfg),
+        ...(req.signal ? { signal: req.signal } : {}),
+      });
+
+    const models = opts.fallback === false ? [opts.model] : [opts.model, ...GEMINI_FALLBACKS.filter((m) => m !== opts.model)];
+    let last: { status: number; text: string } | null = null;
+    for (const model of models) {
+      let res = await call(model, config);
+      // Older models reject thinkingLevel or responseJsonSchema: adapt once and retry.
+      for (let adapt = 0; adapt < 2 && res.status === 400; adapt++) {
+        const text = await res.clone().text();
+        if (/thinking/i.test(text) && "thinkingConfig" in config) {
+          const { thinkingConfig: _drop, ...rest } = config;
+          void _drop;
+          config = rest;
+        } else if (/responseJsonSchema|response_json_schema/i.test(text) && "responseJsonSchema" in config) {
+          const { responseJsonSchema: schema, ...rest } = config;
+          config = { ...rest, responseSchema: toOpenApiSchema(schema) };
+        } else break;
+        res = await call(model, config);
+      }
+      if (res.ok) {
+        const data = (await res.json()) as GeminiResponse;
+        const text = (data.candidates?.[0]?.content?.parts ?? [])
+          .filter((p) => !p.thought)
+          .map((p) => p.text ?? "")
+          .join("");
+        const usage = data.usageMetadata;
+        return {
+          text,
+          model,
+          ...(usage ? { usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 } } : {}),
+        };
+      }
+      last = { status: res.status, text: await res.text() };
+      if (![503, 429, 404].includes(res.status)) break;
+    }
+    throw httpError(last?.status ?? 500, last?.text ?? "");
+  };
+}
+
+/**
+ * Replays canned responses in order (the last one repeats). For tests, demos
+ * and the offline eval.
+ */
+export function createFixtureTransport(responses: readonly string[], model = "fixture"): ModelTransport & { calls: ModelRequest[] } {
+  const calls: ModelRequest[] = [];
+  const transport = (async (req: ModelRequest) => {
+    if (req.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    calls.push(req);
+    const text = responses[Math.min(calls.length - 1, responses.length - 1)] ?? "";
+    return { text, model };
+  }) as ModelTransport & { calls: ModelRequest[] };
+  transport.calls = calls;
+  return transport;
+}

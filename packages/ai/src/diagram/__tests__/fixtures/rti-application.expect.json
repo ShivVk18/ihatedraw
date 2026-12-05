@@ -1,0 +1,21 @@
+{
+ "prompt": "Steps to file an RTI application",
+ "context": {
+  "mode": "personal",
+  "field": "Civics",
+  "level": "college",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "process",
+  "flowchart"
+ ],
+ "requiredTerms": [
+  "PIO",
+  "₹10",
+  "30 days",
+  "appeal"
+ ],
+ "minNodes": 6,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

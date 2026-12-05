@@ -1,0 +1,29 @@
+{
+ "prompt": "Krebs cycle",
+ "context": {
+  "mode": "study",
+  "field": "Biology",
+  "level": "college",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "cycle"
+ ],
+ "requiredTerms": [
+  "Citrate",
+  "Isocitrate",
+  "α-Ketoglutarate",
+  "Succinyl-CoA",
+  "Succinate",
+  "Fumarate",
+  "Malate",
+  "Oxaloacetate",
+  "Acetyl-CoA",
+  "NADH",
+  "FADH₂",
+  "CO₂",
+  "GTP"
+ ],
+ "minNodes": 12,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

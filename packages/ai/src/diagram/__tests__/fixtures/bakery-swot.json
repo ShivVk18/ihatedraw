@@ -1,0 +1,98 @@
+{
+ "kind": "swot",
+ "title": "SWOT: Local Bakery",
+ "groups": [
+  {
+   "id": "s",
+   "label": "Strengths"
+  },
+  {
+   "id": "w",
+   "label": "Weaknesses"
+  },
+  {
+   "id": "o",
+   "label": "Opportunities"
+  },
+  {
+   "id": "t",
+   "label": "Threats"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "s1",
+   "label": "Fresh daily baking",
+   "role": "strength",
+   "group": "s"
+  },
+  {
+   "id": "s2",
+   "label": "Loyal local customers",
+   "role": "strength",
+   "group": "s"
+  },
+  {
+   "id": "s3",
+   "label": "Family recipes",
+   "role": "strength",
+   "group": "s"
+  },
+  {
+   "id": "w1",
+   "label": "Small shop space",
+   "role": "weakness",
+   "group": "w"
+  },
+  {
+   "id": "w2",
+   "label": "No online ordering",
+   "role": "weakness",
+   "group": "w"
+  },
+  {
+   "id": "w3",
+   "label": "High flour costs",
+   "role": "weakness",
+   "group": "w"
+  },
+  {
+   "id": "o1",
+   "label": "Delivery apps",
+   "role": "opportunity",
+   "group": "o"
+  },
+  {
+   "id": "o2",
+   "label": "Festival gift boxes",
+   "role": "opportunity",
+   "group": "o"
+  },
+  {
+   "id": "o3",
+   "label": "Café corner",
+   "role": "opportunity",
+   "group": "o"
+  },
+  {
+   "id": "t1",
+   "label": "Supermarket bakeries",
+   "role": "threat",
+   "group": "t"
+  },
+  {
+   "id": "t2",
+   "label": "Rising rent",
+   "role": "threat",
+   "group": "t"
+  },
+  {
+   "id": "t3",
+   "label": "Health-food trends",
+   "role": "threat",
+   "group": "t",
+   "note": "less demand for sweets"
+  }
+ ],
+ "edges": []
+}

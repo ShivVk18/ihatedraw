@@ -1,0 +1,22 @@
+{
+ "prompt": "Stages of mitosis",
+ "context": {
+  "mode": "study",
+  "field": "Biology",
+  "level": "school",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "process",
+  "cycle"
+ ],
+ "requiredTerms": [
+  "Prophase",
+  "Metaphase",
+  "Anaphase",
+  "Telophase",
+  "Cytokinesis"
+ ],
+ "minNodes": 5,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

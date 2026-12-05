@@ -1,0 +1,94 @@
+{
+ "kind": "process",
+ "title": "Filing an RTI Application (India)",
+ "caveat": "General guide only. Check with a qualified professional.",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "find",
+   "label": "Find public authority",
+   "role": "step",
+   "order": 0,
+   "note": "the office that holds the information"
+  },
+  {
+   "id": "write",
+   "label": "Write your questions",
+   "role": "step",
+   "order": 1,
+   "note": "clear, specific, in English or Hindi"
+  },
+  {
+   "id": "fee",
+   "label": "Pay ₹10 fee",
+   "role": "step",
+   "order": 2,
+   "note": "BPL applicants pay no fee"
+  },
+  {
+   "id": "submit",
+   "label": "Submit to the PIO",
+   "role": "step",
+   "order": 3,
+   "note": "by post, in person or rtionline.gov.in"
+  },
+  {
+   "id": "reply",
+   "label": "Reply within 30 days",
+   "role": "step",
+   "order": 4,
+   "note": "48 hours if life or liberty is at risk"
+  },
+  {
+   "id": "check",
+   "label": "No reply or unhappy?",
+   "role": "condition",
+   "order": 5
+  },
+  {
+   "id": "appeal1",
+   "label": "File first appeal",
+   "role": "step",
+   "order": 6,
+   "note": "within 30 days, to a senior officer"
+  },
+  {
+   "id": "appeal2",
+   "label": "Second appeal",
+   "role": "step",
+   "order": 7,
+   "note": "to the Information Commission"
+  }
+ ],
+ "edges": [
+  {
+   "from": "find",
+   "to": "write"
+  },
+  {
+   "from": "write",
+   "to": "fee"
+  },
+  {
+   "from": "fee",
+   "to": "submit"
+  },
+  {
+   "from": "submit",
+   "to": "reply"
+  },
+  {
+   "from": "reply",
+   "to": "check"
+  },
+  {
+   "from": "check",
+   "to": "appeal1",
+   "label": "yes"
+  },
+  {
+   "from": "appeal1",
+   "to": "appeal2"
+  }
+ ]
+}

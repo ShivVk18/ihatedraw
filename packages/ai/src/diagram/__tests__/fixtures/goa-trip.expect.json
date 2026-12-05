@@ -1,0 +1,21 @@
+{
+ "prompt": "Plan a 3-day Goa trip",
+ "context": {
+  "mode": "personal",
+  "level": "college",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "timeline",
+  "journey"
+ ],
+ "requiredTerms": [
+  "Day 1",
+  "Day 2",
+  "Day 3",
+  "Beach",
+  "Fort Aguada"
+ ],
+ "minNodes": 8,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

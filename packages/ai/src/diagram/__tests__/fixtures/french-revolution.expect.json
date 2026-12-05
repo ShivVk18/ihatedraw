@@ -1,0 +1,22 @@
+{
+ "prompt": "Causes of the French Revolution",
+ "context": {
+  "mode": "study",
+  "field": "History",
+  "level": "school",
+  "language": "en"
+ },
+ "acceptedKinds": [
+  "causeEffect",
+  "conceptMap"
+ ],
+ "requiredTerms": [
+  "Estates",
+  "debt",
+  "Enlightenment",
+  "bread",
+  "Louis XVI"
+ ],
+ "minNodes": 8,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

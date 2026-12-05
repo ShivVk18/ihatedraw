@@ -1,0 +1,172 @@
+{
+ "kind": "cycle",
+ "title": "Krebs Cycle (Citric Acid Cycle)",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "citrate",
+   "label": "Citrate",
+   "role": "step",
+   "order": 0
+  },
+  {
+   "id": "isocitrate",
+   "label": "Isocitrate",
+   "role": "step",
+   "order": 1
+  },
+  {
+   "id": "akg",
+   "label": "α-Ketoglutarate",
+   "role": "step",
+   "order": 2
+  },
+  {
+   "id": "succoa",
+   "label": "Succinyl-CoA",
+   "role": "step",
+   "order": 3
+  },
+  {
+   "id": "succinate",
+   "label": "Succinate",
+   "role": "step",
+   "order": 4
+  },
+  {
+   "id": "fumarate",
+   "label": "Fumarate",
+   "role": "step",
+   "order": 5
+  },
+  {
+   "id": "malate",
+   "label": "Malate",
+   "role": "step",
+   "order": 6
+  },
+  {
+   "id": "oaa",
+   "label": "Oxaloacetate",
+   "role": "step",
+   "order": 7
+  },
+  {
+   "id": "acetyl",
+   "label": "Acetyl-CoA",
+   "role": "input",
+   "note": "from pyruvate oxidation"
+  },
+  {
+   "id": "nadh1",
+   "label": "NADH",
+   "role": "output"
+  },
+  {
+   "id": "co2a",
+   "label": "CO₂",
+   "role": "output"
+  },
+  {
+   "id": "nadh2",
+   "label": "NADH",
+   "role": "output"
+  },
+  {
+   "id": "co2b",
+   "label": "CO₂",
+   "role": "output"
+  },
+  {
+   "id": "gtp",
+   "label": "GTP (or ATP)",
+   "role": "output"
+  },
+  {
+   "id": "fadh2",
+   "label": "FADH₂",
+   "role": "output"
+  },
+  {
+   "id": "nadh3",
+   "label": "NADH",
+   "role": "output"
+  },
+  {
+   "id": "enz",
+   "label": "Citrate synthase",
+   "role": "enzyme"
+  }
+ ],
+ "edges": [
+  {
+   "from": "citrate",
+   "to": "isocitrate"
+  },
+  {
+   "from": "isocitrate",
+   "to": "akg"
+  },
+  {
+   "from": "akg",
+   "to": "succoa"
+  },
+  {
+   "from": "succoa",
+   "to": "succinate"
+  },
+  {
+   "from": "succinate",
+   "to": "fumarate"
+  },
+  {
+   "from": "fumarate",
+   "to": "malate"
+  },
+  {
+   "from": "malate",
+   "to": "oaa"
+  },
+  {
+   "from": "oaa",
+   "to": "citrate"
+  },
+  {
+   "from": "acetyl",
+   "to": "citrate"
+  },
+  {
+   "from": "isocitrate",
+   "to": "nadh1"
+  },
+  {
+   "from": "isocitrate",
+   "to": "co2a"
+  },
+  {
+   "from": "akg",
+   "to": "nadh2"
+  },
+  {
+   "from": "akg",
+   "to": "co2b"
+  },
+  {
+   "from": "succoa",
+   "to": "gtp"
+  },
+  {
+   "from": "succinate",
+   "to": "fadh2"
+  },
+  {
+   "from": "malate",
+   "to": "nadh3"
+  },
+  {
+   "from": "enz",
+   "to": "oaa",
+   "style": "dashed"
+  }
+ ]
+}

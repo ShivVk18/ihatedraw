@@ -1,0 +1,21 @@
+{
+ "prompt": "प्रकाश संश्लेषण का माइंड मैप",
+ "context": {
+  "mode": "study",
+  "field": "जीव विज्ञान",
+  "level": "school",
+  "language": "hi"
+ },
+ "acceptedKinds": [
+  "mindMap"
+ ],
+ "requiredTerms": [
+  "प्रकाश संश्लेषण",
+  "क्लोरोफिल",
+  "ग्लूकोज़",
+  "ऑक्सीजन",
+  "CO₂"
+ ],
+ "minNodes": 8,
+ "_provenance": "Hand-written for Wave 1 (ADR-020); facts checked against standard textbooks and official guides."
+}

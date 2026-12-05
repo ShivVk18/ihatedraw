@@ -1,0 +1,88 @@
+{
+ "kind": "er",
+ "title": "Blog Data Model",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "user",
+   "label": "User",
+   "role": "entity",
+   "fields": [
+    "id PK",
+    "name",
+    "email UNIQUE",
+    "created_at"
+   ]
+  },
+  {
+   "id": "post",
+   "label": "Post",
+   "role": "entity",
+   "fields": [
+    "id PK",
+    "author_id FK",
+    "title",
+    "body",
+    "published_at"
+   ]
+  },
+  {
+   "id": "comment",
+   "label": "Comment",
+   "role": "entity",
+   "fields": [
+    "id PK",
+    "post_id FK",
+    "author_id FK",
+    "body",
+    "created_at"
+   ]
+  },
+  {
+   "id": "tag",
+   "label": "Tag",
+   "role": "entity",
+   "fields": [
+    "id PK",
+    "name UNIQUE"
+   ]
+  },
+  {
+   "id": "posttag",
+   "label": "PostTag",
+   "role": "entity",
+   "fields": [
+    "post_id FK",
+    "tag_id FK"
+   ],
+   "note": "join table"
+  }
+ ],
+ "edges": [
+  {
+   "from": "user",
+   "to": "post",
+   "label": "1 : N writes"
+  },
+  {
+   "from": "post",
+   "to": "comment",
+   "label": "1 : N"
+  },
+  {
+   "from": "user",
+   "to": "comment",
+   "label": "1 : N writes"
+  },
+  {
+   "from": "post",
+   "to": "posttag",
+   "label": "1 : N"
+  },
+  {
+   "from": "tag",
+   "to": "posttag",
+   "label": "1 : N"
+  }
+ ]
+}

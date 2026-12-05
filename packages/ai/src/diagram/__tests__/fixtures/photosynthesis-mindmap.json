@@ -1,0 +1,170 @@
+{
+ "kind": "mindMap",
+ "title": "Photosynthesis",
+ "groups": [],
+ "nodes": [
+  {
+   "id": "c",
+   "label": "Photosynthesis",
+   "role": "centre",
+   "note": "6CO₂ + 6H₂O → C₆H₁₂O₆ + 6O₂"
+  },
+  {
+   "id": "where",
+   "label": "Where it happens",
+   "role": "branch"
+  },
+  {
+   "id": "in",
+   "label": "What goes in",
+   "role": "branch"
+  },
+  {
+   "id": "out",
+   "label": "What comes out",
+   "role": "branch"
+  },
+  {
+   "id": "light",
+   "label": "Light reactions",
+   "role": "branch"
+  },
+  {
+   "id": "calvin",
+   "label": "Calvin cycle",
+   "role": "branch"
+  },
+  {
+   "id": "chloro",
+   "label": "Chloroplast",
+   "role": "idea"
+  },
+  {
+   "id": "chl",
+   "label": "Chlorophyll",
+   "role": "idea",
+   "note": "green pigment, absorbs light"
+  },
+  {
+   "id": "sun",
+   "label": "Sunlight",
+   "role": "idea"
+  },
+  {
+   "id": "water",
+   "label": "Water",
+   "role": "idea"
+  },
+  {
+   "id": "co2",
+   "label": "Carbon dioxide",
+   "role": "idea"
+  },
+  {
+   "id": "glu",
+   "label": "Glucose",
+   "role": "idea"
+  },
+  {
+   "id": "o2",
+   "label": "Oxygen",
+   "role": "idea",
+   "note": "released through stomata"
+  },
+  {
+   "id": "thyl",
+   "label": "In thylakoids",
+   "role": "idea"
+  },
+  {
+   "id": "split",
+   "label": "Water is split",
+   "role": "idea"
+  },
+  {
+   "id": "atp",
+   "label": "Make ATP and NADPH",
+   "role": "idea"
+  },
+  {
+   "id": "stroma",
+   "label": "In the stroma",
+   "role": "idea"
+  },
+  {
+   "id": "fix",
+   "label": "Fixes CO₂ into sugar",
+   "role": "idea"
+  }
+ ],
+ "edges": [
+  {
+   "from": "c",
+   "to": "where"
+  },
+  {
+   "from": "c",
+   "to": "in"
+  },
+  {
+   "from": "c",
+   "to": "out"
+  },
+  {
+   "from": "c",
+   "to": "light"
+  },
+  {
+   "from": "c",
+   "to": "calvin"
+  },
+  {
+   "from": "where",
+   "to": "chloro"
+  },
+  {
+   "from": "where",
+   "to": "chl"
+  },
+  {
+   "from": "in",
+   "to": "sun"
+  },
+  {
+   "from": "in",
+   "to": "water"
+  },
+  {
+   "from": "in",
+   "to": "co2"
+  },
+  {
+   "from": "out",
+   "to": "glu"
+  },
+  {
+   "from": "out",
+   "to": "o2"
+  },
+  {
+   "from": "light",
+   "to": "thyl"
+  },
+  {
+   "from": "light",
+   "to": "split"
+  },
+  {
+   "from": "light",
+   "to": "atp"
+  },
+  {
+   "from": "calvin",
+   "to": "stroma"
+  },
+  {
+   "from": "calvin",
+   "to": "fix"
+  }
+ ]
+}
