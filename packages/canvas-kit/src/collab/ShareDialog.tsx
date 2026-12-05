@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Globe, Lock, Trash2, UserPlus } from "lucide-react";
+import { Check, Copy, Globe, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -13,6 +13,9 @@ import {
 import { Button } from "@outpost/ui/components/button";
 import { Input } from "@outpost/ui/components/input";
 import type { ShareSettingsDTO } from "@outpost/core/contracts";
+
+/** TODO(agent/infra merge): `ShareSettingsDTO.shareRole` from @outpost/core. */
+type ShareRole = "EDITOR" | "COMMENTER" | "VIEWER";
 import { cn } from "@outpost/ui/lib/utils";
 
 export interface ShareDialogProps {
@@ -25,8 +28,7 @@ export interface ShareDialogProps {
 export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange }: ShareDialogProps) {
   const [settings, setSettings] = useState<ShareSettingsDTO | null>(null);
   const [loading, setLoading] = useState(false);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"EDITOR" | "VIEWER">("EDITOR");
+  const [linkRole, setLinkRole] = useState<ShareRole>("EDITOR");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -37,7 +39,8 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
       try {
         const res = await fetch(`/api/drawings/${drawingId}/share`);
         if (!res.ok) throw new Error("Failed to load share settings");
-        const data = (await res.json()) as ShareSettingsDTO;
+        const data = (await res.json()) as ShareSettingsDTO & { shareRole?: ShareRole };
+        if (data.shareRole) setLinkRole(data.shareRole);
         if (!cancelled) setSettings(data);
       } catch {
         toast.error("Couldn’t load sharing settings");
@@ -61,43 +64,25 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
       const updated = (await res.json()) as ShareSettingsDTO;
       setSettings(updated);
       onVisibilityChange?.(updated.visibility);
-      toast.success(visibility === "SHARED" ? "Collaborative room enabled" : "Drawing is now private");
+      toast.success(visibility === "SHARED" ? "Link sharing is on" : "This board is private");
     } catch {
       toast.error("Couldn’t update visibility");
     }
   };
 
-  const inviteMember = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
+  /** Link role (C's `shareRole`): what someone opening the link can do. */
+  const setShareRole = async (shareRole: ShareRole) => {
     try {
       const res = await fetch(`/api/drawings/${drawingId}/share`, {
-        method: "POST",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), role }),
+        body: JSON.stringify({ shareRole }),
       });
       if (!res.ok) throw new Error();
-      const updated = (await res.json()) as ShareSettingsDTO;
-      setSettings(updated);
-      setEmail("");
-      toast.success("Collaborator added");
+      setSettings((await res.json()) as ShareSettingsDTO);
+      setLinkRole(shareRole);
     } catch {
-      toast.error("Enter a valid email address");
-    }
-  };
-
-  const removeMember = async (memberId: string) => {
-    try {
-      const res = await fetch(`/api/drawings/${drawingId}/share`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ memberId }),
-      });
-      if (!res.ok) throw new Error();
-      const updated = (await res.json()) as ShareSettingsDTO;
-      setSettings(updated);
-    } catch {
-      toast.error("Couldn’t remove collaborator");
+      toast.error("Couldn’t change what people with the link can do");
     }
   };
 
@@ -111,16 +96,16 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
     await navigator.clipboard.writeText(inviteUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
-    toast.success("Invite link copied");
+    toast.success("Link copied");
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Share &amp; Collaboration</DialogTitle>
+          <DialogTitle>Share</DialogTitle>
           <DialogDescription>
-            Control whether this drawing stays private to your workspace or opens as a live collaborative room.
+            Keep this board private, or share a link so others can open it and work on it live.
           </DialogDescription>
         </DialogHeader>
 
@@ -157,8 +142,8 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
               >
                 <Globe className="size-4 shrink-0 text-accent-hover" />
                 <div>
-                  <div className="text-[13px] font-medium">Shared Room</div>
-                  <div className="text-[11px] text-muted-foreground">Invite link &amp; live sync</div>
+                  <div className="text-[13px] font-medium">Anyone with the link</div>
+                  <div className="text-[11px] text-muted-foreground">Live, with a share link</div>
                 </div>
               </button>
             </div>
@@ -166,7 +151,7 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
             {settings.visibility === "SHARED" && (
               <>
                 <div className="space-y-1.5">
-                  <div className="text-[12px] font-medium">Room invite link</div>
+                  <div className="text-[12px] font-medium">Share link</div>
                   <div className="flex gap-1.5">
                     <Input readOnly value={inviteUrl} className="h-8 text-[12px]" />
                     <Button type="button" size="sm" variant="outline" onClick={() => void copyInvite()}>
@@ -176,59 +161,19 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
                   </div>
                 </div>
 
-                <form onSubmit={inviteMember} className="space-y-2">
-                  <div className="text-[12px] font-medium">Invite by email</div>
-                  <div className="flex gap-1.5">
-                    <Input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="colleague@company.com"
-                      className="h-8 flex-1 text-[12px]"
-                    />
-                    <select
-                      aria-label="Role"
-                      value={role}
-                      onChange={(e) => setRole(e.target.value as "EDITOR" | "VIEWER")}
-                      className="h-8 rounded-md border border-input bg-panel px-2 text-[12px]"
-                    >
-                      <option value="EDITOR">Editor</option>
-                      <option value="VIEWER">Viewer</option>
-                    </select>
-                    <Button type="submit" size="sm" variant="brand">
-                      <UserPlus className="size-3.5" />
-                    </Button>
-                  </div>
-                </form>
-
-                {settings.members.length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="text-[12px] font-medium text-muted-foreground">People with access</div>
-                    <div className="max-h-36 space-y-1 overflow-y-auto">
-                      {settings.members.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-center justify-between rounded-lg border border-border px-2.5 py-1.5 text-[12px]"
-                        >
-                          <span className="truncate">{m.email}</span>
-                          <div className="flex items-center gap-2">
-                            <span className="rounded bg-muted px-1.5 py-0.5 text-[10.5px] font-medium text-muted-foreground">
-                              {m.role}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label={`Remove ${m.email}`}
-                              onClick={() => void removeMember(m.id)}
-                              className="text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <label className="flex items-center justify-between gap-3 text-[12px] font-medium">
+                  People with the link
+                  <select
+                    aria-label="People with the link"
+                    value={linkRole}
+                    onChange={(e) => void setShareRole(e.target.value as ShareRole)}
+                    className="h-8 rounded-md border border-input bg-panel px-2 text-[12px] font-normal"
+                  >
+                    <option value="EDITOR">Can edit</option>
+                    <option value="COMMENTER">Can comment</option>
+                    <option value="VIEWER">Can view</option>
+                  </select>
+                </label>
               </>
             )}
           </div>

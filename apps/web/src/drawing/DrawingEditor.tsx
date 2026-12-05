@@ -55,6 +55,7 @@ import { canvasColors } from "@outpost/ui/tokens";
 import { createCanvasHandle, type CanvasHandleController } from "@outpost/canvas-kit/handle-adapter";
 import type { CanvasHandle } from "@outpost/canvas-kit/handle";
 import { CanvasHandleProvider } from "@outpost/canvas-kit/handle-provider";
+import { realtimeAuth } from "@/lib/platform/realtime";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -279,10 +280,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       }
 
       const wsUrl = process.env.NEXT_PUBLIC_COLLAB_WS_URL ?? "ws://localhost:1234";
+      const auth = realtimeAuth(drawingId, shareToken);
       const room = new YjsCollabRoom({
         drawingId,
         wsUrl,
-        token: shareToken,
+        token: auth.token,
+        documentName: auth.documentName,
         userName: "Collaborator",
         onRemoteElements: (remoteElements) => {
           if (remoteElements.length > 0) {

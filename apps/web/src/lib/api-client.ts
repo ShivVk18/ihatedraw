@@ -19,6 +19,10 @@ import type {
   TrashDTO,
   WorkspaceSnapshotDTO,
 } from "@outpost/core/contracts";
+import { signedUpload, signedUploadsEnabled } from "./platform/uploads";
+
+/** TODO(agent/infra merge): `BoardRole` from @outpost/core. */
+export type BoardRole = "OWNER" | "EDITOR" | "COMMENTER" | "VIEWER";
 
 export type FolderPatch = {
   name?: string;
@@ -81,7 +85,9 @@ export const api = {
   trashFolder: (id: string) => request<FolderDeleteResultDTO>(`/api/folders/${id}/trash`, { method: "POST" }),
   restoreFolder: (id: string) => request<RestoreResultDTO>(`/api/folders/${id}/restore`, { method: "POST" }),
   putFolderCover: (id: string, image: Blob) =>
-    request<FolderDTO>(`/api/folders/${id}/cover`, { method: "PUT", body: image, headers: { "Content-Type": image.type } }),
+    signedUploadsEnabled()
+      ? signedUpload<{ folder: FolderDTO }>(image, { purpose: "cover", folderId: id }).then((r) => r.folder)
+      : request<FolderDTO>(`/api/folders/${id}/cover`, { method: "PUT", body: image, headers: { "Content-Type": image.type } }),
   deleteFolderCover: (id: string) => request<FolderDTO>(`/api/folders/${id}/cover`, { method: "DELETE" }),
 
   trash: () => request<TrashDTO>("/api/trash", { cache: "no-store" }),
@@ -89,6 +95,15 @@ export const api = {
 
   createDrawing: (input: { title: string; folderId: string | null; sceneData?: SceneData; imported?: boolean }) =>
     request<DrawingMetaDTO>("/api/drawings", { method: "POST", body: jsonBody(input) }),
+  /** C's join route: refreshes this device's grant from a share link. Ignored (null) until it exists. */
+  joinDrawing: async (id: string, shareToken: string) => {
+    try {
+      return await request<DrawingMetaDTO & { role: BoardRole }>(`/api/drawings/${id}/join`, { method: "POST", body: jsonBody({ shareToken }) });
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 405)) return null;
+      throw err;
+    }
+  },
   getDrawing: (id: string) => request<DrawingDTO>(`/api/drawings/${id}`, { cache: "no-store" }),
   updateDrawing: (id: string, input: { title?: string; folderId?: string | null; isFavorite?: boolean }) =>
     request<DrawingMetaDTO>(`/api/drawings/${id}`, { method: "PATCH", body: jsonBody(input) }),
@@ -101,7 +116,9 @@ export const api = {
   saveScene: (id: string, input: { baseVersion: number; sceneData: SceneData; force?: boolean }) =>
     request<SaveSceneResultDTO>(`/api/drawings/${id}/scene`, { method: "PUT", body: jsonBody(input) }),
   putFile: (drawingId: string, fileId: string, blob: Blob) =>
-    request<void>(`/api/drawings/${drawingId}/files/${encodeURIComponent(fileId)}`, {
+    signedUploadsEnabled()
+      ? signedUpload(blob, { purpose: "board-file", drawingId, fileId }).then(() => undefined)
+      : request<void>(`/api/drawings/${drawingId}/files/${encodeURIComponent(fileId)}`, {
       method: "PUT",
       body: blob,
       headers: { "Content-Type": blob.type },
@@ -109,7 +126,9 @@ export const api = {
   fileUrl: (drawingId: string, fileId: string) =>
     `/api/drawings/${drawingId}/files/${encodeURIComponent(fileId)}`,
   putThumbnail: (drawingId: string, png: Blob) =>
-    request<DrawingMetaDTO>(`/api/drawings/${drawingId}/thumbnail`, {
+    signedUploadsEnabled()
+      ? signedUpload<{ drawing: DrawingMetaDTO }>(png, { purpose: "thumbnail", drawingId }).then((r) => r.drawing)
+      : request<DrawingMetaDTO>(`/api/drawings/${drawingId}/thumbnail`, {
       method: "PUT",
       body: png,
       headers: { "Content-Type": "image/png" },

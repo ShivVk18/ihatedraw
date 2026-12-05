@@ -59,7 +59,7 @@ import { SegmentedControl } from "@outpost/ui/components/segmented-control";
 import { StatusChip } from "@outpost/ui/components/status-chip";
 import { Avatar } from "@outpost/ui/components/agent-pill";
 import { cn } from "@outpost/ui/lib/utils";
-import { ApiError, api } from "@/lib/api-client";
+import { ApiError, api, type BoardRole } from "@/lib/api-client";
 import { notify, notifyError } from "@/lib/notifications";
 import { NAME_MAX, type DrawingDTO } from "@outpost/core/contracts";
 import type { BinaryFileData } from "@outpost/core/canvas-types";
@@ -77,7 +77,7 @@ import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@outpost
 import { resolveMode, useProfile } from "@/features/profile/store";
 
 /** sessionStorage key prefix for a prompt handed over from the Home composer. */
-export const PENDING_PROMPT_PREFIX = "sketchai:pending-prompt:";
+export const PENDING_PROMPT_PREFIX = "outpost:pending-prompt:";
 
 type LoadResult =
   | { state: "loading" }
@@ -196,6 +196,9 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
   const [pendingPrompt, setPendingPrompt] = useState<string | undefined>(undefined);
   const [peers, setPeers] = useState<AwarenessPeer[]>([]);
   const [inTrash, setInTrash] = useState(false);
+  const [role, setRole] = useState<BoardRole>("OWNER");
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const readOnly = role === "VIEWER" || role === "COMMENTER";
   const editorRef = useRef<DrawingEditorHandle>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const actions = useWorkspaceActions();
@@ -211,7 +214,15 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
     (async () => {
       let value: LoadResult;
       try {
+        // Opened from a share link: refresh this device's grant first (C's join route).
+        const invite = new URLSearchParams(window.location.search).get("invite");
+        if (invite) {
+          setShareToken(invite);
+          await api.joinDrawing(drawingId, invite).catch(() => null);
+        }
         const drawing = await api.getDrawing(drawingId);
+        // TODO(agent/infra merge): DrawingDTO.role is typed in core.
+        setRole((drawing as { role?: BoardRole }).role ?? "OWNER");
         const files = await loadFiles(drawingId, drawing.fileIds);
         const local = await getLocalDrawing(drawingId).catch(() => undefined);
         const mergedDrawing =
@@ -553,6 +564,12 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
         </header>
       )}
 
+      {ready && readOnly && (
+        <div role="status" className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-2 rounded-full bg-muted px-4 py-2 text-[13px] text-ink-2">
+          {role === "VIEWER" ? "You can view this board." : "You can view and comment on this board."}
+        </div>
+      )}
+
       {ready && inTrash && (
         <div className="mx-3 mb-3 flex shrink-0 items-center justify-center gap-3 rounded-full bg-changed px-4 py-2 text-[13px] text-changed-ink">
           <Trash2 className="size-4" /> This board is in the trash. Changes are still saved.
@@ -596,6 +613,8 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
             initialFiles={load.files}
             theme={resolvedTheme === "dark" ? "dark" : "light"}
             canvasMode={canvasMode}
+            readOnly={readOnly}
+            shareToken={shareToken}
             view={view}
             initialAiPrompt={pendingPrompt}
             updatedAt={meta?.updatedAt}
