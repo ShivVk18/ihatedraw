@@ -2,7 +2,7 @@ import { agentContextSchema, type AgentContextInput } from "@sketchdoc/core/cont
 import type { Diagram, DiagramKind } from "@sketchdoc/core/diagram";
 import { DIAGRAM_SYSTEM_PROMPT, buildDiagramUserMessage, buildRepairMessage, diagramResponseJsonSchema } from "./prompt";
 import { DiagramParseError, repairDiagram } from "./repair";
-import { DiagramGenerationError, type ModelTransport, type ModelTurn } from "./transport";
+import { DiagramGenerationError, type ModelAttachment, type ModelTransport, type ModelTurn } from "./transport";
 
 export interface GenerateDiagramOptions {
   transport: ModelTransport;
@@ -12,6 +12,10 @@ export interface GenerateDiagramOptions {
   kind?: DiagramKind;
   /** ≤600 chars describing what is already on the board. */
   boardSummary?: string;
+  /** Extra shaping for outputs that are not one kind (e.g. notes, flashcards). */
+  formatHint?: string;
+  /** Files attached to the prompt; sent with the first request. */
+  attachments?: readonly ModelAttachment[];
   signal?: AbortSignal;
 }
 
@@ -46,6 +50,8 @@ export async function generateDiagram(
         quality,
         ...(opts.kind ? { kind: opts.kind } : {}),
         ...(opts.boardSummary ? { boardSummary: opts.boardSummary } : {}),
+        ...(opts.formatHint ? { formatHint: opts.formatHint } : {}),
+        ...(opts.attachments?.length ? { attachmentNames: opts.attachments.map((a) => a.name) } : {}),
       }),
     },
   ];
@@ -64,11 +70,14 @@ export async function generateDiagram(
         responseJsonSchema,
         quality,
         temperature: 0.2,
+        ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
         ...(opts.signal ? { signal: opts.signal } : {}),
       });
     } catch (err) {
       if (err instanceof DiagramGenerationError) throw err;
       if (isAbort(err) || opts.signal?.aborted) throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
+      // fetch() rejects with a TypeError when the request never reached the provider.
+      if (err instanceof TypeError) throw new DiagramGenerationError("NETWORK", err.message || "Network error calling the AI.");
       throw new DiagramGenerationError("PROVIDER_ERROR", err instanceof Error ? err.message : "Network error calling the AI.");
     }
     modelMs += now() - t0;

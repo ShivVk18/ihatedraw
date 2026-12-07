@@ -9,7 +9,7 @@ import { Panel } from "@sketchdoc/ui/components/panel";
 import { HatchBar } from "@sketchdoc/ui/components/hatch-bar";
 import { AgentPill } from "@sketchdoc/ui/components/agent-pill";
 import { MonoLabel } from "@sketchdoc/ui/components/mono-label";
-import { AI_PROVIDERS, useBYOKStore } from "@/ai/key-store";
+import { GEMINI_MODELS, useComposer } from "@/features/composer/store";
 import { useLabels } from "@sketchdoc/ui/labels";
 import { useProfile } from "@/features/profile/store";
 import { suggestionsFor } from "@/features/profile/fields";
@@ -30,10 +30,9 @@ function Hero() {
   const changedThisWeek = useWorkspace(
     (s) => Object.values(s.drawings).filter((d) => d.updatedAt >= new Date(Date.now() - WEEK_MS).toISOString()).length,
   );
-  const activeProvider = useBYOKStore((st) => st.activeProvider);
-  const model = useBYOKStore((st) => st.models[st.activeProvider]);
-  const setModel = useBYOKStore((st) => st.setModel);
-  const models = AI_PROVIDERS[activeProvider].models.map((m) => ({ value: m, label: prettyModelName(m) }));
+  const model = useComposer((st) => st.model);
+  const setModel = useComposer((st) => st.setModel);
+  const models = GEMINI_MODELS.map((m) => ({ value: m, label: prettyModelName(m) }));
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const labels = useLabels();
@@ -77,7 +76,7 @@ function Hero() {
         inputLabel="Make a board: paste notes or describe what you need"
         models={models}
         model={model}
-        onModelChange={(m) => setModel(activeProvider, m)}
+        onModelChange={setModel}
         submitLabel={labels.t("composer.submit.dashboard")}
       />
       <ul

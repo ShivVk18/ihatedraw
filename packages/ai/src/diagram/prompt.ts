@@ -104,9 +104,13 @@ export function buildContextBlock(ctx: AgentContext, opts: ContextBlockOptions =
 export function buildDiagramUserMessage(
   prompt: string,
   ctx: AgentContext,
-  opts: ContextBlockOptions & { quality?: "fast" | "detailed" } = {},
+  opts: ContextBlockOptions & { quality?: "fast" | "detailed"; formatHint?: string; attachmentNames?: readonly string[] } = {},
 ): string {
   const parts = [buildContextBlock(ctx, opts), "", `<request>\n${prompt.trim()}\n</request>`];
+  if (opts.attachmentNames?.length) {
+    parts.push("", `The user attached: ${opts.attachmentNames.join(", ")}. Base the diagram on their content; the request says what to make of it.`);
+  }
+  if (opts.formatHint) parts.push("", `<format>\n${opts.formatHint}\n</format>`);
   if (opts.quality === "detailed") parts.push("", "Prefer completeness: cover every standard part, with notes where they help.");
   return parts.join("\n");
 }

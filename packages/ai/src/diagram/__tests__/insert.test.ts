@@ -89,6 +89,37 @@ describe("animateInsert", () => {
     expect(wide.log.filter((l) => l.op === "scroll" && !l.fit)).toHaveLength(0);
   });
 
+  it("emits card start/done for every card in order, and pause/resume", async () => {
+    const { port } = createMockCanvasPort();
+    const seen: string[] = [];
+    const total = rendered.steps.filter((st) => st.kind === "node").length;
+    const s = animateInsert(port, rendered, {
+      events: {
+        onCardStart: (id, rect, p) => {
+          expect(rect.width).toBeGreaterThan(0);
+          expect(p.total).toBe(total);
+          seen.push(`start:${p.index}`);
+        },
+        onCardDone: (_id, p) => seen.push(`done:${p.index}`),
+        onPause: () => seen.push("pause"),
+        onResume: () => seen.push("resume"),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    s.pause();
+    s.resume();
+    await vi.runAllTimersAsync();
+    await s.done;
+    const starts = seen.filter((e) => e.startsWith("start:"));
+    const dones = seen.filter((e) => e.startsWith("done:"));
+    expect(starts).toHaveLength(total);
+    expect(dones).toHaveLength(total);
+    // Every card is closed before the next one opens.
+    for (let i = 1; i <= total; i++) expect(seen.indexOf(`done:${i}`)).toBeLessThan(i < total ? seen.indexOf(`start:${i + 1}`) : Infinity);
+    expect(seen).toContain("pause");
+    expect(seen.indexOf("resume")).toBeGreaterThan(seen.indexOf("pause"));
+  });
+
   it("instant mode commits at once and fits", async () => {
     const { port, log } = createMockCanvasPort();
     const s = animateInsert(port, rendered, { instant: true, undoLabel: "Krebs" });

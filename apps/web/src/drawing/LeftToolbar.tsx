@@ -96,16 +96,15 @@ const GEOMETRY_TOOLS: Array<{
 export interface LeftToolbarProps {
   activeTool: string;
   onSelectTool: (tool: CanvasToolType) => void;
-  aiOpen: boolean;
-  onToggleAi: () => void;
+  /** Focuses the AI bar (the wand). */
+  onFocusAi: () => void;
   readOnly?: boolean;
 }
 
 export function LeftToolbar({
   activeTool,
   onSelectTool,
-  aiOpen,
-  onToggleAi,
+  onFocusAi,
   readOnly = false,
 }: LeftToolbarProps) {
   const [lastGeom, setLastGeom] = useState<GeometrySubTool>("diamond");
@@ -124,7 +123,7 @@ export function LeftToolbar({
       aria-label="Tools"
       data-testid="left-toolbar"
       orientation="responsive"
-      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2 max-sm:top-auto max-sm:right-3 max-sm:bottom-[84px] max-sm:max-h-none"
+      className="pointer-events-auto absolute top-16 left-3 z-10 max-h-[calc(100%-168px)] lg:top-1/2 lg:max-h-[calc(100%-136px)] lg:-translate-y-1/2 max-sm:top-auto max-sm:right-3 max-sm:bottom-[124px] max-sm:max-h-none"
     >
       <ToolDockButton label="Select" shortcut="V" icon={MousePointer2} active={activeTool === "selection"} onClick={() => onSelectTool("selection")} />
       <ToolDockButton label="Pan" shortcut="H" icon={Hand} active={activeTool === "hand"} onClick={() => onSelectTool("hand")} />
@@ -175,7 +174,7 @@ export function LeftToolbar({
           <ToolDockButton label="Eraser" shortcut="E" icon={Eraser} active={activeTool === "eraser"} onClick={() => onSelectTool("eraser")} />
 
           <ToolDockSeparator />
-          <ToolDockButton label={labels.t("tool.makeDiagram")} shortcut="⌘J" icon={Wand2} active={aiOpen} testId="ai-create-trigger" onClick={onToggleAi} />
+          <ToolDockButton label={labels.t("tool.makeDiagram")} shortcut="⌘J" icon={Wand2} active={false} testId="ai-focus-trigger" onClick={onFocusAi} />
         </>
       )}
     </ToolDock>

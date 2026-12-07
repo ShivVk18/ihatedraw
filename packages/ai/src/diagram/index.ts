@@ -8,10 +8,12 @@
 export { generateDiagram, type GenerateDiagramOptions, type GeneratedDiagram } from "./generate";
 export {
   createFixtureTransport,
+  checkGeminiKey,
   createGeminiTransport,
   DiagramGenerationError,
   type DiagramErrorCode,
   type GeminiTransportOptions,
+  type ModelAttachment,
   type ModelRequest,
   type ModelResponse,
   type ModelTransport,
@@ -30,6 +32,15 @@ export {
   type InsertSession,
   type InsertStatus,
 } from "./insert";
+export {
+  createGenerationEmitter,
+  type CardProgress,
+  type GenerationEmitter,
+  type GenerationEvents,
+  type GenerationListener,
+  type GenerationStats,
+  type SceneRect,
+} from "./events";
 export { checkGraph, READABLE_VIEWPORT, type GeometryIssue } from "./check";
 export type {
   Box,

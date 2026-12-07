@@ -12,7 +12,8 @@
     "./handle-provider": "./src/handle-provider.tsx",
     "./diagram-port": "./src/diagram-port.ts",
     "./collab/yjs-room": "./src/collab/yjs-room.ts",
-    "./collab/*": "./src/collab/*.tsx"
+    "./collab/*": "./src/collab/*.tsx",
+    "./mascot/Pip": "./src/mascot/Pip.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -24,6 +25,7 @@
     "@sketchdoc/core": "workspace:*",
     "@sketchdoc/ui": "workspace:*",
     "lucide-react": "^1.77.0",
+    "motion": "^15.0.1",
     "sonner": "^2.0.8",
     "y-indexeddb": "^9.0.12",
     "yjs": "^13.6.33"
@@ -33,12 +35,12 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
+    "@sketchdoc/config": "workspace:*",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@sketchdoc/config": "workspace:*",
     "eslint": "^9",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "typescript": "^5",
     "vitest": "5.1.1"
   }

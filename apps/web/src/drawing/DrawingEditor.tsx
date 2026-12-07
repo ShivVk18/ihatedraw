@@ -32,21 +32,20 @@ import { SketchCanvas, type GridStyle } from "./SketchCanvas";
 import { toAppStatePatch } from "./pen-properties";
 import { LeftToolbar, type CanvasToolType } from "./LeftToolbar";
 import { CanvasControls } from "./CanvasControls";
-import { SelectionBar, type AiContextAction } from "./SelectionBar";
+import { SelectionBar } from "./SelectionBar";
 import { RightInspector } from "./RightInspector";
 import { VisualHistoryDrawer } from "./VisualHistoryDrawer";
 import { createLocalSnapshot, markDrawingSynced, queueOfflineSync, saveLocalDrawing } from "@/local/persistence";
-import { AIStudioPanel } from "@/ai/AIStudioPanel";
 import { AICommandPalette } from "@/ai/AICommandPalette";
-import { AskSketchAIBar } from "@/ai/AskSketchAIBar";
 import { AICursorOverlay } from "@/ai/AICursorOverlay";
+import { AIBar } from "@/features/composer/AIBar";
+import { PipLayer } from "@/features/composer/PipLayer";
+import { usePipMode } from "@/features/composer/pip-mode";
+import { useComposer } from "@/features/composer/store";
+import { useGenerationRunner } from "@/features/composer/use-generation-runner";
 import type { AICursorState } from "@sketchdoc/ai/construction-controller";
 import { CanvasCommandExecutor, type CommandExecutionResult } from "@sketchdoc/ai/commands/executor";
-import { parseDeterministicCommand } from "@sketchdoc/ai/commands/local-parser";
-import { planCanvasCommandWithLLM } from "@sketchdoc/ai/commands/llm-planner";
 import type { CanvasCommand } from "@sketchdoc/ai/commands/schema";
-import { useBYOKStore } from "@/ai/key-store";
-import type { AIGenerationMode } from "@sketchdoc/ai/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@sketchdoc/canvas-kit/collab/yjs-room";
 import { LiveCursors } from "@sketchdoc/canvas-kit/collab/LiveCursors";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
@@ -91,7 +90,7 @@ export interface DrawingEditorProps {
   /** Last saved time, shown in the spec doc meta line. */
   updatedAt?: string;
   saving?: boolean;
-  /** Prefills the AI panel once on mount (e.g. a prompt sent from Home). */
+  /** Prefills the AI bar once on mount (e.g. a prompt sent from Home). */
   initialAiPrompt?: string;
   readOnly?: boolean;
   historyOpen?: boolean;
@@ -99,9 +98,6 @@ export interface DrawingEditorProps {
   commentsOpen?: boolean;
   onCloseComments?: () => void;
   visibility?: "PRIVATE" | "SHARED";
-  aiOpen?: boolean;
-  onToggleAi?: () => void;
-  onAiContextAction?: (action: AiContextAction, selected: readonly CanvasElement[]) => void;
   onPeersChange?: (peers: AwarenessPeer[]) => void;
   onStatusChange: (status: SaveStatus, error?: unknown) => void;
   /** Called after a successful save or thumbnail update with fresh metadata. */
@@ -109,6 +105,8 @@ export interface DrawingEditorProps {
   /** Called when the canvas goes from empty to non-empty or back. */
   onEmptyChange?: (empty: boolean) => void;
 }
+
+const HIDDEN_CURSOR: AICursorState = { visible: false, x: 0, y: 0, action: "" };
 
 export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>(
   function DrawingEditor(
@@ -125,9 +123,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       historyOpen = false,
       onCloseHistory,
       visibility = "PRIVATE",
-      aiOpen = false,
-      onToggleAi,
-      onAiContextAction,
       onPeersChange,
       onStatusChange,
       onMetaChange,
@@ -167,8 +162,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const [handleBusy, setHandleBusy] = useState<{ busy: boolean; status?: string }>({ busy: false });
     const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>({});
     const [gridStyle, setGridStyle] = useState<GridStyle>("none");
-    const [aiInitialMode, setAiInitialMode] = useState<AIGenerationMode | undefined>(initialAiPrompt ? "diagram" : undefined);
-    const [aiInitialPrompt, setAiInitialPrompt] = useState<string | undefined>(initialAiPrompt);
     const [aiPaletteOpen, setAiPaletteOpen] = useState(false);
     const [, setCommandStatus] = useState<CommandExecutionResult | null>(null);
     const lastAiElementIdsRef = useRef<string[]>([]);
@@ -701,34 +694,6 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     /** Clear of the tool dock (left) and the agent composer (bottom). */
     const aiCanvasOffsets = useMemo(() => ({ left: 96, right: 32, top: 32, bottom: 104 }), []);
 
-    /** Where the AI panel floats over the canvas, so fits can avoid it. */
-    const aiPanelRect = useCallback(() => {
-      if (typeof document === "undefined") return null;
-      const panel = document.querySelector('[data-testid="ai-studio-panel"]');
-      const host = document.querySelector('[data-testid="sketch-canvas-host"]');
-      if (!panel || !host) return null;
-      const p = panel.getBoundingClientRect();
-      const h = host.getBoundingClientRect();
-      return { x: p.left - h.left, y: p.top - h.top, width: p.width, height: p.height };
-    }, []);
-
-    /** Frames a diagram that is being drawn so the whole run stays in view. */
-    const handleFrameAiElements = useCallback(
-      (els: CanvasElement[]) => {
-        apiRef.current?.scrollToContent(els, {
-          fitToViewport: true,
-          viewportZoomFactor: 0.9,
-          minZoom: 0.45,
-          maxZoom: 1,
-          animate: true,
-          duration: 400,
-          canvasOffsets: aiCanvasOffsets,
-          avoidRect: aiPanelRect(),
-        });
-      },
-      [aiCanvasOffsets, aiPanelRect],
-    );
-
     /**
      * Undo checkpoint taken when an AI run starts. Live updates and the final
      * commit don't push history, so one Undo removes the whole run.
@@ -776,38 +741,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         animate: true,
         duration: 400,
         canvasOffsets: aiCanvasOffsets,
-        avoidRect: aiPanelRect(),
       });
-    }, [aiCanvasOffsets, aiPanelRect]);
-
-    const handleSelectGenerated = useCallback((ids: string[]) => {
-      const ex = apiRef.current;
-      if (!ex || ids.length === 0) return;
-      const nextSelected = Object.fromEntries(ids.map((id) => [id, true as const]));
-      ex.updateScene({ appState: { selectedElementIds: nextSelected } });
-    }, []);
-
-    const handleApplyAiElements = useCallback(
-      (newElements: CanvasElement[], mode: "append" | "replace_selected" = "append") => {
-        const ex = apiRef.current;
-        if (!ex || newElements.length === 0) return;
-        const existing = ex.getSceneElements();
-        const sel = ex.getAppState().selectedElementIds ?? {};
-        const merged =
-          mode === "replace_selected"
-            ? [...existing.filter((el) => !sel[el.id]), ...newElements]
-            : [...existing, ...newElements];
-        const nextSelected = Object.fromEntries(newElements.map((el) => [el.id, true as const]));
-        lastAiElementIdsRef.current = newElements.map((el) => el.id);
-        ex.updateScene({
-          elements: merged,
-          appState: { selectedElementIds: nextSelected },
-          captureUpdate: "IMMEDIATELY",
-        });
-        ex.scrollToContent(newElements, { fitToContent: true, animate: true });
-      },
-      [],
-    );
+    }, [aiCanvasOffsets]);
 
     const commandExecutorRef = useRef<CanvasCommandExecutor | null>(null);
     const getCommandExecutor = useCallback(() => {
@@ -847,14 +782,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
                 },
               });
             }
-            setAiInitialMode("expand");
-            setAiInitialPrompt(prompt ?? "Expand selection with related nodes");
-            if (!aiOpen) onToggleAi?.();
+            useComposer.getState().prefill(prompt ?? "Expand selection with related nodes", "expand");
           },
         });
       }
       return commandExecutorRef.current;
-    }, [aiOpen, onToggleAi]);
+    }, []);
 
     const saveRecoverySnapshot = useCallback(
       (label: string) => {
@@ -890,49 +823,14 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [getCommandExecutor, saveRecoverySnapshot],
     );
 
-    const handleExecutePrompt = useCallback(
-      async (prompt: string): Promise<boolean> => {
-        const ex = apiRef.current;
-        const elements = ex?.getSceneElements() ?? [];
-        const sel = ex?.getAppState().selectedElementIds ?? {};
-        const hasSel = Object.values(sel).some(Boolean);
-
-        const localCmd = parseDeterministicCommand(prompt, hasSel);
-        if (localCmd) {
-          await executeCanvasCommand(localCmd);
-          return true;
-        }
-
-        const byok = useBYOKStore.getState();
-        const apiKey = byok.keys[byok.activeProvider] ?? "";
-        if (apiKey || byok.activeProvider === "custom") {
-          const planned = await planCanvasCommandWithLLM({
-            provider: byok.activeProvider,
-            apiKey,
-            model: byok.models[byok.activeProvider],
-            customBaseUrl: byok.customBaseUrl,
-            prompt,
-            elements,
-            selectedIds: sel,
-          });
-          if (planned.kind === "command") {
-            await executeCanvasCommand(planned.command);
-            return true;
-          }
-        }
-        return false;
-      },
-      [executeCanvasCommand],
-    );
-
-    // Capture Cmd/Ctrl+K inside the editor for the AI Command Palette.
+    // Cmd/Ctrl+K focuses the AI bar.
     useEffect(() => {
       if (readOnly) return;
       const onKey = (e: KeyboardEvent) => {
         if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k") {
           e.preventDefault();
           e.stopPropagation();
-          setAiPaletteOpen((v) => !v);
+          useComposer.getState().requestFocus();
         }
       };
       window.addEventListener("keydown", onKey, { capture: true });
@@ -977,7 +875,31 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       [canvasElements, selectedIds],
     );
 
-    const agentBusy = aiCursor.visible || handleBusy.busy;
+    const composerBusy = useComposer((s) => s.busy);
+    const pipMode = usePipMode();
+    const pipActive = useComposer((s) => s.phase !== "idle");
+    const pipOnStage = pipActive && pipMode === "full";
+    const agentBusy = aiCursor.visible || handleBusy.busy || composerBusy;
+
+    useGenerationRunner({
+      handle: canvasHandle,
+      selectedElements,
+      existingElements: canvasElements,
+      onUpsertElements: handleUpsertAiElements,
+      onCommitElements: handleCommitAiElements,
+      onBeforeAiMutate: () => {
+        saveRecoverySnapshot("Before AI generation");
+        handleBeginAiRun();
+      },
+      onRemoveElementsById: handleRemoveElementsById,
+      onCursorUpdate: setAiCursor,
+      onAwarenessBroadcast: (c) => collabRef.current?.updateAiPresence(c),
+    });
+
+    // A prompt sent from Home lands in the bar once, prefilled and focused.
+    useEffect(() => {
+      if (initialAiPrompt) useComposer.getState().prefill(initialAiPrompt, "diagram");
+    }, [initialAiPrompt]);
     const spec = useSpecState(canvasElements, selectedIds, agentBusy);
 
     /** Doc → canvas: select the linked card and bring it into view. */
@@ -1055,7 +977,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
                   width: canvasPanelRef.current?.clientWidth ?? 800,
                   height: canvasPanelRef.current?.clientHeight ?? 600,
                 }),
-                getSafeArea: () => ({ offsets: aiCanvasOffsets, avoidRect: aiPanelRect() }),
+                getSafeArea: () => ({ offsets: aiCanvasOffsets, avoidRect: null }),
                 setAgentCursor: (c) =>
                   setAiCursor(c ? { visible: true, x: c.x, y: c.y, action: c.label ?? "" } : { visible: false, x: 0, y: 0, action: "" }),
                 setAgentBusy: (busy, status) => setHandleBusy({ busy, status }),
@@ -1077,8 +999,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           <LeftToolbar
             activeTool={activeTool}
             onSelectTool={handleSelectTool}
-            aiOpen={aiOpen}
-            onToggleAi={() => onToggleAi?.()}
+            onFocusAi={() => useComposer.getState().requestFocus()}
             readOnly={readOnly}
           />
 
@@ -1097,46 +1018,19 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             onToggleLockSelected={handleToggleLockSelected}
             onDeleteSelected={handleDeleteSelected}
             onAiAction={(action, presetPrompt) => {
-              setAiInitialMode(action);
-              setAiInitialPrompt(presetPrompt);
-              if (onAiContextAction) onAiContextAction(action, selectedElements);
-              else if (!aiOpen) onToggleAi?.();
+              useComposer.getState().prefill(presetPrompt, action);
             }}
           />
 
-          <AIStudioPanel
-            key={`${aiInitialMode ?? "default"}:${aiInitialPrompt ?? ""}`}
-            open={aiOpen && !readOnly}
-            initialMode={aiInitialMode}
-            initialPrompt={aiInitialPrompt}
-            selectedElements={selectedElements}
-            existingElements={canvasElements}
-            onClose={() => onToggleAi?.()}
-            onApplyElements={handleApplyAiElements}
-            onUpsertElements={handleUpsertAiElements}
-            onCommitElements={handleCommitAiElements}
-            onExecuteCommandPrompt={handleExecutePrompt}
-            onBeforeAiMutate={() => {
-              saveRecoverySnapshot("Before AI generation");
-              handleBeginAiRun();
-            }}
-            onFrameElements={handleFrameAiElements}
-            onRemoveElementsById={handleRemoveElementsById}
-            onCursorUpdate={setAiCursor}
-            onAwarenessBroadcast={(c) => collabRef.current?.updateAiPresence(c)}
-            onEditGenerated={handleSelectGenerated}
-          />
-
-          <AICursorOverlay cursor={aiCursor} viewport={viewport} />
+          {/* Pip replaces the agent pointer while it draws. */}
+          <AICursorOverlay cursor={pipOnStage ? HIDDEN_CURSOR : aiCursor} viewport={viewport} />
 
           <AICommandPalette
             open={aiPaletteOpen && !readOnly}
             hasSelection={selectedElements.length > 0}
             onOpenChange={setAiPaletteOpen}
             onRunCommand={(mode, presetPrompt) => {
-              setAiInitialMode(mode);
-              setAiInitialPrompt(presetPrompt);
-              if (!aiOpen) onToggleAi?.();
+              useComposer.getState().prefill(presetPrompt, mode);
             }}
             onExecuteDirectCommand={(cmd) => {
               void executeCanvasCommand(cmd);
@@ -1144,6 +1038,8 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           />
 
           <LiveCursors peers={peers} />
+
+          {!readOnly && <PipLayer />}
 
           <CanvasControls
             zoom={zoom}
@@ -1157,17 +1053,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           />
 
           {!readOnly && (
-            <AskSketchAIBar
+            <AIBar
               mentions={mentions}
               onRemoveMention={handleRemoveMention}
-              busy={agentBusy}
-              hasSelection={selectedElements.length > 0}
               onOpenPalette={() => setAiPaletteOpen(true)}
-              onQuickAction={(mode, presetPrompt) => {
-                setAiInitialMode(mode);
-                setAiInitialPrompt(presetPrompt);
-                if (!aiOpen) onToggleAi?.();
-              }}
             />
           )}
 

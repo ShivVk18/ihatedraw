@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useShallow } from "zustand/react/shallow";
 import { useTheme } from "next-themes";
@@ -30,6 +30,7 @@ import { SHORTCUTS } from "./CommandPalette";
 import { EmptyArt, EmptyState, FolderGlyph, Kbd, Section, absoluteTime, relativeTime } from "./primitives";
 import { PageBody, PageFrame, PageHeader, PageTitle } from "./WorkspaceLayout";
 import { ProfileSettings } from "@/features/profile/ProfileSettings";
+import { useComposer } from "@/features/composer/store";
 
 function Crumb({ children }: { children: React.ReactNode }) {
   return (
@@ -359,6 +360,28 @@ function SettingsRow({ title, description, children }: { title: string; descript
   );
 }
 
+function PipSetting() {
+  const showPip = useComposer((s) => s.prefs.showPip);
+  const loaded = useComposer((s) => s.prefsLoaded);
+  const updatePrefs = useComposer((s) => s.updatePrefs);
+  useEffect(() => {
+    void useComposer.getState().loadPrefs();
+  }, []);
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-4 text-[13.5px]">
+      <span>Show Pip while generating</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={showPip}
+        disabled={!loaded}
+        onChange={(e) => updatePrefs({ showPip: e.target.checked })}
+        className="size-4 accent-[var(--accent)]"
+      />
+    </label>
+  );
+}
+
 export function SettingsPage() {
   const name = useWorkspace((s) => s.settings.workspaceName);
   const counts = useWorkspace(
@@ -406,6 +429,9 @@ export function SettingsPage() {
                   </button>
                 ))}
               </div>
+            </SettingsRow>
+            <SettingsRow title="AI drawing" description="Pip draws your diagram card by card. Off shows a progress line instead.">
+              <PipSetting />
             </SettingsRow>
             <SettingsRow title="Your data" description="Boards are saved to the server; images and covers are stored beside them.">
               <dl className="grid grid-cols-3 gap-2 text-center">

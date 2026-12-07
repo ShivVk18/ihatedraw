@@ -35,6 +35,13 @@
   /* AI agent: lime only on ink */
   --agent: #c8f45a;
   --agent-ink: #16181d;
+  /* Pip and the AI bar key dot: the same in both themes. */
+  --pip-ink: #16181d;
+  --pip-visor: #2a2d35;
+  --pip-pencil: #2f5bff;
+  --pip-tip: #f6ddbf;
+  --key-missing: #ffb86b;
+  --key-error: #ff6b6b;
   --mention-bg: #2a2d35;
   --mention-ink: #c9d4ff;
 

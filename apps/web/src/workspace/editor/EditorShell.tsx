@@ -75,6 +75,7 @@ import { folderHref, useWorkspaceActions } from "../actions";
 import { EmptyArt, EmptyState, Kbd, LogoTile, relativeTime } from "../components/primitives";
 import { LabelsProvider, useLabels, type BoardMode, type Labels } from "@sketchdoc/ui/labels";
 import { resolveMode, useProfile } from "@/features/profile/store";
+import { useComposer } from "@/features/composer/store";
 
 /** sessionStorage key prefix for a prompt handed over from the Home composer. */
 export const PENDING_PROMPT_PREFIX = "outpost:pending-prompt:";
@@ -187,7 +188,6 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
   const [empty, setEmpty] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const canvasMode: CanvasMode = "canvas";
@@ -277,7 +277,6 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
         if (pending) {
           sessionStorage.removeItem(key);
           setPendingPrompt(pending);
-          setAiOpen(true);
         }
       }
       if (!cancelled) setResult({ key: loadKey, value });
@@ -318,7 +317,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
       } else if (!e.shiftKey && key === "j") {
         e.preventDefault();
         e.stopPropagation();
-        setAiOpen((v) => !v);
+        useComposer.getState().requestFocus();
       }
     };
     window.addEventListener("keydown", onKey, { capture: true });
@@ -628,9 +627,6 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
             commentsOpen={commentsOpen}
             onCloseComments={() => setCommentsOpen(false)}
             visibility={visibility}
-            aiOpen={aiOpen}
-            onToggleAi={() => setAiOpen((v) => !v)}
-            onAiContextAction={() => setAiOpen(true)}
             onPeersChange={setPeers}
             onStatusChange={onStatusChange}
             onMetaChange={patchDrawing}

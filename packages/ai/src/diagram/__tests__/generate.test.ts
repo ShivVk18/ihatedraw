@@ -121,3 +121,32 @@ describe("Gemini transport", () => {
     await expect(createGeminiTransport({ apiKey: " ", model: "m" })(req)).rejects.toBeInstanceOf(DiagramGenerationError);
   });
 });
+
+describe("attachments and format hints", () => {
+  it("passes attachments and the format hint to the model", async () => {
+    const t = createFixtureTransport([krebs.raw]);
+    await generateDiagram("Turn this into flashcards", { mode: "study", level: "college", language: "en" }, {
+      transport: t,
+      formatHint: "Flashcards: one card per term.",
+      attachments: [{ name: "notes.pdf", mimeType: "application/pdf", data: "JVBERi0=" }],
+    });
+    const req = t.calls[0]!;
+    expect(req.attachments).toEqual([{ name: "notes.pdf", mimeType: "application/pdf", data: "JVBERi0=" }]);
+    expect(req.turns[0]!.text).toContain("<format>\nFlashcards: one card per term.\n</format>");
+    expect(req.turns[0]!.text).toContain("The user attached: notes.pdf");
+  });
+
+  it("sends attachments to Gemini as inlineData on the first user turn", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: krebs.raw }] } }] }), { status: 200 }));
+    const transport = createGeminiTransport({ apiKey: "k", model: "gemini-3-flash-preview", fetch: fetchMock as unknown as typeof fetch });
+    await generateDiagram("Diagram this", { mode: "study", level: "college", language: "en" }, {
+      transport,
+      attachments: [{ name: "a.png", mimeType: "image/png", data: "iVBORw0=" }],
+    });
+    const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string) as {
+      contents: Array<{ parts: Array<{ inlineData?: { mimeType: string; data: string }; text?: string }> }>;
+    };
+    expect(body.contents[0]!.parts[0]).toEqual({ inlineData: { mimeType: "image/png", data: "iVBORw0=" } });
+    expect(body.contents[0]!.parts.at(-1)!.text).toContain("Diagram this");
+  });
+});

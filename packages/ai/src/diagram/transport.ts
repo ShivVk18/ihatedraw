@@ -10,9 +10,19 @@ export interface ModelTurn {
   text: string;
 }
 
+/** A file the user attached to the prompt, sent inline to the model. */
+export interface ModelAttachment {
+  name: string;
+  mimeType: string;
+  /** Base64, no data: prefix. */
+  data: string;
+}
+
 export interface ModelRequest {
   system: string;
   turns: ModelTurn[];
+  /** Added to the first user turn (images, PDFs, text files). */
+  attachments?: readonly ModelAttachment[];
   responseJsonSchema: Record<string, unknown>;
   quality: "fast" | "detailed";
   temperature: number;
@@ -27,7 +37,7 @@ export interface ModelResponse {
 
 export type ModelTransport = (req: ModelRequest) => Promise<ModelResponse>;
 
-export type DiagramErrorCode = "MISSING_KEY" | "INVALID_KEY" | "ABORTED" | "INVALID_OUTPUT" | "RATE_LIMITED" | "PROVIDER_ERROR";
+export type DiagramErrorCode = "MISSING_KEY" | "INVALID_KEY" | "ABORTED" | "INVALID_OUTPUT" | "RATE_LIMITED" | "NETWORK" | "PROVIDER_ERROR";
 
 export class DiagramGenerationError extends Error {
   constructor(
@@ -40,7 +50,8 @@ export class DiagramGenerationError extends Error {
 }
 
 export function httpError(status: number, body: string, provider = "Gemini"): DiagramGenerationError {
-  if (status === 401 || status === 403) return new DiagramGenerationError("INVALID_KEY", `${provider}: the API key was refused.`);
+  const badKey = status === 400 && /API_KEY_INVALID|API key not valid/i.test(body);
+  if (status === 401 || status === 403 || badKey) return new DiagramGenerationError("INVALID_KEY", `${provider}: the API key was refused.`);
   if (status === 429) return new DiagramGenerationError("RATE_LIMITED", `${provider}: too many requests. Wait a moment and try again.`);
   if (status === 503) return new DiagramGenerationError("PROVIDER_ERROR", `${provider} is busy right now (503). Try again.`);
   return new DiagramGenerationError("PROVIDER_ERROR", `${provider} error (${status}): ${body.slice(0, 180) || "request failed"}`);
@@ -72,7 +83,15 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
     const body = (config: Record<string, unknown>) =>
       JSON.stringify({
         systemInstruction: { parts: [{ text: req.system }] },
-        contents: req.turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+        contents: req.turns.map((t, i) => ({
+          role: t.role,
+          parts: [
+            ...(i === 0 && req.attachments?.length
+              ? req.attachments.map((a) => ({ inlineData: { mimeType: a.mimeType, data: a.data } }))
+              : []),
+            { text: t.text },
+          ],
+        })),
         generationConfig: config,
       });
 
@@ -133,6 +152,30 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
     }
     throw httpError(last?.status ?? 500, last?.text ?? "");
   };
+}
+
+/**
+ * Cheap key check for the composer's Save step: lists one model, which costs
+ * no tokens. Resolves when Gemini accepts the key; otherwise throws a
+ * DiagramGenerationError (INVALID_KEY, RATE_LIMITED, NETWORK or PROVIDER_ERROR).
+ */
+export async function checkGeminiKey(apiKey: string, opts: { fetch?: typeof fetch; signal?: AbortSignal } = {}): Promise<void> {
+  const key = apiKey.trim();
+  if (!key) throw new DiagramGenerationError("MISSING_KEY", "Add your Gemini API key.");
+  const doFetch = opts.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  let res: Response;
+  try {
+    res = await doFetch(`${GEMINI_BASE}?pageSize=1`, {
+      method: "GET",
+      headers: { "x-goog-api-key": key },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  } catch (err) {
+    if (opts.signal?.aborted) throw new DiagramGenerationError("ABORTED", "Key check cancelled.");
+    throw new DiagramGenerationError("NETWORK", err instanceof Error ? err.message : "Network error calling Gemini.");
+  }
+  if (res.ok) return;
+  throw httpError(res.status, await res.text());
 }
 
 /**

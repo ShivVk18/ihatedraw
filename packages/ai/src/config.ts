@@ -84,6 +84,8 @@ export interface AIConstructionPreferences {
   textReveal: boolean;
   autoLayout: boolean;
   respectReducedMotion: boolean;
+  /** Show Pip, the drawing mascot, while a diagram is generated. */
+  showPip: boolean;
 }
 
 export const DEFAULT_CONSTRUCTION_PREFS: AIConstructionPreferences = {
@@ -95,6 +97,7 @@ export const DEFAULT_CONSTRUCTION_PREFS: AIConstructionPreferences = {
   textReveal: true,
   autoLayout: true,
   respectReducedMotion: true,
+  showPip: true,
 };
 
 export function isReducedMotionActive(prefs: AIConstructionPreferences): boolean {
