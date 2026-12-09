@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { MoreHorizontal, Star } from "lucide-react";
 import { ContextMenu, ContextMenuTrigger } from "@sketchdoc/ui/components/context-menu";
@@ -18,15 +19,18 @@ import { useLabels } from "@sketchdoc/ui/labels";
 
 /** Rendered preview of a drawing, or a quiet "blank sheet" when there is none yet. */
 export function Thumbnail({ url, className, padded = true }: { url: string | null; className?: string; padded?: boolean }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImg = Boolean(url) && failedUrl !== url;
   return (
     <div className={cn("paper-dots relative overflow-hidden", className)}>
-      {url ? (
+      {showImg && url ? (
         // eslint-disable-next-line @next/next/no-img-element -- versioned API image, no optimisation needed
         <img
           src={url}
           alt=""
           draggable={false}
           loading="lazy"
+          onError={() => setFailedUrl(url)}
           className={cn(
             "absolute inset-0 size-full object-contain transition-transform duration-300 ease-out group-hover/card:scale-[1.015]",
             padded && "p-4",
@@ -170,16 +174,19 @@ export function DrawingCard({ id, showLocation = false, surface = "grid" }: { id
 
 /** Mini canvas (dot grid + the real thumbnail, or placeholder cards) beside a mini doc. */
 function BoardThumb({ url }: { url: string | null }) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImg = Boolean(url) && failedUrl !== url;
   return (
     <div className="flex aspect-[16/10] overflow-hidden rounded-[14px] border border-border bg-panel">
       <div className="dot-grid relative flex-[0_0_62%] overflow-hidden border-r border-border [background-size:12px_12px]">
-        {url ? (
+        {showImg && url ? (
           // eslint-disable-next-line @next/next/no-img-element -- versioned API image, no optimisation needed
           <img
             src={url}
             alt=""
             draggable={false}
             loading="lazy"
+            onError={() => setFailedUrl(url)}
             className="absolute inset-0 size-full object-contain p-3 transition-transform duration-200 ease-out group-hover/card:scale-[1.02] dark:[filter:invert(91%)_hue-rotate(180deg)]"
           />
         ) : (

@@ -1,13 +1,21 @@
 import { AppError } from "@/server/errors";
 import { handler, json, readBinary, redirectToSigned } from "@/server/http";
-import { getThumbnailUrl, putThumbnail } from "@/server/services/drawings";
+import { getThumbnailOrSvg, putThumbnail } from "@/server/services/drawings";
 import { MAX_THUMBNAIL_BYTES } from "@sketchdoc/core/contracts";
 
 type Ctx = RouteContext<"/api/drawings/[drawingId]/thumbnail">;
 
 export const GET = handler<Ctx>(async ({ ctx, userId }) => {
   const { drawingId } = await ctx.params;
-  return redirectToSigned(await getThumbnailUrl(userId, drawingId));
+  const res = await getThumbnailOrSvg(userId, drawingId);
+  if (res.kind === "redirect") return redirectToSigned(res.url);
+  return new Response(res.svg, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "private, max-age=60",
+    },
+  });
 });
 
 export const PUT = handler<Ctx>(async ({ req, ctx, userId }) => {

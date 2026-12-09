@@ -23,6 +23,8 @@ import { requireDrawingAccess } from "./access";
 import { logActivity, logDrawingEdited } from "./activity";
 import { drawingMetaSelect, toDrawingDTO, toDrawingMetaDTO } from "./mappers";
 import { hiddenFolderIds, isFolderLive, requireLiveFolder } from "./visibility";
+import type { AppState, CanvasElement } from "@sketchdoc/core/canvas-types";
+import { renderSceneToSvgString } from "@/drawing/vector-renderer";
 
 type Tx = Prisma.TransactionClient;
 
@@ -376,4 +378,40 @@ export async function getThumbnailUrl(userId: string, drawingId: string): Promis
   const asset = drawing?.thumbnailAsset;
   if (!asset || asset.status !== "READY") throw notFound("Thumbnail");
   return getBlobStore().signGet(asset.storageKey, { contentType: asset.mime, expiresIn: SIGNED_GET_SECONDS });
+}
+
+export async function getThumbnailOrSvg(
+  userId: string,
+  drawingId: string,
+): Promise<{ kind: "redirect"; url: string } | { kind: "svg"; svg: string }> {
+  await requireDrawingAccess(userId, drawingId, "VIEWER");
+  const drawing = await db.drawing.findUnique({
+    where: { id: drawingId },
+    select: { thumbnailAsset: true, sceneData: true },
+  });
+  if (!drawing) throw notFound("Thumbnail");
+
+  const asset = drawing.thumbnailAsset;
+  const store = getBlobStore();
+  if (asset && asset.status === "READY") {
+    const exists = store.driver === "r2" || (await store.head(asset.storageKey)) !== null;
+    if (exists) {
+      return {
+        kind: "redirect",
+        url: await store.signGet(asset.storageKey, { contentType: asset.mime, expiresIn: SIGNED_GET_SECONDS }),
+      };
+    }
+  }
+
+  // Ephemeral filesystem fallback (e.g. serverless cold starts): render vector SVG from persisted sceneData.
+  const raw = drawing.sceneData as { elements?: CanvasElement[]; appState?: Partial<AppState> } | null;
+  const elements = (raw?.elements ?? []).filter((e) => e && !e.isDeleted);
+  if (elements.length === 0) throw notFound("Thumbnail");
+  const svg = renderSceneToSvgString(
+    elements,
+    { ...(raw?.appState ?? {}), exportBackground: false },
+    {},
+    { padding: 24, background: false },
+  );
+  return { kind: "svg", svg };
 }
