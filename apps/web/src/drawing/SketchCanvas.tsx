@@ -90,6 +90,65 @@ function createNewElement(
   };
 }
 
+const CONNECTABLE_TYPES = new Set<CanvasElementType>([
+  "rectangle",
+  "squircle",
+  "pill",
+  "ellipse",
+  "diamond",
+  "triangle",
+  "hexagon",
+  "star",
+  "sticky",
+]);
+
+const CARDINAL_PORTS: ReadonlyArray<readonly [number, number]> = [
+  [0.5, 0],
+  [1, 0.5],
+  [0.5, 1],
+  [0, 0.5],
+];
+
+function findSnapAnchor(
+  elements: readonly CanvasElement[],
+  wx: number,
+  wy: number,
+  excludeId?: string,
+): { elementId: string; fixedPoint: readonly [number, number]; x: number; y: number } | null {
+  let best: { elementId: string; fixedPoint: readonly [number, number]; x: number; y: number; dist: number } | null = null;
+  const maxDist = 28;
+  for (let i = elements.length - 1; i >= 0; i--) {
+    const el = elements[i]!;
+    if (el.isDeleted || el.id === excludeId || !CONNECTABLE_TYPES.has(el.type)) continue;
+    const inside =
+      wx >= el.x - maxDist &&
+      wx <= el.x + el.width + maxDist &&
+      wy >= el.y - maxDist &&
+      wy <= el.y + el.height + maxDist;
+    if (!inside) continue;
+    for (const fp of CARDINAL_PORTS) {
+      const px = el.x + fp[0] * el.width;
+      const py = el.y + fp[1] * el.height;
+      const dist = Math.hypot(wx - px, wy - py);
+      if (dist <= maxDist && (!best || dist < best.dist)) {
+        best = { elementId: el.id, fixedPoint: fp, x: px, y: py, dist };
+      }
+    }
+  }
+  return best ? { elementId: best.elementId, fixedPoint: best.fixedPoint, x: best.x, y: best.y } : null;
+}
+
+function isLinearTool(tool: string): boolean {
+  return (
+    tool === "line" ||
+    tool === "arrow" ||
+    tool === "double-arrow" ||
+    tool === "connector" ||
+    tool === "double-connector" ||
+    tool === "curved-connector"
+  );
+}
+
 function computeElbowPoints(
   x1: number,
   y1: number,
@@ -252,6 +311,8 @@ export function SketchCanvas({
 
   // Marquee selection box in world coords
   const [marquee, setMarquee] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  // Active snap port indicator when drawing/hovering connectors
+  const [snapAnchor, setSnapAnchor] = useState<{ x: number; y: number } | null>(null);
   // Laser trail points in world coords with timestamps
   const [laserPoints, setLaserPoints] = useState<Array<{ x: number; y: number; ts: number }>>([]);
   // Inline text editor state
@@ -273,6 +334,13 @@ export function SketchCanvas({
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+  const lastLiveEmitRef = useRef(0);
+  const emitLiveChange = useCallback(() => {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (now - lastLiveEmitRef.current < 45) return;
+    lastLiveEmitRef.current = now;
+    onChangeRef.current?.(elementsRef.current, appStateRef.current, filesRef.current);
+  }, []);
 
   const commitScene = useCallback(
     (
@@ -510,7 +578,15 @@ export function SketchCanvas({
         origElements: Map<string, CanvasElement>;
       }
     | { kind: "draw_shape"; elementId: string; startX: number; startY: number; shape: CanvasElementType }
-    | { kind: "draw_linear"; elementId: string; startX: number; startY: number; elbowed: boolean }
+    | {
+        kind: "draw_linear";
+        elementId: string;
+        startX: number;
+        startY: number;
+        elbowed: boolean;
+        startElementId?: string;
+        endElementId?: string;
+      }
     | { kind: "draw_freedraw"; elementId: string; originX: number; originY: number }
     | { kind: "erase" }
     | { kind: "laser" }
@@ -1003,13 +1079,18 @@ export function SketchCanvas({
         tool === "double-connector" ||
         (tool === "arrow" && s.currentItemArrowType === "elbow");
       const isCurved = tool === "curved-connector";
-      const newEl = createNewElement(isArrow ? "arrow" : "line", pt.x, pt.y, {
+      const startSnap = findSnapAnchor(visibleElements, pt.x, pt.y);
+      const sx = startSnap ? startSnap.x : pt.x;
+      const sy = startSnap ? startSnap.y : pt.y;
+      const newEl = createNewElement(isArrow ? "arrow" : "line", sx, sy, {
         strokeColor: s.currentItemStrokeColor,
         strokeWidth: s.currentItemStrokeWidth,
         strokeStyle: s.currentItemStrokeStyle,
         roundness: isCurved ? { type: 2 } : null,
         opacity: s.currentItemOpacity,
         points: [[0, 0], [1, 1]],
+        startBinding: startSnap ? { elementId: startSnap.elementId, fixedPoint: startSnap.fixedPoint } : null,
+        endBinding: null,
         startArrowhead: isDouble ? "arrow" : isArrow ? s.currentItemStartArrowhead : null,
         endArrowhead: isArrow ? s.currentItemEndArrowhead ?? "arrow" : null,
         elbowed,
@@ -1019,7 +1100,15 @@ export function SketchCanvas({
       undoStackRef.current.push(elementsRef.current.map((item) => ({ ...item })));
       elementsRef.current = nextEls;
       setElements(nextEls);
-      dragRef.current = { kind: "draw_linear", elementId: id, startX: pt.x, startY: pt.y, elbowed };
+      setSnapAnchor(startSnap ? { x: startSnap.x, y: startSnap.y } : null);
+      dragRef.current = {
+        kind: "draw_linear",
+        elementId: id,
+        startX: sx,
+        startY: sy,
+        elbowed,
+        startElementId: startSnap?.elementId,
+      };
       return;
     }
 
@@ -1055,7 +1144,16 @@ export function SketchCanvas({
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      if (!viewModeEnabled && isLinearTool(activeToolRef.current)) {
+        const pt = screenToWorld(e.clientX, e.clientY);
+        const snap = findSnapAnchor(visibleElements, pt.x, pt.y);
+        setSnapAnchor(snap ? { x: snap.x, y: snap.y } : null);
+      } else if (snapAnchor) {
+        setSnapAnchor(null);
+      }
+      return;
+    }
 
     if (drag.kind === "pan") {
       const z = appStateRef.current.zoom.value || 1;
@@ -1087,6 +1185,7 @@ export function SketchCanvas({
         );
         elementsRef.current = nextEls;
         setElements(nextEls);
+        emitLiveChange();
       }
       return;
     }
@@ -1123,6 +1222,7 @@ export function SketchCanvas({
       const nextEls = rerouteBoundArrows(translated, new Set(drag.origElements.keys()));
       elementsRef.current = nextEls;
       setElements(nextEls);
+      emitLiveChange();
       return;
     }
 
@@ -1167,6 +1267,7 @@ export function SketchCanvas({
       const nextEls = rerouteBoundArrows(resized, new Set(origElements.keys()));
       elementsRef.current = nextEls;
       setElements(nextEls);
+      emitLiveChange();
       return;
     }
 
@@ -1195,12 +1296,18 @@ export function SketchCanvas({
       });
       elementsRef.current = nextEls;
       setElements(nextEls);
+      emitLiveChange();
       return;
     }
 
     if (drag.kind === "draw_linear") {
-      const dx = pt.x - drag.startX;
-      const dy = pt.y - drag.startY;
+      const endSnap = findSnapAnchor(visibleElements, pt.x, pt.y, drag.startElementId);
+      setSnapAnchor(endSnap ? { x: endSnap.x, y: endSnap.y } : null);
+      const ex = endSnap ? endSnap.x : pt.x;
+      const ey = endSnap ? endSnap.y : pt.y;
+      const dx = ex - drag.startX;
+      const dy = ey - drag.startY;
+      drag.endElementId = endSnap?.elementId;
       const pts: Array<[number, number]> = drag.elbowed
         ? computeElbowPoints(0, 0, dx, dy)
         : [
@@ -1209,11 +1316,18 @@ export function SketchCanvas({
           ];
       const nextEls = elementsRef.current.map((el) =>
         el.id === drag.elementId
-          ? bumpEl({ ...el, points: pts, width: Math.abs(dx), height: Math.abs(dy) })
+          ? bumpEl({
+              ...el,
+              points: pts,
+              width: Math.abs(dx),
+              height: Math.abs(dy),
+              endBinding: endSnap ? { elementId: endSnap.elementId, fixedPoint: endSnap.fixedPoint } : null,
+            })
           : el,
       );
       elementsRef.current = nextEls;
       setElements(nextEls);
+      emitLiveChange();
       return;
     }
 
@@ -1234,6 +1348,7 @@ export function SketchCanvas({
       );
       elementsRef.current = nextEls;
       setElements(nextEls);
+      emitLiveChange();
     }
   };
 
@@ -1241,6 +1356,7 @@ export function SketchCanvas({
     const drag = dragRef.current;
     dragRef.current = null;
     setMarquee(null);
+    setSnapAnchor(null);
     if (!drag) return;
 
     if (drag.kind === "move" && drag.moved) {
@@ -1276,6 +1392,21 @@ export function SketchCanvas({
     }
 
     if (drag.kind === "draw_linear") {
+      // Record boundElements on connected shapes so moving/deleting shapes keeps bindings consistent.
+      const linear = elementsRef.current.find((el) => el.id === drag.elementId);
+      const boundTargets = new Set<string>();
+      if (linear?.startBinding?.elementId) boundTargets.add(linear.startBinding.elementId);
+      if (linear?.endBinding?.elementId) boundTargets.add(linear.endBinding.elementId);
+      if (boundTargets.size > 0) {
+        const nextEls = elementsRef.current.map((el) => {
+          if (!boundTargets.has(el.id)) return el;
+          const prevBound = el.boundElements ?? [];
+          if (prevBound.some((b) => b.id === drag.elementId)) return el;
+          return { ...el, boundElements: [...prevBound, { id: drag.elementId, type: "arrow" as const }] };
+        });
+        elementsRef.current = nextEls;
+        setElements(nextEls);
+      }
       activeToolRef.current = "selection";
       setActiveToolState("selection");
       appStateRef.current = {
@@ -1832,6 +1963,17 @@ export function SketchCanvas({
               height={marquee.h}
               className="ihd-marquee"
               strokeWidth={1 / zoom}
+            />
+          )}
+
+          {/* Snap port indicator for connectors */}
+          {snapAnchor && (
+            <circle
+              cx={snapAnchor.x}
+              cy={snapAnchor.y}
+              r={5.5 / zoom}
+              strokeWidth={2 / zoom}
+              className="ihd-sel-handle"
             />
           )}
 

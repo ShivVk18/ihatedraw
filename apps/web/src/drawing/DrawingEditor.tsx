@@ -55,6 +55,7 @@ import { createCanvasHandle, type CanvasHandleController } from "@sketchdoc/canv
 import type { CanvasHandle } from "@sketchdoc/canvas-kit/handle";
 import { CanvasHandleProvider } from "@sketchdoc/canvas-kit/handle-provider";
 import { realtimeAuth } from "@/lib/platform/realtime";
+import { useProfile } from "@/features/profile/store";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
@@ -277,7 +278,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         wsUrl,
         token: auth.token,
         documentName: auth.documentName,
-        userName: "Collaborator",
+        userName: useProfile.getState().profile.displayName?.trim() || "Collaborator",
         onRemoteElements: (remoteElements) => {
           if (remoteElements.length > 0) {
             apiRef.current?.updateScene({ elements: remoteElements });
@@ -966,9 +967,10 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           onPointerMove={(e) => {
             if (!collabRef.current) return;
             const rect = e.currentTarget.getBoundingClientRect();
+            const z = viewport.zoom || 1;
             collabRef.current.updateCursor({
-              x: Math.round(e.clientX - rect.left),
-              y: Math.round(e.clientY - rect.top),
+              x: Math.round((e.clientX - rect.left) / z - viewport.scrollX),
+              y: Math.round((e.clientY - rect.top) / z - viewport.scrollY),
             });
           }}
           onPointerLeave={() => {
@@ -1043,7 +1045,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             }}
           />
 
-          <LiveCursors peers={peers} />
+          <LiveCursors peers={peers} viewport={viewport} />
 
           {!readOnly && <PipLayer />}
 

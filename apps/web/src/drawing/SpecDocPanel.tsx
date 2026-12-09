@@ -216,6 +216,7 @@ function SpecSectionItem({
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             onFocus();
@@ -257,7 +258,11 @@ function SpecSectionItem({
           )}
         </div>
         {editing ? (
-          <div className="mt-2 pl-[34px]" onClick={(e) => e.stopPropagation()}>
+          <div
+            className="mt-2 pl-[34px]"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             <textarea
               autoFocus
               rows={2}

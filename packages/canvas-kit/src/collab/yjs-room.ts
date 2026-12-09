@@ -70,6 +70,7 @@ export class YjsCollabRoom {
   readonly undoManager: Y.UndoManager;
   private readonly idb: IndexeddbPersistence | null;
   private readonly provider: HocuspocusProvider;
+  private readonly bc: BroadcastChannel | null = null;
   private applyingRemote = false;
 
   constructor(private readonly opts: CollabRoomOptions) {
@@ -107,6 +108,20 @@ export class YjsCollabRoom {
         this.applyingRemote = false;
       }
     });
+
+    if (typeof BroadcastChannel !== "undefined") {
+      this.bc = new BroadcastChannel(`sketchdoc_yjs_${opts.drawingId}`);
+      this.bc.onmessage = (ev: MessageEvent<Uint8Array>) => {
+        if (ev.data instanceof Uint8Array) {
+          Y.applyUpdate(this.doc, ev.data, "broadcast-remote");
+        }
+      };
+      this.doc.on("update", (update: Uint8Array, origin: unknown) => {
+        if (origin === "local-canvas" && this.bc) {
+          this.bc.postMessage(update);
+        }
+      });
+    }
 
     this.provider.awareness?.on("change", () => {
       const states = this.provider.awareness?.getStates();
@@ -183,6 +198,7 @@ export class YjsCollabRoom {
   }
 
   destroy(): void {
+    this.bc?.close();
     this.undoManager.destroy();
     this.provider.destroy();
     void this.idb?.destroy();

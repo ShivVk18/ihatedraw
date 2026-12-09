@@ -73,7 +73,7 @@ export function ShareDialog({ open, drawingId, onOpenChange, onVisibilityChange 
       const res = await fetch(`/api/drawings/${drawingId}/share`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shareRole }),
+        body: JSON.stringify({ visibility: settings?.visibility ?? "SHARED", shareRole }),
       });
       if (!res.ok) throw new Error();
       setSettings((await res.json()) as ShareSettingsDTO);
