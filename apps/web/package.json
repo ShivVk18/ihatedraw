@@ -16,6 +16,7 @@
     "test:e2e:platform": "playwright test --config e2e/platform/playwright.config.ts"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@sketchdoc/ai": "workspace:*",
     "@sketchdoc/canvas-kit": "workspace:*",
     "@sketchdoc/core": "workspace:*",

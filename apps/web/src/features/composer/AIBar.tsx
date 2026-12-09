@@ -6,13 +6,16 @@
  * comes back here. Everything the old AI panel did lives in this bar.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { AnimatePresence, motion, useAnimate } from "motion/react";
 import {
   ChevronDown,
   CornerDownLeft,
+  Download,
   FileText,
   Image as ImageIcon,
   KeyRound,
+  Loader2,
   Mic,
   MicOff,
   Paperclip,
@@ -42,6 +45,13 @@ import type { ConstructionSpeed, ConstructionStyle } from "@sketchdoc/ai/config"
 import type { AIGenerationMode } from "@sketchdoc/ai/schema";
 import { Pip } from "@sketchdoc/canvas-kit/mascot/Pip";
 import { GEMINI_MODELS, MAX_ATTACHMENT_BYTES, isPlausibleKey, maskKey, sanitizeKey, useComposer } from "./store";
+import {
+  isWhisperCachedHint,
+  isWhisperLoaded,
+  loadWhisperModel,
+  transcribeWithWhisper,
+  type WhisperLanguageMode,
+} from "./whisper";
 import { announcement, usePipMode, type PipMode } from "./pip-mode";
 import { OUTPUT_ORDER, OUTPUTS } from "./outputs";
 
@@ -951,11 +961,36 @@ function KeyEntry({ inputRef }: { inputRef: React.RefObject<HTMLInputElement | n
 }
 
 function MicButton({ onTranscript }: { onTranscript: (text: string) => void }) {
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [modelReady, setModelReady] = useState(() => isWhisperLoaded());
+  const [downloading, setDownloading] = useState(false);
+  const [downloadPct, setDownloadPct] = useState(0);
+  const [downloadFile, setDownloadFile] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [langMode, setLangMode] = useState<WhisperLanguageMode>("auto");
+
   const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [useFallbackSpeech, setUseFallbackSpeech] = useState(false);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const [supported] = useState(() => getSpeechRecognitionCtor() !== null);
-  if (!supported) return null;
-  const toggle = () => {
+  const browserSpeechSupported = typeof window !== "undefined" && getSpeechRecognitionCtor() !== null;
+  const mediaSupported = typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+
+  useEffect(() => {
+    return () => {
+      mediaRecorderRef.current?.stop();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
+  if (!mediaSupported && !browserSpeechSupported) return null;
+
+  const startFallbackSpeech = () => {
     if (listening) {
       recognitionRef.current?.stop();
       setListening(false);
@@ -964,7 +999,7 @@ function MicButton({ onTranscript }: { onTranscript: (text: string) => void }) {
     const Ctor = getSpeechRecognitionCtor();
     if (!Ctor) return;
     const rec = new Ctor();
-    rec.lang = "en-US";
+    rec.lang = langMode === "hi" ? "hi-IN" : "en-IN";
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     rec.onresult = (event) => {
@@ -977,15 +1012,224 @@ function MicButton({ onTranscript }: { onTranscript: (text: string) => void }) {
     setListening(true);
     rec.start();
   };
+
+  const startWhisperRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      chunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        chunksRef.current = [];
+        if (blob.size < 200) return;
+        setTranscribing(true);
+        try {
+          const text = await transcribeWithWhisper(blob, langMode);
+          if (text) {
+            onTranscript(text);
+          } else {
+            toast.info("Didn’t catch any speech — try speaking a little closer.");
+          }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Could not transcribe audio");
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+    } catch {
+      toast.error("Microphone permission denied");
+      setListening(false);
+    }
+  };
+
+  const handleDownloadAndStart = async () => {
+    setDownloadError(null);
+    setDownloading(true);
+    setDownloadPct(0);
+    try {
+      await loadWhisperModel((p) => {
+        setDownloadPct(p.progress);
+        if (p.file) setDownloadFile(p.file.split("/").pop() ?? p.file);
+      });
+      setModelReady(true);
+      setDownloading(false);
+      setPromptOpen(false);
+      await startWhisperRecording();
+    } catch (err) {
+      setDownloading(false);
+      setDownloadError(err instanceof Error ? err.message : "Failed to download Whisper model");
+    }
+  };
+
+  const handleMicClick = () => {
+    if (transcribing || downloading) return;
+    if (useFallbackSpeech) {
+      startFallbackSpeech();
+      return;
+    }
+    if (listening) {
+      mediaRecorderRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    if (modelReady || isWhisperLoaded()) {
+      setModelReady(true);
+      void startWhisperRecording();
+      return;
+    }
+    if (isWhisperCachedHint()) {
+      setPromptOpen(true);
+      void handleDownloadAndStart();
+      return;
+    }
+    setPromptOpen((v) => !v);
+  };
+
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={listening ? "Stop voice input" : "Voice input"}
-      aria-pressed={listening}
-      className={cn(ghost, "w-[34px] justify-center px-0", listening && "text-[#C8F45A] hover:text-[#C8F45A]")}
-    >
-      {listening ? <MicOff className="size-[18px]" strokeWidth={1.75} /> : <Mic className="size-[18px]" strokeWidth={1.75} />}
-    </button>
+    <div className="relative">
+      {promptOpen && (
+        <div
+          role="dialog"
+          aria-label="Whisper voice model setup"
+          className="absolute right-0 bottom-12 z-30 w-72 rounded-2xl border border-white/10 bg-ink p-3.5 text-panel shadow-lift"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[13px] font-semibold text-panel">Hinglish Voice (Whisper Turbo)</div>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-on-ink-3">
+                Download OpenAI Whisper Large v3 Turbo in your browser (~450 MB, cached locally) to speak in Hinglish, Hindi, or English.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label="Close voice setup"
+              onClick={() => setPromptOpen(false)}
+              className="rounded p-0.5 text-on-ink-3 hover:text-panel"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-2.5 flex items-center gap-1">
+            {(
+              [
+                { id: "auto", label: "Auto (Hinglish)" },
+                { id: "hi", label: "Hindi" },
+                { id: "en", label: "English" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setLangMode(opt.id)}
+                className={cn(
+                  "flex-1 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
+                  langMode === opt.id
+                    ? "bg-white/15 text-panel"
+                    : "text-on-ink-3 hover:bg-white/5 hover:text-panel",
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {downloading && (
+            <div className="mt-3 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-on-ink-3">
+                <span className="truncate">{downloadFile ?? "Downloading model…"}</span>
+                <span className="font-mono">{downloadPct}%</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-agent transition-all duration-150"
+                  style={{ width: `${downloadPct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {downloadError && (
+            <p className="mt-2 text-[11px] text-danger">{downloadError}</p>
+          )}
+
+          <div className="mt-3 flex flex-col gap-1.5">
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={() => void handleDownloadAndStart()}
+              className="inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-[12px] font-semibold text-white hover:bg-accent-hover disabled:opacity-60"
+            >
+              {downloading ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  <span>Downloading…</span>
+                </>
+              ) : (
+                <>
+                  <Download className="size-3.5" />
+                  <span>Download &amp; Start Mic</span>
+                </>
+              )}
+            </button>
+            {browserSpeechSupported && !downloading && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUseFallbackSpeech(true);
+                  setPromptOpen(false);
+                  startFallbackSpeech();
+                }}
+                className="h-7 w-full rounded-lg text-[11px] text-on-ink-3 hover:bg-white/5 hover:text-panel"
+              >
+                Use quick browser mic instead
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={handleMicClick}
+        aria-label={
+          transcribing
+            ? "Transcribing voice"
+            : listening
+              ? "Stop voice input"
+              : "Voice input (Hinglish / Hindi / English)"
+        }
+        aria-pressed={listening}
+        title={
+          transcribing
+            ? "Transcribing with Whisper…"
+            : listening
+              ? "Listening… click to stop & generate"
+              : "Speak in Hinglish, Hindi or English"
+        }
+        className={cn(
+          ghost,
+          "w-[34px] justify-center px-0",
+          listening && "text-agent hover:text-agent",
+        )}
+      >
+        {transcribing || downloading ? (
+          <Loader2 className="size-[18px] animate-spin" strokeWidth={1.75} />
+        ) : listening ? (
+          <MicOff className="size-[18px]" strokeWidth={1.75} />
+        ) : (
+          <Mic className="size-[18px]" strokeWidth={1.75} />
+        )}
+      </button>
+    </div>
   );
 }
