@@ -104,9 +104,13 @@ export function deriveSpec(elements: readonly CanvasElement[], technical = false
     if (isAiGroupChrome(el)) continue;
     if (CONTAINER_TYPES.has(el.type)) {
       const label = labelOf.get(el.id)?.trim();
-      const note = noteOf.get(el.id)?.trim();
-      const text = label && note ? `${label}\n${note}` : label;
-      if (text) candidates.push({ el, text });
+      const docNote = typeof el.customData?.docNote === "string" ? el.customData.docNote.trim() : "";
+      const note = docNote || noteOf.get(el.id)?.trim() || "";
+      if (label || note) {
+        const titleText = label || "Untitled box";
+        const text = note ? `${titleText}\n${note}` : titleText;
+        candidates.push({ el, text });
+      }
     } else if (el.type === "text" && !el.containerId && el.text?.trim()) {
       candidates.push({ el, text: el.text.trim() });
     }
@@ -143,7 +147,9 @@ export function deriveSpec(elements: readonly CanvasElement[], technical = false
       number: String(g),
       title: titles[kind],
       sections: items.map(({ el, text }, i) => {
-        const { title, body } = splitLabel(text);
+        const firstNl = text.indexOf("\n");
+        const title = firstNl === -1 ? text : text.slice(0, firstNl).trim();
+        const body = firstNl === -1 ? "" : text.slice(firstNl + 1).trim();
         return {
           id: el.id,
           number: `${g}.${i + 1}`,

@@ -484,10 +484,16 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         setActiveTool("marker");
         return;
       }
-      if (tool === "connector") {
+      if (tool === "connector" || tool === "double-connector") {
         ex.updateScene({ appState: { currentItemArrowType: "elbow" } });
-        ex.setActiveTool({ type: "connector" });
-        setActiveTool("connector");
+        ex.setActiveTool({ type: tool });
+        setActiveTool(tool);
+        return;
+      }
+      if (tool === "curved-connector") {
+        ex.updateScene({ appState: { currentItemArrowType: "round" } });
+        ex.setActiveTool({ type: "curved-connector" });
+        setActiveTool("curved-connector");
         return;
       }
       if (tool === "freedraw") {
@@ -1124,6 +1130,23 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             spec={spec}
             agentBusy={agentBusy}
             onFocusSection={handleFocusSection}
+            onUpdateSectionDoc={(id, docNote) => {
+              const ex = apiRef.current;
+              if (!ex) return;
+              const updated = ex.getSceneElements().map((el) => {
+                if (el.id !== id) return el;
+                const nextCustom = { ...(el.customData ?? {}) };
+                if (docNote) nextCustom.docNote = docNote;
+                else delete nextCustom.docNote;
+                return {
+                  ...el,
+                  customData: nextCustom,
+                  version: el.version + 1,
+                  updated: Date.now(),
+                } as CanvasElement;
+              });
+              ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
+            }}
             className={cn("h-full max-lg:max-h-[80dvh]", view === "doc" && "mx-auto max-w-[760px]")}
           />
         </div>

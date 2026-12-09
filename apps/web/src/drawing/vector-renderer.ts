@@ -219,15 +219,34 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
       ([px, py]) => [el.x + px, el.y + py] as const,
     );
     if (absPts.length >= 2) {
-      const ptsAttr = absPts.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(" ");
-      inner = `<polyline points="${ptsAttr}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} />`;
-      if (el.type === "arrow") {
-        if (el.startArrowhead) {
-          inner += renderArrowheadSvg(absPts[0]!, absPts[1]!, el.startArrowhead, stroke, sw);
+      const isCurved = !el.elbowed && el.roundness?.type === 2 && absPts.length === 2;
+      if (isCurved) {
+        const [x0, y0] = absPts[0]!;
+        const [x1, y1] = absPts[1]!;
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const horiz = Math.abs(dx) >= Math.abs(dy);
+        const c1x = horiz ? x0 + dx / 2 : x0;
+        const c1y = horiz ? y0 : y0 + dy / 2;
+        const c2x = horiz ? x0 + dx / 2 : x1;
+        const c2y = horiz ? y1 : y0 + dy / 2;
+        inner = `<path d="M ${x0.toFixed(2)},${y0.toFixed(2)} C ${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${x1.toFixed(2)},${y1.toFixed(2)}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${sw}" stroke-linecap="round"${dashAttr} />`;
+        if (el.type === "arrow") {
+          if (el.startArrowhead) inner += renderArrowheadSvg([x0, y0], [c1x, c1y], el.startArrowhead, stroke, sw);
+          const endKind = el.endArrowhead === undefined ? "arrow" : el.endArrowhead;
+          if (endKind) inner += renderArrowheadSvg([x1, y1], [c2x, c2y], endKind, stroke, sw);
         }
-        const endKind = el.endArrowhead === undefined ? "arrow" : el.endArrowhead;
-        if (endKind) {
-          inner += renderArrowheadSvg(absPts[absPts.length - 1]!, absPts[absPts.length - 2]!, endKind, stroke, sw);
+      } else {
+        const ptsAttr = absPts.map(([px, py]) => `${px.toFixed(2)},${py.toFixed(2)}`).join(" ");
+        inner = `<polyline points="${ptsAttr}" fill="none" stroke="${escapeXml(stroke)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} />`;
+        if (el.type === "arrow") {
+          if (el.startArrowhead) {
+            inner += renderArrowheadSvg(absPts[0]!, absPts[1]!, el.startArrowhead, stroke, sw);
+          }
+          const endKind = el.endArrowhead === undefined ? "arrow" : el.endArrowhead;
+          if (endKind) {
+            inner += renderArrowheadSvg(absPts[absPts.length - 1]!, absPts[absPts.length - 2]!, endKind, stroke, sw);
+          }
         }
       }
     }

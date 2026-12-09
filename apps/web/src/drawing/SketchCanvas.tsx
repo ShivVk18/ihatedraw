@@ -551,6 +551,14 @@ export function SketchCanvas({
       if (!trimmed.trim() && !editingText.isBound) {
         return bumpEl({ ...el, isDeleted: true });
       }
+      if (!editingText.isBound) {
+        const fs = el.fontSize ?? editingText.fontSize ?? 18;
+        const lines = trimmed.split("\n");
+        const maxChars = Math.max(4, ...lines.map((l) => l.length));
+        const nextW = Math.max(80, Math.round(maxChars * fs * 0.62 + 18));
+        const nextH = Math.max(28, Math.round(lines.length * fs * (el.lineHeight ?? 1.25) + 8));
+        return bumpEl({ ...el, text: trimmed, originalText: trimmed, width: nextW, height: nextH });
+      }
       return bumpEl({ ...el, text: trimmed, originalText: trimmed });
     });
     setEditingText(null);
@@ -665,8 +673,11 @@ export function SketchCanvas({
       f: "frame",
       l: "line",
       a: "arrow",
+      w: "double-arrow",
       t: "text",
       c: "connector",
+      x: "double-connector",
+      q: "curved-connector",
       k: "laser",
     };
 
@@ -976,18 +987,30 @@ export function SketchCanvas({
       return;
     }
 
-    if (tool === "line" || tool === "arrow" || tool === "connector") {
+    if (
+      tool === "line" ||
+      tool === "arrow" ||
+      tool === "double-arrow" ||
+      tool === "connector" ||
+      tool === "double-connector" ||
+      tool === "curved-connector"
+    ) {
       const s = appStateRef.current;
-      const isArrow = tool === "arrow" || tool === "connector";
-      const elbowed = tool === "connector" || s.currentItemArrowType === "elbow";
+      const isArrow = tool !== "line";
+      const isDouble = tool === "double-arrow" || tool === "double-connector";
+      const elbowed =
+        tool === "connector" ||
+        tool === "double-connector" ||
+        (tool === "arrow" && s.currentItemArrowType === "elbow");
+      const isCurved = tool === "curved-connector";
       const newEl = createNewElement(isArrow ? "arrow" : "line", pt.x, pt.y, {
         strokeColor: s.currentItemStrokeColor,
         strokeWidth: s.currentItemStrokeWidth,
         strokeStyle: s.currentItemStrokeStyle,
-        roundness: elbowed ? null : { type: 2 },
+        roundness: isCurved ? { type: 2 } : null,
         opacity: s.currentItemOpacity,
         points: [[0, 0], [1, 1]],
-        startArrowhead: isArrow ? s.currentItemStartArrowhead : null,
+        startArrowhead: isDouble ? "arrow" : isArrow ? s.currentItemStartArrowhead : null,
         endArrowhead: isArrow ? s.currentItemEndArrowhead ?? "arrow" : null,
         elbowed,
       });
@@ -1341,9 +1364,45 @@ export function SketchCanvas({
     const hit = [...visibleElements]
       .reverse()
       .find((el) => !(el.type === "text" && el.containerId) && hitTestElement(el, pt.x, pt.y));
-    if (hit && hit.type !== "freedraw" && hit.type !== "image" && hit.type !== "line" && hit.type !== "arrow") {
-      openTextEditorFor(hit);
+    if (hit) {
+      if (hit.type !== "freedraw" && hit.type !== "image" && hit.type !== "line" && hit.type !== "arrow") {
+        openTextEditorFor(hit);
+      }
+      return;
     }
+    // Double-clicking empty canvas creates a standalone text element
+    const s = appStateRef.current;
+    const newEl = createNewElement("text", pt.x, pt.y - 12, {
+      width: 160,
+      height: 32,
+      strokeColor: s.currentItemStrokeColor,
+      strokeWidth: 1,
+      opacity: s.currentItemOpacity,
+      text: "",
+      originalText: "",
+      fontSize: s.currentItemFontSize || 18,
+      fontFamily: s.currentItemFontFamily || 2,
+      textAlign: "left",
+      verticalAlign: "top",
+      containerId: null,
+      lineHeight: 1.25,
+      autoResize: true,
+    });
+    const nextEls = [...elementsRef.current, newEl];
+    commitScene(nextEls, { selectedElementIds: { [newEl.id]: true } }, true);
+    setEditingText({
+      elementId: newEl.id,
+      x: newEl.x,
+      y: newEl.y,
+      width: 200,
+      height: 40,
+      value: "",
+      fontSize: newEl.fontSize ?? 18,
+      fontFamily: newEl.fontFamily ?? 2,
+      textAlign: "left",
+      color: newEl.strokeColor,
+      isBound: false,
+    });
   };
 
   const zoom = appState.zoom.value || 1;
@@ -1569,47 +1628,69 @@ export function SketchCanvas({
                 )}
                 {(el.type === "line" || el.type === "arrow") &&
                   el.points &&
-                  el.points.length >= 2 && (
-                    <>
-                      <polyline
-                        points={el.points
-                          .map(([px, py]) => `${el.x + px},${el.y + py}`)
-                          .join(" ")}
-                        fill="none"
-                        stroke={stroke}
-                        strokeWidth={sw}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeDasharray={dash}
-                      />
-                      {el.type === "arrow" &&
-                        el.startArrowhead &&
-                        renderCanvasArrowhead(
-                          [el.x + el.points[0]![0], el.y + el.points[0]![1]],
-                          [el.x + el.points[1]![0], el.y + el.points[1]![1]],
-                          el.startArrowhead,
-                          stroke,
-                          sw,
-                          `${el.id}_sh`,
+                  el.points.length >= 2 &&
+                  (() => {
+                    const isCurved = !el.elbowed && el.roundness?.type === 2 && el.points.length === 2;
+                    const p0 = el.points[0]!;
+                    const pLast = el.points[el.points.length - 1]!;
+                    const x0 = el.x + p0[0];
+                    const y0 = el.y + p0[1];
+                    const x1 = el.x + pLast[0];
+                    const y1 = el.y + pLast[1];
+                    const dx = x1 - x0;
+                    const dy = y1 - y0;
+                    const horiz = Math.abs(dx) >= Math.abs(dy);
+                    const c1x = horiz ? x0 + dx / 2 : x0;
+                    const c1y = horiz ? y0 : y0 + dy / 2;
+                    const c2x = horiz ? x0 + dx / 2 : x1;
+                    const c2y = horiz ? y1 : y0 + dy / 2;
+                    const startRef: readonly [number, number] = isCurved
+                      ? [c1x, c1y]
+                      : [el.x + el.points[1]![0], el.y + el.points[1]![1]];
+                    const endRef: readonly [number, number] = isCurved
+                      ? [c2x, c2y]
+                      : [
+                          el.x + el.points[el.points.length - 2]![0],
+                          el.y + el.points[el.points.length - 2]![1],
+                        ];
+                    return (
+                      <>
+                        {isCurved ? (
+                          <path
+                            d={`M ${x0},${y0} C ${c1x},${c1y} ${c2x},${c2y} ${x1},${y1}`}
+                            fill="none"
+                            stroke={stroke}
+                            strokeWidth={sw}
+                            strokeLinecap="round"
+                            strokeDasharray={dash}
+                          />
+                        ) : (
+                          <polyline
+                            points={el.points.map(([px, py]) => `${el.x + px},${el.y + py}`).join(" ")}
+                            fill="none"
+                            stroke={stroke}
+                            strokeWidth={sw}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeDasharray={dash}
+                          />
                         )}
-                      {el.type === "arrow" &&
-                        (el.endArrowhead === undefined ? "arrow" : el.endArrowhead) &&
-                        renderCanvasArrowhead(
-                          [
-                            el.x + el.points[el.points.length - 1]![0],
-                            el.y + el.points[el.points.length - 1]![1],
-                          ],
-                          [
-                            el.x + el.points[el.points.length - 2]![0],
-                            el.y + el.points[el.points.length - 2]![1],
-                          ],
-                          el.endArrowhead === undefined ? "arrow" : el.endArrowhead,
-                          stroke,
-                          sw,
-                          `${el.id}_eh`,
-                        )}
-                    </>
-                  )}
+                        {el.type === "arrow" &&
+                          el.startArrowhead &&
+                          renderCanvasArrowhead([x0, y0], startRef, el.startArrowhead, stroke, sw, `${el.id}_sh`)}
+                        {el.type === "arrow" &&
+                          (el.endArrowhead === undefined ? "arrow" : el.endArrowhead) &&
+                          renderCanvasArrowhead(
+                            [x1, y1],
+                            endRef,
+                            el.endArrowhead === undefined ? "arrow" : el.endArrowhead,
+                            stroke,
+                            sw,
+                            `${el.id}_eh`,
+                          )}
+                      </>
+                    );
+                  })()}
                 {el.type === "text" && editingText?.elementId !== el.id && Boolean(el.customData?.chip) && (
                   <rect
                     x={el.x}

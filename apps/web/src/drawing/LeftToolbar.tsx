@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
   ChevronRight,
   Circle,
+  CornerDownRight,
   Diamond,
   Eraser,
   Frame,
@@ -13,6 +15,7 @@ import {
   Highlighter,
   Minus,
   MousePointer2,
+  MoveHorizontal,
   Pencil,
   RectangleHorizontal,
   Spline,
@@ -54,7 +57,10 @@ export type CanvasToolType =
   | "frame"
   | "line"
   | "arrow"
+  | "double-arrow"
   | "connector"
+  | "double-connector"
+  | "curved-connector"
   | "text"
   | "laser"
   | "image";
@@ -69,9 +75,29 @@ type GeometrySubTool =
   | "hexagon"
   | "star"
   | "sticky"
-  | "frame"
-  | "line"
-  | "arrow";
+  | "frame";
+
+type ConnectorSubTool =
+  | "connector"
+  | "double-connector"
+  | "curved-connector"
+  | "arrow"
+  | "double-arrow"
+  | "line";
+
+const CONNECTOR_TOOLS: Array<{
+  type: ConnectorSubTool;
+  label: string;
+  shortcut: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+}> = [
+  { type: "connector", label: "Elbow connector", shortcut: "C", icon: Spline },
+  { type: "double-connector", label: "Double connector", shortcut: "X", icon: ArrowLeftRight },
+  { type: "curved-connector", label: "Curved connector", shortcut: "Q", icon: CornerDownRight },
+  { type: "arrow", label: "Arrow", shortcut: "A", icon: ArrowUpRight },
+  { type: "double-arrow", label: "Double arrow", shortcut: "W", icon: MoveHorizontal },
+  { type: "line", label: "Line", shortcut: "L", icon: Minus },
+];
 
 const GEOMETRY_TOOLS: Array<{
   type: GeometrySubTool;
@@ -89,8 +115,6 @@ const GEOMETRY_TOOLS: Array<{
   { type: "star", label: "Star", shortcut: "5", icon: Star },
   { type: "sticky", label: "Note", shortcut: "S", icon: StickyNote },
   { type: "frame", label: "Frame", shortcut: "F", icon: Frame },
-  { type: "line", label: "Line", shortcut: "L", icon: Minus },
-  { type: "arrow", label: "Line arrow", shortcut: "A", icon: ArrowUpRight },
 ];
 
 export interface LeftToolbarProps {
@@ -108,7 +132,12 @@ export function LeftToolbar({
   readOnly = false,
 }: LeftToolbarProps) {
   const [lastGeom, setLastGeom] = useState<GeometrySubTool>("diamond");
+  const [lastConn, setLastConn] = useState<ConnectorSubTool>("connector");
   const labels = useLabels();
+
+  const activeConn = CONNECTOR_TOOLS.find((c) => c.type === activeTool);
+  const connIcon = activeConn?.icon ?? CONNECTOR_TOOLS.find((c) => c.type === lastConn)?.icon ?? Spline;
+  const connLabel = activeConn?.label ?? CONNECTOR_TOOLS.find((c) => c.type === lastConn)?.label ?? "Arrows & Connectors";
 
   const moreItems = [
     ...GEOMETRY_TOOLS.filter((g) => g.type !== "rectangle" && g.type !== "sticky"),
@@ -133,7 +162,48 @@ export function LeftToolbar({
           <ToolDockSeparator />
           <ToolDockButton label={labels.t("tool.box")} shortcut="R" icon={Square} active={activeTool === "rectangle"} onClick={() => onSelectTool("rectangle")} />
           <ToolDockButton label={labels.t("tool.note")} shortcut="S" icon={StickyNote} active={activeTool === "sticky"} onClick={() => onSelectTool("sticky")} />
-          <ToolDockButton label={labels.t("tool.arrow")} shortcut="C" icon={Spline} active={activeTool === "connector"} onClick={() => onSelectTool("connector")} />
+
+          {/* Arrows & Connectors menu */}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Arrows and connectors"
+                    aria-pressed={Boolean(activeConn)}
+                    className={toolDockButtonClass(Boolean(activeConn))}
+                  >
+                    {(() => {
+                      const Icon = connIcon;
+                      return <Icon strokeWidth={1.75} className="size-[18px]" />;
+                    })()}
+                    <ChevronRight className="absolute right-1 bottom-1 size-2.5 opacity-60" strokeWidth={2} />
+                  </button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent side="right">{connLabel}</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent side="right" align="start" className="w-48">
+              {CONNECTOR_TOOLS.map((c) => {
+                const Icon = c.icon;
+                return (
+                  <DropdownMenuItem
+                    key={c.type}
+                    onSelect={() => {
+                      setLastConn(c.type);
+                      onSelectTool(c.type);
+                    }}
+                  >
+                    <Icon className="size-4" strokeWidth={1.75} />
+                    <span>{c.label}</span>
+                    <DropdownMenuShortcut>{c.shortcut}</DropdownMenuShortcut>
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
           <ToolDockButton label={labels.t("tool.pen")} shortcut="P" icon={Pencil} active={activeTool === "freedraw"} onClick={() => onSelectTool("freedraw")} />
           <ToolDockButton label={labels.t("tool.text")} shortcut="T" icon={Type} active={activeTool === "text"} onClick={() => onSelectTool("text")} />
 

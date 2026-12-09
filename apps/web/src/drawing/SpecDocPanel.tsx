@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCopy, ListChecks } from "lucide-react";
+import { ClipboardCopy, ListChecks, Pencil } from "lucide-react";
 import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { deriveSpec, sectionIdFor, specToMarkdown, specToTickets, type SpecGroup, type SpecSection } from "./spec-doc";
 import { MonoLabel } from "@sketchdoc/ui/components/mono-label";
@@ -83,10 +83,11 @@ export interface SpecDocPanelProps {
   spec: SpecState;
   agentBusy: boolean;
   onFocusSection: (id: string) => void;
+  onUpdateSectionDoc?: (id: string, docNote: string) => void;
   className?: string;
 }
 
-export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocusSection, className }: SpecDocPanelProps) {
+export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocusSection, onUpdateSectionDoc, className }: SpecDocPanelProps) {
   const { groups, fresh, activeId } = spec;
   const labels = useLabels();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -148,6 +149,7 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
                       fresh={fresh.has(s.id)}
                       typing={agentBusy && s.id === lastFresh}
                       onFocus={() => onFocusSection(s.id)}
+                      onUpdateDoc={onUpdateSectionDoc ? (note) => onUpdateSectionDoc(s.id, note) : undefined}
                     />
                   ))}
                 </ol>
@@ -185,23 +187,43 @@ function SpecSectionItem({
   fresh,
   typing,
   onFocus,
+  onUpdateDoc,
 }: {
   section: SpecSection;
   active: boolean;
   fresh: boolean;
   typing: boolean;
   onFocus: () => void;
+  onUpdateDoc?: (note: string) => void;
 }) {
   const highlighted = active || fresh;
   const decision = s.kind === "decision";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(s.body);
+
+  const commit = () => {
+    setEditing(false);
+    const trimmed = draft.trim();
+    if (trimmed !== s.body.trim()) {
+      onUpdateDoc?.(trimmed);
+    }
+  };
+
   return (
     <li data-section={s.id}>
-      <button
-        type="button"
+      <div
         onClick={onFocus}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onFocus();
+          }
+        }}
         aria-current={active ? "true" : undefined}
         className={cn(
-          "group block w-full rounded-[14px] border px-3.5 py-3 text-left transition-colors duration-150 ease-out",
+          "group block w-full cursor-pointer rounded-[14px] border px-3.5 py-3 text-left transition-colors duration-150 ease-out",
           highlighted
             ? "border-transparent bg-accent-soft"
             : decision
@@ -213,34 +235,72 @@ function SpecSectionItem({
         <div className="flex items-baseline gap-2.5">
           <span className={cn("shrink-0 font-mono text-[11.5px] font-medium", highlighted ? "text-accent-hover" : "text-ink-4")}>{s.number}</span>
           <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-ink">{s.title}</span>
+          {onUpdateDoc && !editing && (
+            <button
+              type="button"
+              aria-label="Edit doc note"
+              onClick={(e) => {
+                e.stopPropagation();
+                setDraft(s.body);
+                setEditing(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10.5px] text-ink-4 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-panel hover:text-ink focus-visible:opacity-100"
+            >
+              <Pencil className="size-3" />
+              <span>{s.body ? "edit" : "add doc"}</span>
+            </button>
+          )}
           {fresh ? (
             <span className="shrink-0 font-mono text-[11px] text-accent-hover">← new on canvas</span>
           ) : (
             <span className="shrink-0 font-mono text-[11px] text-ink-4">{s.typeLabel}</span>
           )}
         </div>
-        {(s.body || s.outgoing.length > 0 || s.incoming.length > 0 || typing) && (
-          <div className="mt-1.5 space-y-1 pl-[34px] text-[14px] leading-relaxed text-ink-2">
-            {s.body && <p>{s.body}</p>}
-            {s.outgoing.length > 0 && (
-              <p className="text-ink-3">
-                Calls <span className="text-ink-2">{s.outgoing.join(", ")}</span>.
-              </p>
-            )}
-            {s.incoming.length > 0 && (
-              <p className="text-ink-3">
-                Called by <span className="text-ink-2">{s.incoming.join(", ")}</span>.
-              </p>
-            )}
-            {typing && (
-              <span className="inline-flex items-center gap-2">
-                <AgentPill status="writing…" />
-                <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-accent" />
-              </span>
-            )}
+        {editing ? (
+          <div className="mt-2 pl-[34px]" onClick={(e) => e.stopPropagation()}>
+            <textarea
+              autoFocus
+              rows={2}
+              value={draft}
+              placeholder="Explain what this box is for…"
+              onChange={(e) => setDraft(e.target.value)}
+              onBlur={commit}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                  e.preventDefault();
+                  commit();
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  setEditing(false);
+                }
+              }}
+              className="w-full resize-none rounded-lg border border-border bg-panel px-2.5 py-1.5 text-[13px] leading-relaxed text-ink outline-none focus:border-accent"
+            />
           </div>
+        ) : (
+          (s.body || s.outgoing.length > 0 || s.incoming.length > 0 || typing) && (
+            <div className="mt-1.5 space-y-1 pl-[34px] text-[14px] leading-relaxed text-ink-2">
+              {s.body && <p>{s.body}</p>}
+              {s.outgoing.length > 0 && (
+                <p className="text-ink-3">
+                  Calls <span className="text-ink-2">{s.outgoing.join(", ")}</span>.
+                </p>
+              )}
+              {s.incoming.length > 0 && (
+                <p className="text-ink-3">
+                  Called by <span className="text-ink-2">{s.incoming.join(", ")}</span>.
+                </p>
+              )}
+              {typing && (
+                <span className="inline-flex items-center gap-2">
+                  <AgentPill status="writing…" />
+                  <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-accent" />
+                </span>
+              )}
+            </div>
+          )
         )}
-      </button>
+      </div>
     </li>
   );
 }
