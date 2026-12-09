@@ -1104,9 +1104,9 @@ function MicButton({ onTranscript }: { onTranscript: (text: string) => void }) {
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[13px] font-semibold text-panel">Hinglish Voice (Whisper Turbo)</div>
+              <div className="text-[13px] font-semibold text-panel">Hinglish Voice (Whisper Medium)</div>
               <p className="mt-1 text-[11.5px] leading-relaxed text-on-ink-3">
-                Download OpenAI Whisper Large v3 Turbo in your browser (~450 MB, cached locally) to speak in Hinglish, Hindi, or English.
+                Download OpenAI Whisper Medium in your browser (~250 MB, cached locally) to speak in Hinglish, Hindi, or English.
               </p>
             </div>
             <button

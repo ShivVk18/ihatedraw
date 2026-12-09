@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * Browser-side speech-to-text powered by OpenAI Whisper Large v3 Turbo
- * (`onnx-community/whisper-large-v3-turbo` via `@huggingface/transformers`).
+ * Browser-side speech-to-text powered by OpenAI Whisper Medium
+ * (`Xenova/whisper-medium` via `@huggingface/transformers`).
  * Supports Hinglish, Hindi, and English directly in the browser with WebGPU/WASM
  * and caches model weights in Browser Cache Storage.
  */
 
-export const WHISPER_MODEL_ID = "onnx-community/whisper-large-v3-turbo";
-const READY_STORAGE_KEY = "sketchdoc_whisper_turbo_cached";
+export const WHISPER_MODEL_ID = "Xenova/whisper-medium";
+const READY_STORAGE_KEY = "sketchdoc_whisper_medium_cached";
 
 export type WhisperLanguageMode = "auto" | "hi" | "en";
 
