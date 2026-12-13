@@ -1,6 +1,6 @@
-import ELK from "elkjs/lib/elk.bundled.js";
 import type { DiagramEdge, DiagramGroup, DiagramNode, DiagramSpec } from "./schema";
 import { DIAGRAM_THEME } from "./design-tokens";
+import { getElk } from "./elk";
 import { measureLineWidth } from "./text-measure";
 
 /* ===========================================================================
@@ -202,12 +202,6 @@ interface ElkNodeOut {
   edges?: ElkEdgeOut[];
 }
 
-let elkInstance: InstanceType<typeof ELK> | null = null;
-function getElk() {
-  if (!elkInstance) elkInstance = new ELK();
-  return elkInstance;
-}
-
 interface RunOptions {
   includeIntra: boolean;
   /** Extra right padding per group (lanes for self-routed edges). */
@@ -260,7 +254,7 @@ async function runElk(
     // add a layer per labelled edge and made diagrams ~40% wider.
     .map(({ e, i }) => ({ id: edgeId(i), sources: [e.from], targets: [e.to] }));
 
-  const res = (await getElk().layout({
+  const res = (await (await getElk()).layout({
     id: "root",
     layoutOptions: BASE_OPTIONS,
     children,

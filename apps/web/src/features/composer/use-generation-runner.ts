@@ -36,6 +36,7 @@ import { resolveModelForQuality } from "@sketchdoc/ai/config";
 import type { AICursorState } from "@sketchdoc/ai/construction-controller";
 import type { AIGenerationMode } from "@sketchdoc/ai/schema";
 import { StreamingConstructionSession } from "@sketchdoc/ai/streaming-session";
+import { preloadElk } from "@sketchdoc/ai/elk";
 import { GenerationMetricsTracker } from "@sketchdoc/ai/perf-metrics";
 import type { CanvasHandle } from "@sketchdoc/canvas-kit/handle";
 import { toDiagramPort } from "@sketchdoc/canvas-kit/diagram-port";
@@ -174,6 +175,8 @@ export function useGenerationRunner(deps: GenerationRunnerDeps): void {
         fixtureTransport() ??
         createGeminiTransport({ apiKey: s.apiKey, model: resolveModelForQuality(COMPOSER_PROVIDER, s.model, s.quality) });
       const metrics = new GenerationMetricsTracker();
+      // Fetch the layout engine while the model writes, so drawing doesn't wait for it.
+      preloadElk();
       // The run is one undo step (toDiagramPort); just clear the selection.
       h?.select([]);
       const context = buildAgentContext({ board: { mode: boardMode }, profile: prof });

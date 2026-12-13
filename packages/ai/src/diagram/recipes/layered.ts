@@ -4,12 +4,12 @@
  * ordered along the flow with partitions. Every edge is routed orthogonally
  * by ELK; labels are placed afterwards on the route.
  */
-import ELK from "elkjs/lib/elk.bundled.js";
 import type { CanvasTheme } from "@sketchdoc/core/canvas-theme";
 import type { Diagram } from "@sketchdoc/core/diagram";
 import { DIAGRAM_KIND_SPECS } from "@sketchdoc/core/diagram";
 import { groupLabelBox, GROUP_PAD, makeCard, placeEdgeLabels, separateEndpoints, edgeId, type RecipeOutput } from "../layout-common";
 import { roundBox, tidyPolyline, unionBox } from "../geometry";
+import { getElk } from "../../elk";
 import { layoutDiagram as layoutColumns } from "../../layout";
 import type { DiagramSpec } from "../../schema";
 import type { Box, LaidOutEdge, LaidOutGroup, LaidOutNode, Point } from "../types";
@@ -30,9 +30,6 @@ interface ElkOut {
   children?: ElkOut[];
   edges?: Array<{ id: string; sections?: ElkSection[] }>;
 }
-
-let elk: InstanceType<typeof ELK> | null = null;
-const getElk = () => (elk ??= new ELK());
 
 const box = (n: ElkOut): Box => ({ x: n.x ?? 0, y: n.y ?? 0, width: n.width ?? 0, height: n.height ?? 0 });
 
@@ -124,7 +121,7 @@ async function run(d: Diagram, cards: Map<string, LaidOutNode>, direction: Direc
     edges: d.edges.map((e, i) => ({ id: edgeId(i), sources: [e.from], targets: [e.to] })),
   };
   // elkjs types its input loosely; the shape above is the documented JSON format.
-  const res = (await getElk().layout(graph as never)) as unknown as ElkOut;
+  const res = (await (await getElk()).layout(graph as never)) as unknown as ElkOut;
 
   const nodeBoxes = new Map<string, Box>();
   const groupBoxes = new Map<string, Box>();

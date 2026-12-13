@@ -1,4 +1,3 @@
-import ELK from "elkjs/lib/elk.bundled.js";
 import type {
   AIArchitectureLayer,
   AIEdge,
@@ -6,6 +5,7 @@ import type {
   AIGroup,
   LayoutNodeInput,
 } from "./schema";
+import { getElk } from "./elk";
 import { measureEdgeLabelSize, measureNodeGeometry, type MeasuredNodeGeometry } from "./text-measure";
 import type { RectBox, RoutedEdgeGeometry } from "./geometry-check";
 
@@ -272,12 +272,6 @@ export function computeBoundaryOrthogonalRoute(
   ];
 }
 
-let elkInstance: InstanceType<typeof ELK> | null = null;
-function getElk() {
-  elkInstance ??= new ELK();
-  return elkInstance;
-}
-
 /**
  * Runs ELK.js hierarchical layered layout with measured node sizes,
  * semantic layer partitioning, compound group containers, port distribution,
@@ -406,7 +400,7 @@ export async function layoutAndRouteWithElk(
     };
   });
 
-  const elk = getElk();
+  const elk = await getElk();
   const graph = {
     id: "root",
     layoutOptions: {
