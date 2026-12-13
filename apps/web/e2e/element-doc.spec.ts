@@ -125,6 +125,54 @@ test.describe("element page", () => {
     await saved().toEqual(undefined);
   });
 
+  test("blocks are dragged into place by their left margin, with no handle icon", async ({ page, boards }) => {
+    const id = await open(page, boards);
+    await select(page, "Cache");
+    const doc = page.getByTestId("element-doc");
+    await doc.getByRole("textbox", { name: "Text block" }).click();
+    await page.keyboard.type("- one");
+    for (const text of ["two", "three"]) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(text);
+    }
+    const block = (text: string) => doc.locator("[data-block]", { hasText: text });
+    const grip = (text: string) => block(text).getByRole("button", { name: "Block options" });
+    const order = () => doc.locator("[data-block] textarea").evaluateAll((n) => n.map((x) => (x as HTMLTextAreaElement).value));
+    const drag = async (text: string, over: string, edge: "top" | "bottom") => {
+      // By the bullet itself.
+      const from = (await grip(text).boundingBox())!;
+      const to = (await block(over).boundingBox())!;
+      await page.mouse.move(from.x + from.width - 8, from.y + from.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(from.x + 20, edge === "top" ? to.y + 3 : to.y + to.height - 3, { steps: 8 });
+    };
+    await expect(grip("one").locator("svg")).toHaveCount(0);
+
+    await drag("three", "one", "top");
+    await expect(doc.getByTestId("drop-line")).toBeVisible();
+    await page.mouse.up();
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    expect(await order()).toEqual(["three", "one", "two"]);
+    await expect.poll(async () => (await stored(page, id, "cache"))?.customData?.docBlocks?.map((b) => b.text), { timeout: 10_000 }).toEqual(["three", "one", "two"]);
+
+    await drag("three", "two", "bottom");
+    await page.mouse.up();
+    expect(await order()).toEqual(["one", "two", "three"]);
+
+    // Escape puts it back and leaves the page open.
+    await drag("one", "three", "bottom");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    expect(await order()).toEqual(["one", "two", "three"]);
+    await expect(doc).toBeVisible();
+
+    // A plain click still opens the options; closing them returns to the text.
+    await grip("two").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(block("two").getByRole("textbox")).toBeFocused();
+  });
+
   for (const how of ["block menu", "/ menu"] as const) {
     test(`${how} on an empty page: the choice stays while you think what to write`, async ({ page, boards }) => {
       const id = await open(page, boards);

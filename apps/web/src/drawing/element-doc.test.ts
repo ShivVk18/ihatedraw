@@ -9,6 +9,7 @@ import {
   matchShortcut,
   mergeBack,
   moveBlock,
+  moveBlockTo,
   readBlocks,
   readWhy,
   setType,
@@ -74,6 +75,13 @@ describe("editing", () => {
     const two = [b("1", "a"), b("2", "b")];
     expect(moveBlock(two, "1", -1)).toEqual(two);
     expect(moveBlock(two, "1", 1).map((x) => x.id)).toEqual(["2", "1"]);
+  });
+  it("drops a block anywhere", () => {
+    const three = ["1", "2", "3"].map((id): DocBlock => ({ id, type: "bullet", text: id }));
+    const order = (id: string, to: number) => moveBlockTo(three, id, to).map((x) => x.id).join("");
+    expect([order("1", 2), order("3", 0), order("1", 1)]).toEqual(["231", "312", "213"]);
+    expect(moveBlockTo(three, "2", 1)).toBe(three);
+    expect(moveBlockTo(three, "gone", 0)).toBe(three);
   });
   it.each([["# T", "heading"], ["- x", "bullet"], ["[] x", "todo"], ["- [ ] x", "todo"], ["> x", "quote"], ["```", "code"], ["---", "divider"]])("%s", (text, type) => {
     expect(matchShortcut(text)?.type).toBe(type);

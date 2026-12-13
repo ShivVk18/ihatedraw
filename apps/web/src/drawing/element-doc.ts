@@ -121,6 +121,14 @@ export function moveBlock(blocks: readonly DocBlock[], id: string, by: -1 | 1): 
   return out;
 }
 
+/** Puts a block at `to`, counted among the other blocks. Returns the same list if nothing moves. */
+export function moveBlockTo(blocks: readonly DocBlock[], id: string, to: number): readonly DocBlock[] {
+  const from = blocks.findIndex((b) => b.id === id);
+  if (from < 0 || from === to) return blocks;
+  const others = blocks.filter((b) => b.id !== id);
+  return [...others.slice(0, to), blocks[from]!, ...others.slice(to)];
+}
+
 const SHORTCUTS: readonly [RegExp, DocBlockType][] = [
   [/^#{1,3} /, "heading"],
   [/^[-*] \[ ?\] /, "todo"],
