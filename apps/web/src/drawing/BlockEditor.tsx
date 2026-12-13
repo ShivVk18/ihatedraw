@@ -5,8 +5,8 @@
  * menu, markdown shortcuts and list continuation. The editing rules are in
  * ./element-doc (pure); this file only handles keys, focus and looks.
  */
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Check, Code, GripVertical, Heading, List, ListChecks, Minus, Quote, Trash2, Type } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Check, Code, Heading, List, ListChecks, Minus, Quote, Trash2, Type } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +21,7 @@ import {
   matchShortcut,
   mergeBack,
   moveBlock,
+  moveBlockTo,
   newBlock,
   setType,
   splitBlock,
@@ -30,6 +31,17 @@ import {
 } from "./element-doc";
 
 const COMMIT_MS = 400;
+/** A press that moves less than this is a click (opens the block menu), not a drag. */
+const DRAG_START_PX = 4;
+const SCROLL_EDGE_PX = 48;
+const SCROLL_STEP_PX = 8;
+
+const scrollParent = (node: HTMLElement): HTMLElement | null => {
+  for (let n = node.parentElement; n; n = n.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+};
 
 const scrollIntoView = (node: HTMLElement | null) => node?.scrollIntoView({ block: "nearest" });
 
@@ -91,6 +103,106 @@ export function useDraft<T>(stored: T, commit: (value: T) => void) {
   return { value: draft ? draft.value : stored, change, flush };
 }
 
+/**
+ * Drag a block by its left margin. The row follows the pointer; `to` is where
+ * it would land, counted among the other blocks.
+ */
+function useBlockDrag(onDrop: (id: string, to: number) => void) {
+  const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
+  const stop = useRef<(() => void) | null>(null);
+  const justDragged = useRef(false);
+  const dropRef = useRef(onDrop);
+  useEffect(() => {
+    dropRef.current = onDrop;
+  });
+  useEffect(() => () => stop.current?.(), []);
+
+  const start = (e: PointerEvent<HTMLElement>, id: string) => {
+    // Also keeps the menu from opening on press: it opens on click instead.
+    e.preventDefault();
+    justDragged.current = false;
+    if (e.button !== 0 || !e.isPrimary || stop.current) return;
+    const handle = e.currentTarget;
+    const row = handle.closest<HTMLElement>("[data-block]")!;
+    const root = row.parentElement!;
+    const pointerId = e.pointerId;
+    const startY = e.clientY;
+    let y = startY;
+    let to = -1;
+    let frame = 0;
+    let scroller: HTMLElement | null = null;
+    let grabbedAt = 0;
+
+    const place = () => {
+      const rootTop = root.getBoundingClientRect().top;
+      const top = Math.max(0, Math.min(root.offsetHeight - row.offsetHeight, y - rootTop - grabbedAt));
+      row.style.transform = `translateY(${top - row.offsetTop}px)`;
+      const others = [...root.querySelectorAll<HTMLElement>(":scope > [data-block]")].filter((n) => n !== row);
+      const next = others.filter((n) => {
+        const r = n.getBoundingClientRect();
+        return r.top + r.height / 2 < y;
+      }).length;
+      if (next !== to) setDrag({ id, to: (to = next) });
+    };
+    const tick = () => {
+      if (scroller) {
+        const r = scroller.getBoundingClientRect();
+        const by = y < r.top + SCROLL_EDGE_PX ? -SCROLL_STEP_PX : y > r.bottom - SCROLL_EDGE_PX ? SCROLL_STEP_PX : 0;
+        if (by) {
+          scroller.scrollTop += by;
+          place();
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const move = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      y = ev.clientY;
+      if (to < 0) {
+        if (Math.abs(y - startY) < DRAG_START_PX) return;
+        justDragged.current = true;
+        grabbedAt = startY - row.getBoundingClientRect().top;
+        scroller = scrollParent(root);
+        frame = requestAnimationFrame(tick);
+      }
+      place();
+    };
+    const end = () => {
+      stop.current = null;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      row.style.transform = "";
+      setDrag(null);
+    };
+    const up = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
+      const target = to;
+      end();
+      if (target >= 0) dropRef.current(id, target);
+    };
+    const cancel = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId === pointerId) end();
+    };
+    const key = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== "Escape" || to < 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      end();
+    };
+    stop.current = end;
+    handle.setPointerCapture(pointerId);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+  };
+
+  return { drag, start, wasDrag: () => justDragged.current };
+}
+
 export function BlockEditor({
   blocks: stored,
   readOnly,
@@ -110,6 +222,8 @@ export function BlockEditor({
   const focusNext = useRef<EditResult["focus"] | null>(null);
   const blockMenuOpen = useRef(false);
   const [menu, setMenu] = useState<{ id: string; index: number } | null>(null);
+
+  const [optionsFor, setOptionsFor] = useState<string | null>(null);
 
   const focusPending = () => {
     const f = focusNext.current;
@@ -236,9 +350,22 @@ export function BlockEditor({
     change(blocks.filter((b) => b.id !== id));
   };
 
+  const { drag, start: startDrag, wasDrag } = useBlockDrag((id, to) => {
+    const moved = moveBlockTo(blocks, id, to);
+    if (moved === blocks) return;
+    setMenu(null);
+    change(moved);
+  });
+  // The line that shows where the dragged block lands; none where it already is.
+  const others = drag ? blocks.filter((b) => b.id !== drag.id) : [];
+  const moves = drag !== null && blocks.findIndex((b) => b.id === drag.id) !== drag.to;
+  const lineBefore = moves ? others[drag.to]?.id : undefined;
+  const lineAfter = moves && drag.to >= others.length ? others.at(-1)?.id : undefined;
+
   return (
     <div
       ref={rootRef}
+      className="relative"
       data-testid="block-editor"
       onBlur={(e) => {
         // React also reports focus moving inside the block menu, which is elsewhere in the page.
@@ -248,31 +375,55 @@ export function BlockEditor({
       }}
     >
       {blocks.map((b, i) => (
-        <div key={b.id} data-block={b.id} data-type={b.type} className="group/block relative flex items-start gap-1">
+        <div key={b.id} data-block={b.id} data-type={b.type} className={cn(
+            "relative flex items-start gap-1 rounded-[8px]",
+            drag?.id === b.id ? "z-10 bg-panel shadow-lift" : !drag && "has-[>[data-grip]:hover]:bg-muted/60",
+          )}
+        >
+          {(lineBefore === b.id || lineAfter === b.id) && (
+            <span
+              aria-hidden
+              data-testid="drop-line"
+              className={cn("pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-accent", lineBefore === b.id ? "-top-px" : "-bottom-px")}
+            />
+          )}
           {!readOnly && (
             <DropdownMenu
+              open={optionsFor === b.id}
               onOpenChange={(open) => {
                 if (open) blockMenuOpen.current = true;
+                setOptionsFor(open ? b.id : null);
               }}
             >
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
                   aria-label="Block options"
-                  className="absolute top-1.5 -left-6 grid size-5 place-items-center rounded-[6px] text-ink-4 opacity-0 transition-opacity group-focus-within/block:opacity-100 group-hover/block:opacity-100 hover:bg-muted hover:text-ink data-[state=open]:opacity-100"
-                >
-                  <GripVertical className="size-3.5" strokeWidth={1.75} />
-                </button>
+                  title="Drag to move, click for options"
+                  data-grip
+                  onPointerDown={(e) => startDrag(e, b.id)}
+                  onClick={() => {
+                    if (wasDrag()) return;
+                    blockMenuOpen.current = true;
+                    setOptionsFor(b.id);
+                  }}
+                  // No icon: the margin itself is the handle, plus the bullet or the divider line.
+                  className={cn(
+                    "absolute inset-y-0 -left-6 cursor-grab touch-none rounded-[8px] active:cursor-grabbing",
+                    b.type === "divider" ? "right-0" : b.type === "bullet" ? "w-10" : "w-6",
+                  )}
+                />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
                 className="w-48"
                 onCloseAutoFocus={(e) => {
                   blockMenuOpen.current = false;
-                  if (!focusNext.current) return;
                   // Back to writing, not to the menu button.
+                  focusNext.current ??= { id: b.id, caret: b.text.length };
                   e.preventDefault();
                   focusPending();
+                  focusNext.current = null;
                 }}
               >
                 <DropdownMenuLabel className="font-mono text-[11px] font-medium text-muted-foreground">Turn into</DropdownMenuLabel>
