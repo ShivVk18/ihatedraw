@@ -619,6 +619,7 @@ function EditorShellInner({ drawingId, onBoardMode }: { drawingId: string; onBoa
             canvasMode={canvasMode}
             readOnly={readOnly}
             view={view}
+            onShowDoc={() => setView("split")}
             initialAiPrompt={pendingPrompt}
             updatedAt={meta?.updatedAt}
             saving={status === "saving"}

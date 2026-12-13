@@ -14,12 +14,11 @@ import {
 import {
   buildSmoothFreehandPath,
   fontStackForFamily,
-  stickyPath,
   getElementBounds,
-  polygonPointsForShape,
-  strokeDashArrayForStyle,
 } from "./vector-renderer";
-import { canvasColors, canvasTheme } from "@sketchdoc/ui/tokens";
+import { canvasColors } from "@sketchdoc/ui/tokens";
+import { CanvasElements } from "./CanvasElements";
+import { canHoldText, contains, isArea, isWrapped, missingHeight, TEXT_INSET, wrapLines } from "./container-text";
 
 export type GridStyle = "crosshair" | "dots" | "lines" | "none";
 
@@ -207,71 +206,14 @@ function hitTestElement(el: CanvasElement, wx: number, wy: number): boolean {
   return wx >= b.minX - 4 && wx <= b.maxX + 4 && wy >= b.minY - 4 && wy <= b.maxY + 4;
 }
 
-function renderCanvasArrowhead(
-  tip: readonly [number, number],
-  prev: readonly [number, number],
-  kind: CanvasElement["endArrowhead"],
-  color: string,
-  sw: number,
-  key: string,
-) {
-  if (!kind) return null;
-  const angle = Math.atan2(tip[1] - prev[1], tip[0] - prev[0]);
-  const size = Math.max(8, sw * 3.5 + 4);
-  if (kind === "dot") {
-    return (
-      <circle
-        key={key}
-        cx={tip[0]}
-        cy={tip[1]}
-        r={Math.max(3, sw * 1.6)}
-        fill={color}
-      />
-    );
-  }
-  if (kind === "bar") {
-    const x1 = tip[0] + size * 0.45 * Math.cos(angle + Math.PI / 2);
-    const y1 = tip[1] + size * 0.45 * Math.sin(angle + Math.PI / 2);
-    const x2 = tip[0] + size * 0.45 * Math.cos(angle - Math.PI / 2);
-    const y2 = tip[1] + size * 0.45 * Math.sin(angle - Math.PI / 2);
-    return (
-      <line
-        key={key}
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
-        stroke={color}
-        strokeWidth={sw}
-        strokeLinecap="round"
-      />
-    );
-  }
-  const spread = Math.PI / 6.5;
-  const x1 = tip[0] - size * Math.cos(angle - spread);
-  const y1 = tip[1] - size * Math.sin(angle - spread);
-  const x2 = tip[0] - size * Math.cos(angle + spread);
-  const y2 = tip[1] - size * Math.sin(angle + spread);
-  if (kind === "triangle") {
-    return (
-      <polygon
-        key={key}
-        points={`${tip[0]},${tip[1]} ${x1},${y1} ${x2},${y2}`}
-        fill={color}
-      />
-    );
-  }
-  return (
-    <polyline
-      key={key}
-      points={`${x1},${y1} ${tip[0]},${tip[1]} ${x2},${y2}`}
-      fill="none"
-      stroke={color}
-      strokeWidth={sw}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  );
+/** Box that fits free text, in scene units. */
+function freeTextSize(text: string, fontSize: number, lineHeight = 1.25): { width: number; height: number } {
+  const lines = text.split("\n");
+  const maxChars = Math.max(4, ...lines.map((l) => l.length));
+  return {
+    width: Math.max(80, Math.round(maxChars * fontSize * 0.62 + 18)),
+    height: Math.max(28, Math.round(lines.length * fontSize * lineHeight + 8)),
+  };
 }
 
 export function SketchCanvas({
@@ -292,12 +234,8 @@ export function SketchCanvas({
   );
   const [files, setFiles] = useState<BinaryFiles>(() => ({ ...(initialData?.files ?? {}) }));
   const elementsRef = useRef<CanvasElement[]>(elements);
-  // Agent-made elements fade + scale in once, when they arrive in this session
-  // (not on reload). Keyed on customData.createdBy (ADR-017); the "ai_" id
-  // prefix is the old engine's marker. TODO(agent/ai merge): drop the prefix.
+  // Elements loaded with the board; only later arrivals animate in.
   const [initialIds] = useState(() => new Set((initialData?.elements ?? []).map((e) => e.id)));
-  const appearsAsAgent = (el: CanvasElement) =>
-    !el.angle && !initialIds.has(el.id) && (el.customData?.createdBy === "agent" || el.id.startsWith("ai_"));
   const appStateRef = useRef<AppState>(appState);
   const filesRef = useRef<BinaryFiles>(files);
   const [activeTool, setActiveToolState] = useState<string>("selection");
@@ -328,7 +266,13 @@ export function SketchCanvas({
     textAlign: "left" | "center" | "right";
     color: string;
     isBound: boolean;
+    /** Text being written for the first time. */
+    isNew?: boolean;
+    /** Wraps inside its shape; edited in place, lined up the way it is drawn. */
+    wrapped?: { top: boolean };
   } | null>(null);
+  /** The current press opened the text editor, so it must not take focus back. */
+  const openedEditorRef = useRef(false);
 
   const onChangeRef = useRef(onChange);
   useEffect(() => {
@@ -622,24 +566,85 @@ export function SketchCanvas({
   const commitInlineText = useCallback(() => {
     if (!editingText) return;
     const trimmed = editingText.value;
-    const nextEls = elementsRef.current.map((el) => {
-      if (el.id !== editingText.elementId) return el;
-      if (!trimmed.trim() && !editingText.isBound) {
-        return bumpEl({ ...el, isDeleted: true });
+    const discard = !trimmed.trim() && (!editingText.isBound || Boolean(editingText.isNew));
+    let nextEls = elementsRef.current.map((el) => {
+      if (discard && el.boundElements?.some((b) => b.id === editingText.elementId)) {
+        return bumpEl({ ...el, boundElements: el.boundElements.filter((b) => b.id !== editingText.elementId) });
       }
+      if (el.id !== editingText.elementId) return el;
+      if (discard) return bumpEl({ ...el, isDeleted: true });
       if (!editingText.isBound) {
         const fs = el.fontSize ?? editingText.fontSize ?? 18;
-        const lines = trimmed.split("\n");
-        const maxChars = Math.max(4, ...lines.map((l) => l.length));
-        const nextW = Math.max(80, Math.round(maxChars * fs * 0.62 + 18));
-        const nextH = Math.max(28, Math.round(lines.length * fs * (el.lineHeight ?? 1.25) + 8));
-        return bumpEl({ ...el, text: trimmed, originalText: trimmed, width: nextW, height: nextH });
+        return bumpEl({ ...el, text: trimmed, originalText: trimmed, ...freeTextSize(trimmed, fs, el.lineHeight) });
       }
-      return bumpEl({ ...el, text: trimmed, originalText: trimmed });
+      return bumpEl({
+        ...el,
+        text: trimmed,
+        originalText: trimmed,
+        ...(editingText.wrapped ? { customData: { ...el.customData, wrap: true } } : {}),
+      });
     });
+    // The shape grows until its text fits.
+    const written = nextEls.find((el) => el.id === editingText.elementId);
+    const extra = written && !written.isDeleted && isWrapped(written) ? missingHeight(written) : 0;
+    if (written?.containerId && extra > 0) {
+      const shapeId = written.containerId;
+      nextEls = nextEls.map((el) => (el.id === shapeId || el.id === written.id ? bumpEl({ ...el, height: el.height + extra }) : el));
+      nextEls = rerouteBoundArrows(nextEls, new Set([shapeId]));
+    }
     setEditingText(null);
-    commitScene(nextEls, null, true);
+    // Adding the text was already an undo step; one undo removes it whole.
+    commitScene(nextEls, null, !editingText.isNew);
   }, [commitScene, editingText]);
+
+  /** Starts typing on the board itself, at a point: text with no shape around it. */
+  const startFreeText = (pt: { x: number; y: number }, frameId: string | null = null) => {
+    const s = appStateRef.current;
+    const newEl = createNewElement("text", pt.x, pt.y - 12, {
+      width: 160,
+      height: 32,
+      strokeColor: s.currentItemStrokeColor,
+      strokeWidth: 1,
+      opacity: s.currentItemOpacity,
+      text: "",
+      originalText: "",
+      fontSize: s.currentItemFontSize || 18,
+      fontFamily: s.currentItemFontFamily || 2,
+      textAlign: "left",
+      verticalAlign: "top",
+      containerId: null,
+      frameId,
+      lineHeight: 1.25,
+      autoResize: true,
+    });
+    commitScene([...elementsRef.current, newEl], { selectedElementIds: { [newEl.id]: true } }, true);
+    setEditingText({
+      elementId: newEl.id,
+      x: newEl.x,
+      y: newEl.y,
+      width: newEl.width,
+      height: newEl.height,
+      value: "",
+      fontSize: newEl.fontSize ?? 18,
+      fontFamily: newEl.fontFamily ?? 2,
+      textAlign: "left",
+      color: newEl.strokeColor,
+      isBound: false,
+      isNew: true,
+    });
+  };
+
+  /**
+   * Writes into whatever is under the point. Shapes take the text as their
+   * label; frames and boxes around other shapes take it where it was clicked;
+   * on the bare board it stands alone.
+   */
+  const writeAt = (pt: { x: number; y: number }, hit: CanvasElement | undefined) => {
+    if (hit?.type === "text") openTextEditorFor(hit);
+    else if (!hit || !canHoldText(hit)) startFreeText(pt);
+    else if (isArea(hit, elementsRef.current)) startFreeText(pt, hit.id);
+    else openTextEditorFor(hit);
+  };
 
   const openTextEditorFor = useCallback((el: CanvasElement) => {
     // If shape has a bound text element, edit that bound text; otherwise create one
@@ -664,6 +669,25 @@ export function SketchCanvas({
       });
       return;
     }
+    // Text that fills its shape wraps in it; diagram cards lay out their own lines.
+    const fills = bound && !bound.customData?.role && canHoldText(el) && Math.abs(bound.width - (el.width - TEXT_INSET * 2)) < 1;
+    if (bound && (isWrapped(bound) || fills)) {
+      setEditingText({
+        elementId: bound.id,
+        x: bound.x,
+        y: bound.y,
+        width: bound.width,
+        height: bound.height,
+        value: bound.text ?? "",
+        fontSize: bound.fontSize ?? 16,
+        fontFamily: bound.fontFamily ?? 2,
+        textAlign: bound.textAlign ?? "center",
+        color: bound.strokeColor,
+        isBound: true,
+        wrapped: { top: bound.verticalAlign === "top" },
+      });
+      return;
+    }
     if (bound) {
       setEditingText({
         elementId: bound.id,
@@ -683,10 +707,10 @@ export function SketchCanvas({
     // Create a new bound text element inside this shape
     const isSticky = el.type === "sticky";
     const txtId = makeId("txt");
-    const newTxt = createNewElement("text", el.x + 12, el.y + 12, {
+    const newTxt = createNewElement("text", el.x + TEXT_INSET, el.y + TEXT_INSET, {
       id: txtId,
-      width: Math.max(60, el.width - 24),
-      height: Math.max(28, el.height - 24),
+      width: Math.max(60, el.width - TEXT_INSET * 2),
+      height: Math.max(28, el.height - TEXT_INSET * 2),
       // Labels on stickies and light-bordered cards use ink so text stays readable.
       strokeColor: isSticky || (canvasColors.quietStrokes as readonly string[]).includes((el.strokeColor ?? "").toLowerCase()) ? canvasColors.ink : el.strokeColor || canvasColors.ink,
       strokeWidth: 1,
@@ -702,6 +726,7 @@ export function SketchCanvas({
       containerId: el.id,
       lineHeight: 1.3,
       autoResize: false,
+      customData: { wrap: true },
     });
     const updatedParent = bumpEl({
       ...el,
@@ -711,7 +736,7 @@ export function SketchCanvas({
       ...elementsRef.current.map((item) => (item.id === el.id ? updatedParent : item)),
       newTxt,
     ];
-    commitScene(nextEls, null, false);
+    commitScene(nextEls, { selectedElementIds: { [el.id]: true } }, true);
     setEditingText({
       elementId: txtId,
       x: newTxt.x,
@@ -724,6 +749,8 @@ export function SketchCanvas({
       textAlign: newTxt.textAlign ?? "center",
       color: newTxt.strokeColor,
       isBound: true,
+      isNew: true,
+      wrapped: { top: isSticky },
     });
   }, [commitScene]);
 
@@ -1006,41 +1033,16 @@ export function SketchCanvas({
     }
 
     if (tool === "text") {
-      const s = appStateRef.current;
-      const newEl = createNewElement("text", pt.x, pt.y - 12, {
-        width: 160,
-        height: 32,
-        strokeColor: s.currentItemStrokeColor,
-        strokeWidth: 1,
-        opacity: s.currentItemOpacity,
-        text: "",
-        originalText: "",
-        fontSize: s.currentItemFontSize || 18,
-        fontFamily: s.currentItemFontFamily || 2,
-        textAlign: "left",
-        verticalAlign: "top",
-        containerId: null,
-        lineHeight: 1.25,
-        autoResize: true,
-      });
-      const id = newEl.id;
-      const nextEls = [...elementsRef.current, newEl];
-      commitScene(nextEls, { selectedElementIds: { [id]: true } }, true);
+      appStateRef.current = { ...appStateRef.current, activeTool: { type: "selection" } };
+      writeAt(
+        pt,
+        [...visibleElements]
+          .reverse()
+          .find((el) => (canHoldText(el) || (el.type === "text" && !el.containerId)) && hitTestElement(el, pt.x, pt.y)),
+      );
       activeToolRef.current = "selection";
       setActiveToolState("selection");
-      setEditingText({
-        elementId: id,
-        x: newEl.x,
-        y: newEl.y,
-        width: 200,
-        height: 40,
-        value: "",
-        fontSize: newEl.fontSize ?? 18,
-        fontFamily: newEl.fontFamily ?? 2,
-        textAlign: "left",
-        color: newEl.strokeColor,
-        isBound: false,
-      });
+      openedEditorRef.current = true;
       return;
     }
 
@@ -1360,6 +1362,17 @@ export function SketchCanvas({
     if (!drag) return;
 
     if (drag.kind === "move" && drag.moved) {
+      // Free text dragged out of the box it was written in stops following it.
+      const leaves = (el: CanvasElement) => {
+        if (el.type !== "text" || !el.frameId || el.containerId) return false;
+        if (!drag.origElements.has(el.id) || drag.origElements.has(el.frameId)) return false;
+        const box = elementsRef.current.find((b) => b.id === el.frameId);
+        return Boolean(box) && !contains(box!, el);
+      };
+      if (elementsRef.current.some(leaves)) {
+        elementsRef.current = elementsRef.current.map((el) => (leaves(el) ? bumpEl({ ...el, frameId: null }) : el));
+        setElements(elementsRef.current);
+      }
       undoStackRef.current.push(
         elementsRef.current.map((el) => drag.origElements.get(el.id) ?? el),
       );
@@ -1382,6 +1395,7 @@ export function SketchCanvas({
       setElements(finalEls);
       appStateRef.current = {
         ...appStateRef.current,
+        activeTool: { type: "selection" },
         selectedElementIds: { [drag.elementId]: true },
       };
       setAppState(appStateRef.current);
@@ -1411,6 +1425,7 @@ export function SketchCanvas({
       setActiveToolState("selection");
       appStateRef.current = {
         ...appStateRef.current,
+        activeTool: { type: "selection" },
         selectedElementIds: { [drag.elementId]: true },
       };
       setAppState(appStateRef.current);
@@ -1497,43 +1512,14 @@ export function SketchCanvas({
       .find((el) => !(el.type === "text" && el.containerId) && hitTestElement(el, pt.x, pt.y));
     if (hit) {
       if (hit.type !== "freedraw" && hit.type !== "image" && hit.type !== "line" && hit.type !== "arrow") {
-        openTextEditorFor(hit);
+        // A diagram group keeps its title on double-click; T writes inside it.
+        const titled = elementsRef.current.some((el) => !el.isDeleted && el.type === "text" && el.containerId === hit.id);
+        if (titled) openTextEditorFor(hit);
+        else writeAt(pt, hit);
       }
       return;
     }
-    // Double-clicking empty canvas creates a standalone text element
-    const s = appStateRef.current;
-    const newEl = createNewElement("text", pt.x, pt.y - 12, {
-      width: 160,
-      height: 32,
-      strokeColor: s.currentItemStrokeColor,
-      strokeWidth: 1,
-      opacity: s.currentItemOpacity,
-      text: "",
-      originalText: "",
-      fontSize: s.currentItemFontSize || 18,
-      fontFamily: s.currentItemFontFamily || 2,
-      textAlign: "left",
-      verticalAlign: "top",
-      containerId: null,
-      lineHeight: 1.25,
-      autoResize: true,
-    });
-    const nextEls = [...elementsRef.current, newEl];
-    commitScene(nextEls, { selectedElementIds: { [newEl.id]: true } }, true);
-    setEditingText({
-      elementId: newEl.id,
-      x: newEl.x,
-      y: newEl.y,
-      width: 200,
-      height: 40,
-      value: "",
-      fontSize: newEl.fontSize ?? 18,
-      fontFamily: newEl.fontFamily ?? 2,
-      textAlign: "left",
-      color: newEl.strokeColor,
-      isBound: false,
-    });
+    startFreeText(pt);
   };
 
   const zoom = appState.zoom.value || 1;
@@ -1542,7 +1528,19 @@ export function SketchCanvas({
       ? "cursor-grab active:cursor-grabbing"
       : activeTool === "selection"
         ? "cursor-default"
-        : "cursor-crosshair";
+        : activeTool === "text"
+          ? "cursor-text"
+          : "cursor-crosshair";
+  // Free text is typed straight onto the board, so its editor grows with it.
+  const wrappedHeight = editingText?.wrapped
+    ? wrapLines(editingText.value, editingText.width, editingText.fontSize, editingText.fontFamily).length * editingText.fontSize * 1.3
+    : 0;
+  const editorTop = !editingText
+    ? 0
+    : editingText.wrapped && !editingText.wrapped.top
+      ? editingText.y + Math.max(0, (editingText.height - wrappedHeight) / 2)
+      : editingText.y;
+  const freeSize = editingText && !editingText.isBound ? freeTextSize(editingText.value, editingText.fontSize) : null;
 
   return (
     <div
@@ -1555,338 +1553,25 @@ export function SketchCanvas({
       <svg
         className="h-full w-full touch-none"
         onPointerDown={handlePointerDown}
+        onMouseDown={(e) => {
+          // The browser's default here would blur the editor that just opened.
+          if (openedEditorRef.current) e.preventDefault();
+          openedEditorRef.current = false;
+        }}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onDoubleClick={handleDoubleClick}
       >
         <g transform={`scale(${zoom}) translate(${appState.scrollX}, ${appState.scrollY})`}>
-          <defs>
-            <filter id="glass-shadow" x="-15%" y="-15%" width="130%" height="130%">
-              <feDropShadow dx="0" dy="6" stdDeviation="8" floodColor={canvasColors.glassShadow} floodOpacity="0.14" />
-            </filter>
-            {visibleElements
-              .filter((el) => el.fillStyle === "glass")
-              .map((el) => {
-                const base =
-                  el.backgroundColor && el.backgroundColor !== "transparent"
-                    ? el.backgroundColor
-                    : canvasColors.glassStroke;
-                return (
-                  <g key={`glass-defs-${el.id}`}>
-                    <linearGradient id={`glass-fill-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor={canvasColors.white} stopOpacity="0.45" />
-                      <stop offset="45%" stopColor={base} stopOpacity="0.24" />
-                      <stop offset="100%" stopColor={base} stopOpacity="0.08" />
-                    </linearGradient>
-                    <linearGradient id={`glass-stroke-${el.id}`} x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor={canvasColors.white} stopOpacity="0.95" />
-                      <stop offset="50%" stopColor={el.strokeColor || base} stopOpacity="0.6" />
-                      <stop offset="100%" stopColor={canvasColors.white} stopOpacity="0.75" />
-                    </linearGradient>
-                  </g>
-                );
-              })}
-            {visibleElements
-              .filter(
-                (el) =>
-                  (el.fillStyle === "hachure" || el.fillStyle === "cross-hatch") &&
-                  el.backgroundColor &&
-                  el.backgroundColor !== "transparent",
-              )
-              .map((el) => (
-                <pattern
-                  key={`pat-${el.id}`}
-                  id={`fill-pat-${el.id}`}
-                  width={10}
-                  height={10}
-                  patternUnits="userSpaceOnUse"
-                  patternTransform="rotate(45)"
-                >
-                  <line
-                    x1={0}
-                    y1={0}
-                    x2={0}
-                    y2={10}
-                    stroke={el.backgroundColor}
-                    strokeWidth={2}
-                    strokeOpacity={0.75}
-                  />
-                  {el.fillStyle === "cross-hatch" && (
-                    <line
-                      x1={0}
-                      y1={0}
-                      x2={10}
-                      y2={0}
-                      stroke={el.backgroundColor}
-                      strokeWidth={2}
-                      strokeOpacity={0.75}
-                    />
-                  )}
-                </pattern>
-              ))}
-          </defs>
-          {visibleElements.map((el) => {
-            const opacity = Math.max(0, Math.min(1, (el.opacity ?? 100) / 100));
-            const hasBg = el.backgroundColor !== "transparent" && Boolean(el.backgroundColor);
-            const isGlass = el.fillStyle === "glass";
-            const fill = isGlass
-              ? `url(#glass-fill-${el.id})`
-              : !hasBg
-                ? "none"
-                : el.fillStyle === "hachure" || el.fillStyle === "cross-hatch"
-                  ? `url(#fill-pat-${el.id})`
-                  : el.backgroundColor;
-            const stroke = isGlass ? `url(#glass-stroke-${el.id})` : el.strokeColor || canvasColors.ink;
-            const sw = el.strokeWidth || 2;
-            const dash = strokeDashArrayForStyle(el.strokeStyle, sw);
-            const cx = el.x + el.width / 2;
-            const cy = el.y + el.height / 2;
-            const rot = el.angle
-              ? `rotate(${(el.angle * 180) / Math.PI} ${cx} ${cy})`
-              : undefined;
-
-            return (
-              <g key={el.id} opacity={opacity} transform={rot} filter={isGlass ? "url(#glass-shadow)" : undefined} className={appearsAsAgent(el) ? "ihd-agent-in" : undefined}>
-                {el.type === "rectangle" && (
-                  <rect
-                    x={el.x}
-                    y={el.y}
-                    width={el.width}
-                    height={el.height}
-                    rx={el.roundness ? Math.min(16, Math.min(el.width, el.height) / 4) : 0}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeDasharray={dash}
-                  />
-                )}
-                {el.type === "squircle" && (
-                  <rect
-                    x={el.x}
-                    y={el.y}
-                    width={el.width}
-                    height={el.height}
-                    rx={Math.min(32, Math.min(el.width, el.height) * 0.28)}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeDasharray={dash}
-                  />
-                )}
-                {el.type === "pill" && (
-                  <rect
-                    x={el.x}
-                    y={el.y}
-                    width={el.width}
-                    height={el.height}
-                    rx={Math.min(el.width, el.height) / 2}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeDasharray={dash}
-                  />
-                )}
-                {el.type === "sticky" && (
-                  <path
-                    d={stickyPath(el.x, el.y, el.width, el.height)}
-                    fill={fill === "none" ? canvasColors.stickyFill : fill}
-                    stroke={stroke || canvasColors.stickyStroke}
-                    strokeWidth={Math.min(sw, 1.5)}
-                    strokeLinejoin="round"
-                  />
-                )}
-                {el.type === "frame" && (
-                  <>
-                    <rect
-                      x={el.x}
-                      y={el.y}
-                      width={el.width}
-                      height={el.height}
-                      rx={8}
-                      fill="none"
-                      stroke={stroke}
-                      strokeWidth={1.25}
-                      strokeDasharray="6 4"
-                    />
-                    <text
-                      x={el.x + 8}
-                      y={el.y - 6}
-                      fontFamily={fontStackForFamily(3)}
-                      fontSize={11}
-                      fontWeight={500}
-                      fill={stroke}
-                    >
-                      {el.name ?? "Frame"}
-                    </text>
-                  </>
-                )}
-                {el.type === "ellipse" && (
-                  <ellipse
-                    cx={cx}
-                    cy={cy}
-                    rx={Math.max(1, el.width / 2)}
-                    ry={Math.max(1, el.height / 2)}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeDasharray={dash}
-                  />
-                )}
-                {(el.type === "diamond" ||
-                  el.type === "triangle" ||
-                  el.type === "hexagon" ||
-                  el.type === "star") && (
-                  <polygon
-                    points={polygonPointsForShape(el)}
-                    fill={fill}
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeLinejoin="round"
-                    strokeDasharray={dash}
-                  />
-                )}
-                {el.type === "freedraw" && el.points && el.points.length > 0 && (
-                  <path
-                    d={buildSmoothFreehandPath(
-                      el.points.map(([px, py]) => [el.x + px, el.y + py] as const),
-                    )}
-                    fill="none"
-                    stroke={stroke}
-                    strokeWidth={sw}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                )}
-                {(el.type === "line" || el.type === "arrow") &&
-                  el.points &&
-                  el.points.length >= 2 &&
-                  (() => {
-                    const isCurved = !el.elbowed && el.roundness?.type === 2 && el.points.length === 2;
-                    const p0 = el.points[0]!;
-                    const pLast = el.points[el.points.length - 1]!;
-                    const x0 = el.x + p0[0];
-                    const y0 = el.y + p0[1];
-                    const x1 = el.x + pLast[0];
-                    const y1 = el.y + pLast[1];
-                    const dx = x1 - x0;
-                    const dy = y1 - y0;
-                    const horiz = Math.abs(dx) >= Math.abs(dy);
-                    const c1x = horiz ? x0 + dx / 2 : x0;
-                    const c1y = horiz ? y0 : y0 + dy / 2;
-                    const c2x = horiz ? x0 + dx / 2 : x1;
-                    const c2y = horiz ? y1 : y0 + dy / 2;
-                    const startRef: readonly [number, number] = isCurved
-                      ? [c1x, c1y]
-                      : [el.x + el.points[1]![0], el.y + el.points[1]![1]];
-                    const endRef: readonly [number, number] = isCurved
-                      ? [c2x, c2y]
-                      : [
-                          el.x + el.points[el.points.length - 2]![0],
-                          el.y + el.points[el.points.length - 2]![1],
-                        ];
-                    return (
-                      <>
-                        {isCurved ? (
-                          <path
-                            d={`M ${x0},${y0} C ${c1x},${c1y} ${c2x},${c2y} ${x1},${y1}`}
-                            fill="none"
-                            stroke={stroke}
-                            strokeWidth={sw}
-                            strokeLinecap="round"
-                            strokeDasharray={dash}
-                          />
-                        ) : (
-                          <polyline
-                            points={el.points.map(([px, py]) => `${el.x + px},${el.y + py}`).join(" ")}
-                            fill="none"
-                            stroke={stroke}
-                            strokeWidth={sw}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeDasharray={dash}
-                          />
-                        )}
-                        {el.type === "arrow" &&
-                          el.startArrowhead &&
-                          renderCanvasArrowhead([x0, y0], startRef, el.startArrowhead, stroke, sw, `${el.id}_sh`)}
-                        {el.type === "arrow" &&
-                          (el.endArrowhead === undefined ? "arrow" : el.endArrowhead) &&
-                          renderCanvasArrowhead(
-                            [x1, y1],
-                            endRef,
-                            el.endArrowhead === undefined ? "arrow" : el.endArrowhead,
-                            stroke,
-                            sw,
-                            `${el.id}_eh`,
-                          )}
-                      </>
-                    );
-                  })()}
-                {el.type === "text" && editingText?.elementId !== el.id && Boolean(el.customData?.chip) && (
-                  <rect
-                    x={el.x}
-                    y={el.y}
-                    width={el.width}
-                    height={el.height}
-                    rx={Math.min(el.height / 2, 12)}
-                    fill={canvasTheme.light.chip.fill}
-                    stroke={canvasTheme.light.chip.stroke}
-                    strokeWidth={1}
-                  />
-                )}
-                {el.type === "text" && editingText?.elementId !== el.id && (
-                  <text
-                    fontFamily={fontStackForFamily(el.fontFamily)}
-                    fontSize={el.fontSize ?? 16}
-                    fontWeight={typeof el.customData?.fontWeight === "number" ? el.customData.fontWeight : undefined}
-                    fill={stroke}
-                    textAnchor={
-                      el.textAlign === "left"
-                        ? "start"
-                        : el.textAlign === "right"
-                          ? "end"
-                          : "middle"
-                    }
-                  >
-                    {(el.text ?? "").split("\n").map((line, idx, arr) => {
-                      const fs = el.fontSize ?? 16;
-                      const step = fs * (el.lineHeight ?? 1.25);
-                      const tx =
-                        el.textAlign === "left"
-                          ? el.x
-                          : el.textAlign === "right"
-                            ? el.x + el.width
-                            : el.x + el.width / 2;
-                      const startY =
-                        el.verticalAlign === "top"
-                          ? el.y + fs
-                          : el.verticalAlign === "bottom"
-                            ? el.y + el.height - arr.length * step + fs
-                            : el.y + (el.height - arr.length * step) / 2 + fs * 0.85;
-                      return (
-                        <tspan key={idx} x={tx} y={startY + idx * step}>
-                          {line || " "}
-                        </tspan>
-                      );
-                    })}
-                  </text>
-                )}
-                {el.type === "image" && el.fileId && files[el.fileId]?.dataURL && (
-                  <image
-                    x={el.x}
-                    y={el.y}
-                    width={el.width}
-                    height={el.height}
-                    href={files[el.fileId]!.dataURL}
-                    preserveAspectRatio="none"
-                  />
-                )}
-              </g>
-            );
-          })}
+          <CanvasElements
+            elements={visibleElements}
+            files={files}
+            editingId={editingText?.elementId ?? null}
+            initialIds={initialIds}
+          />
 
           {/* Selection bounding box + 8 resize handles */}
-          {selectionBox && !viewModeEnabled && (
+          {selectionBox && !viewModeEnabled && (!editingText || editingText.isBound) && (
             <g>
               <rect
                 x={selectionBox.x - 4}
@@ -1995,6 +1680,9 @@ export function SketchCanvas({
       {editingText && (
         <textarea
           autoFocus
+          aria-label="Text"
+          placeholder={freeSize ? "Type anything" : undefined}
+          wrap={freeSize ? "off" : undefined}
           value={editingText.value}
           onChange={(e) => setEditingText({ ...editingText, value: e.target.value })}
           onBlur={commitInlineText}
@@ -2006,15 +1694,22 @@ export function SketchCanvas({
           }}
           style={{
             left: (editingText.x + appState.scrollX) * zoom,
-            top: (editingText.y + appState.scrollY) * zoom,
-            width: Math.max(80, editingText.width * zoom),
-            minHeight: Math.max(28, editingText.height * zoom),
+            top: (editorTop + appState.scrollY) * zoom,
+            ...(editingText.wrapped
+              ? { width: editingText.width * zoom, height: wrappedHeight * zoom, lineHeight: 1.3 }
+              : freeSize
+                ? { width: Math.max(freeSize.width, 160) * zoom, height: freeSize.height * zoom, lineHeight: 1.25 }
+                : { width: Math.max(80, editingText.width * zoom), minHeight: Math.max(28, editingText.height * zoom) }),
             fontSize: editingText.fontSize * zoom,
             fontFamily: fontStackForFamily(editingText.fontFamily),
             textAlign: editingText.textAlign,
             color: editingText.color,
           }}
-          className="absolute z-20 resize-none rounded border border-accent bg-panel/90 p-1 outline-none"
+          className={
+            freeSize || editingText.wrapped
+              ? "absolute z-20 resize-none overflow-hidden bg-transparent p-0 caret-accent outline-none placeholder:text-ink-4"
+              : "absolute z-20 resize-none rounded border border-accent bg-panel/90 p-1 outline-none"
+          }
         />
       )}
     </div>

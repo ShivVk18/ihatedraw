@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCopy, ListChecks, Pencil } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { ClipboardCopy, FileText, ListChecks } from "lucide-react";
 import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { deriveSpec, sectionIdFor, specToMarkdown, specToTickets, type SpecGroup, type SpecSection } from "./spec-doc";
 import { MonoLabel } from "@sketchdoc/ui/components/mono-label";
@@ -10,6 +10,7 @@ import { AgentPill } from "@sketchdoc/ui/components/agent-pill";
 import { notify, notifyError } from "@/lib/notifications";
 import { cn } from "@sketchdoc/ui/lib/utils";
 import { useLabels } from "@sketchdoc/ui/labels";
+import { ElementDocPage, type ElementDocPageProps } from "./ElementDocPage";
 
 /* -------------------------------------------------------------- State */
 
@@ -60,7 +61,7 @@ export function useSpecState(
     if (activeId && !fresh.has(activeId) && fresh.size > 0) setFresh(new Set());
   }
 
-  return { groups, sections, fresh, activeId };
+  return useMemo(() => ({ groups, sections, fresh, activeId }), [groups, sections, fresh, activeId]);
 }
 
 /* -------------------------------------------------------------- Panel */
@@ -83,11 +84,13 @@ export interface SpecDocPanelProps {
   spec: SpecState;
   agentBusy: boolean;
   onFocusSection: (id: string) => void;
-  onUpdateSectionDoc?: (id: string, docNote: string) => void;
+  /** The selected element: the panel shows its page instead of the outline. */
+  page?: Omit<ElementDocPageProps, "boardTitle" | "sectionNumber" | "onOpen"> | null;
   className?: string;
 }
 
-export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocusSection, onUpdateSectionDoc, className }: SpecDocPanelProps) {
+/** Memoised: the editor re-renders on every pan step, the outline has a row per card. */
+export const SpecDocPanel = memo(function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocusSection, page, className }: SpecDocPanelProps) {
   const { groups, fresh, activeId } = spec;
   const labels = useLabels();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -111,6 +114,16 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
   };
 
   const lastFresh = [...fresh].at(-1);
+
+  if (page) {
+    return (
+      <aside aria-label={labels.t("doc.name")} className={cn("flex min-h-0 flex-col overflow-hidden", className)}>
+        <div key={page.element.id} className="min-h-0 flex-1 overflow-y-auto px-[30px] pt-5 pb-10">
+          <ElementDocPage {...page} boardTitle={title} sectionNumber={spec.sections.get(page.element.id)?.number} onOpen={onFocusSection} />
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside aria-label={labels.t("doc.name")} className={cn("flex min-h-0 flex-col overflow-hidden", className)}>
@@ -149,7 +162,6 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
                       fresh={fresh.has(s.id)}
                       typing={agentBusy && s.id === lastFresh}
                       onFocus={() => onFocusSection(s.id)}
-                      onUpdateDoc={onUpdateSectionDoc ? (note) => onUpdateSectionDoc(s.id, note) : undefined}
                     />
                   ))}
                 </ol>
@@ -179,7 +191,7 @@ export function SpecDocPanel({ title, updatedAt, saving, spec, agentBusy, onFocu
       </div>
     </aside>
   );
-}
+});
 
 function SpecSectionItem({
   section: s,
@@ -187,27 +199,15 @@ function SpecSectionItem({
   fresh,
   typing,
   onFocus,
-  onUpdateDoc,
 }: {
   section: SpecSection;
   active: boolean;
   fresh: boolean;
   typing: boolean;
   onFocus: () => void;
-  onUpdateDoc?: (note: string) => void;
 }) {
   const highlighted = active || fresh;
   const decision = s.kind === "decision";
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(s.body);
-
-  const commit = () => {
-    setEditing(false);
-    const trimmed = draft.trim();
-    if (trimmed !== s.body.trim()) {
-      onUpdateDoc?.(trimmed);
-    }
-  };
 
   return (
     <li data-section={s.id}>
@@ -224,7 +224,7 @@ function SpecSectionItem({
         }}
         aria-current={active ? "true" : undefined}
         className={cn(
-          "group block w-full cursor-pointer rounded-[14px] border px-3.5 py-3 text-left transition-colors duration-150 ease-out",
+          "block w-full cursor-pointer rounded-[14px] border px-3.5 py-3 text-left transition-colors duration-150 ease-out",
           highlighted
             ? "border-transparent bg-accent-soft"
             : decision
@@ -236,74 +236,33 @@ function SpecSectionItem({
         <div className="flex items-baseline gap-2.5">
           <span className={cn("shrink-0 font-mono text-[11.5px] font-medium", highlighted ? "text-accent-hover" : "text-ink-4")}>{s.number}</span>
           <span className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-ink">{s.title}</span>
-          {onUpdateDoc && !editing && (
-            <button
-              type="button"
-              aria-label="Edit doc note"
-              onClick={(e) => {
-                e.stopPropagation();
-                setDraft(s.body);
-                setEditing(true);
-              }}
-              className="inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10.5px] text-ink-4 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-panel hover:text-ink focus-visible:opacity-100"
-            >
-              <Pencil className="size-3" />
-              <span>{s.body ? "edit" : "add doc"}</span>
-            </button>
-          )}
+          {s.blocks.length > 0 && <FileText aria-label="Has a written page" className="size-3.5 shrink-0 self-center text-ink-4" strokeWidth={1.75} />}
           {fresh ? (
             <span className="shrink-0 font-mono text-[11px] text-accent-hover">← new on canvas</span>
           ) : (
             <span className="shrink-0 font-mono text-[11px] text-ink-4">{s.typeLabel}</span>
           )}
         </div>
-        {editing ? (
-          <div
-            className="mt-2 pl-[34px]"
-            onClick={(e) => e.stopPropagation()}
-            onKeyDown={(e) => e.stopPropagation()}
-          >
-            <textarea
-              autoFocus
-              rows={2}
-              value={draft}
-              placeholder="Explain what this box is for…"
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                  e.preventDefault();
-                  commit();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  setEditing(false);
-                }
-              }}
-              className="w-full resize-none rounded-lg border border-border bg-panel px-2.5 py-1.5 text-[13px] leading-relaxed text-ink outline-none focus:border-accent"
-            />
+        {(s.body || s.outgoing.length > 0 || s.incoming.length > 0 || typing) && (
+          <div className="mt-1.5 space-y-1 pl-[34px] text-[14px] leading-relaxed text-ink-2">
+            {s.body && <p>{s.body}</p>}
+            {s.outgoing.length > 0 && (
+              <p className="text-ink-3">
+                Calls <span className="text-ink-2">{s.outgoing.join(", ")}</span>.
+              </p>
+            )}
+            {s.incoming.length > 0 && (
+              <p className="text-ink-3">
+                Called by <span className="text-ink-2">{s.incoming.join(", ")}</span>.
+              </p>
+            )}
+            {typing && (
+              <span className="inline-flex items-center gap-2">
+                <AgentPill status="writing…" />
+                <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-accent" />
+              </span>
+            )}
           </div>
-        ) : (
-          (s.body || s.outgoing.length > 0 || s.incoming.length > 0 || typing) && (
-            <div className="mt-1.5 space-y-1 pl-[34px] text-[14px] leading-relaxed text-ink-2">
-              {s.body && <p>{s.body}</p>}
-              {s.outgoing.length > 0 && (
-                <p className="text-ink-3">
-                  Calls <span className="text-ink-2">{s.outgoing.join(", ")}</span>.
-                </p>
-              )}
-              {s.incoming.length > 0 && (
-                <p className="text-ink-3">
-                  Called by <span className="text-ink-2">{s.incoming.join(", ")}</span>.
-                </p>
-              )}
-              {typing && (
-                <span className="inline-flex items-center gap-2">
-                  <AgentPill status="writing…" />
-                  <span aria-hidden className="inline-block h-4 w-[2px] translate-y-[2px] animate-caret bg-accent" />
-                </span>
-              )}
-            </div>
-          )
         )}
       </div>
     </li>
@@ -327,6 +286,17 @@ export function CanvasSectionTags({
 }) {
   const { zoom, scrollX, scrollY } = viewport;
   if (zoom < 0.45) return null;
+  // Panning only moves this wrapper; the tags sit at their scene position × zoom.
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+      <div style={{ transform: `translate3d(${scrollX * zoom}px, ${scrollY * zoom}px, 0)` }} className="absolute top-0 left-0 size-full">
+        <SectionTags elements={elements} spec={spec} zoom={zoom} />
+      </div>
+    </div>
+  );
+}
+
+const SectionTags = memo(function SectionTags({ elements, spec, zoom }: { elements: readonly CanvasElement[]; spec: SpecState; zoom: number }) {
   const byId = new Map(elements.map((el) => [el.id, el]));
   // Card id → its mono type-tag text (AI diagram cards), for row alignment.
   const typeTagOf = new Map<string, CanvasElement>();
@@ -336,13 +306,13 @@ export function CanvasSectionTags({
     }
   }
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
+    <>
       {[...spec.sections.values()].map((s) => {
         if (s.kind === "note") return null;
         const el = byId.get(s.id);
         if (!el || el.isDeleted || el.angle) return null;
-        const left = (el.x + scrollX) * zoom;
-        const top = (el.y + scrollY) * zoom;
+        const left = el.x * zoom;
+        const top = el.y * zoom;
         const width = el.width * zoom;
         if (width < 64) return null;
         const on = s.id === spec.activeId || spec.fresh.has(s.id);
@@ -357,7 +327,7 @@ export function CanvasSectionTags({
             <div
               key={s.id}
               style={{
-                transform: `translate3d(${left}px, ${(rowY + scrollY) * zoom}px, 0)`,
+                transform: `translate(${left}px, ${rowY * zoom}px)`,
                 width,
                 height: rowH * zoom,
                 paddingRight: 16 * zoom,
@@ -376,7 +346,7 @@ export function CanvasSectionTags({
         return (
           <div
             key={s.id}
-            style={{ transform: `translate3d(${left}px, ${top - 22}px, 0)`, width }}
+            style={{ transform: `translate(${left}px, ${top - 22}px)`, width }}
             className="absolute top-0 left-0 flex items-center justify-between gap-2 px-1 font-mono text-[11px] leading-4"
           >
             <span className={cn("flex min-w-0 items-center gap-1.5 truncate", on ? "text-accent-hover" : "text-ink-4")}>
@@ -387,6 +357,6 @@ export function CanvasSectionTags({
           </div>
         );
       })}
-    </div>
+    </>
   );
-}
+});

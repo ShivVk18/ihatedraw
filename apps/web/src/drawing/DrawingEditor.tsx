@@ -25,6 +25,7 @@ import type {
 import { ApiError, api } from "@/lib/api-client";
 import type { DrawingDTO, DrawingMetaDTO, SceneData } from "@sketchdoc/core/contracts";
 import { SaveConflictError, SaveQueue, type SaveStatus } from "./save-queue";
+import { TrailingWriter } from "./trailing-writer";
 import { referencedFileIds, sceneFingerprint, toSceneData } from "./scene";
 import { uploadNewFiles } from "./files";
 import { exportJson, exportPng, exportSvg, renderThumbnail, type SceneSource } from "./io";
@@ -48,6 +49,7 @@ import { CanvasCommandExecutor, type CommandExecutionResult } from "@sketchdoc/a
 import type { CanvasCommand } from "@sketchdoc/ai/commands/schema";
 import { YjsCollabRoom, type AwarenessPeer } from "@sketchdoc/canvas-kit/collab/yjs-room";
 import { LiveCursors } from "@sketchdoc/canvas-kit/collab/LiveCursors";
+import { docOwner, withDoc, type ElementDocPatch } from "./element-doc";
 import { CanvasSectionTags, SpecDocPanel, useSpecState } from "./SpecDocPanel";
 import { cn } from "@sketchdoc/ui/lib/utils";
 import { canvasColors } from "@sketchdoc/ui/tokens";
@@ -58,6 +60,8 @@ import { realtimeAuth } from "@/lib/platform/realtime";
 import { useProfile } from "@/features/profile/store";
 
 const AUTOSAVE_DEBOUNCE_MS = 800;
+const LOCAL_SAVE_WAIT_MS = 300;
+const LOCAL_SAVE_MAX_WAIT_MS = 2000;
 const DEFAULT_CANVAS_BACKGROUND = "transparent";
 const THUMBNAIL_DELAY_MS = 2000;
 
@@ -88,6 +92,8 @@ export interface DrawingEditorProps {
   theme: "light" | "dark";
   canvasMode?: CanvasMode;
   view?: BoardView;
+  /** Asks the shell to show the doc panel next to the canvas. */
+  onShowDoc?: () => void;
   /** Last saved time, shown in the spec doc meta line. */
   updatedAt?: string;
   saving?: boolean;
@@ -117,6 +123,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       theme,
       canvasMode = "canvas",
       view = "split",
+      onShowDoc,
       updatedAt,
       saving = false,
       initialAiPrompt,
@@ -179,12 +186,35 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     const versionRef = useRef(drawing.version);
     const queueRef = useRef<SaveQueue<Snapshot> | null>(null);
 
+    // The offline copy in IndexedDB. Each write stores the whole scene, so a
+    // drag writes it when it pauses instead of on every move.
+    const [localWriter] = useState(
+      () =>
+        new TrailingWriter<SceneData>({
+          waitMs: LOCAL_SAVE_WAIT_MS,
+          maxWaitMs: LOCAL_SAVE_MAX_WAIT_MS,
+          write: (sceneData) =>
+            void saveLocalDrawing({
+              id: drawingId,
+              title: drawing.title,
+              folderId: drawing.folderId,
+              visibility,
+              sceneData,
+              version: versionRef.current,
+              dirty: true,
+            }),
+        }),
+    );
+
     const createQueue = () =>
       new SaveQueue<Snapshot>({
         initialVersion: versionRef.current,
         debounceMs: AUTOSAVE_DEBOUNCE_MS,
         onStatusChange: (s, e) => callbacks.current.onStatusChange(s, e),
         save: async (snap, baseVersion, force) => {
+          // Before the request, so it can't land after markDrawingSynced and
+          // flag a saved scene as unsaved.
+          localWriter.flush();
           // Upload images first so the saved scene never references a missing file.
           const used = referencedFileIds(snap.sceneData.elements as unknown as CanvasElement[]);
           try {
@@ -302,9 +332,12 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
     useEffect(() => {
       const queue = getQueue();
       const onVisibility = () => {
-        if (document.visibilityState === "hidden") void queue.flush().then(flushThumbnail);
+        if (document.visibilityState !== "hidden") return;
+        localWriter.flush();
+        void queue.flush().then(flushThumbnail);
       };
       const onBeforeUnload = (e: BeforeUnloadEvent) => {
+        localWriter.flush();
         if (!queue.hasUnsavedChanges) return;
         void queue.flush();
         e.preventDefault();
@@ -320,6 +353,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         window.removeEventListener("beforeunload", onBeforeUnload);
         window.removeEventListener("online", onOnline);
         if (queueRef.current === queue) queueRef.current = null;
+        localWriter.flush();
         const scene = lastScene.current;
         void queue.flush().finally(() => {
           queue.dispose();
@@ -451,15 +485,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
         setCanvasElements(elements);
         collabRef.current?.syncLocalElements(elements);
         const sceneData = toSceneData(elements, appState);
-        void saveLocalDrawing({
-          id: drawingId,
-          title: drawing.title,
-          folderId: drawing.folderId,
-          visibility,
-          sceneData,
-          version: versionRef.current,
-          dirty: true,
-        });
+        localWriter.schedule(sceneData);
         getQueue().schedule({ sceneData, files });
       },
       // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -919,6 +945,32 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
       ex.scrollToContent([el], { fitToContent: false, animate: true });
     }, []);
 
+    /** The one selected element's page; the outline stays up while the agent writes. */
+    const pageElement = useMemo(
+      () => (!agentBusy && selectedElements.length === 1 ? docOwner(selectedElements[0]!, canvasElements) : null),
+      [agentBusy, selectedElements, canvasElements],
+    );
+
+    const handlePatchDoc = useCallback((id: string, patch: (current: CanvasElement) => ElementDocPatch) => {
+      const ex = apiRef.current;
+      const current = ex?.getSceneElements().find((e) => e.id === id);
+      if (!ex || !current) return;
+      const next = withDoc(current, patch(current));
+      ex.updateScene({
+        elements: ex.getSceneElementsIncludingDeleted().map((el) => (el.id === id ? next : el)),
+        captureUpdate: "IMMEDIATELY",
+      });
+    }, []);
+
+    const handleCloseDoc = useCallback(() => {
+      apiRef.current?.updateScene({ appState: { selectedElementIds: {} } });
+    }, []);
+
+    const docPage = useMemo(
+      () => (pageElement ? { element: pageElement, elements: canvasElements, readOnly, onBack: handleCloseDoc, onPatch: handlePatchDoc } : null),
+      [pageElement, canvasElements, readOnly, handleCloseDoc, handlePatchDoc],
+    );
+
     const mentions = useMemo(
       () =>
         selectedElements
@@ -1014,6 +1066,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
           <SelectionBar
             selectedElements={selectedElements}
             readOnly={readOnly}
+            onOpenDoc={view === "canvas" && pageElement ? onShowDoc : undefined}
             onEditProperties={() => {
               document
                 .querySelector<HTMLElement>(
@@ -1132,23 +1185,7 @@ export const DrawingEditor = forwardRef<DrawingEditorHandle, DrawingEditorProps>
             spec={spec}
             agentBusy={agentBusy}
             onFocusSection={handleFocusSection}
-            onUpdateSectionDoc={(id, docNote) => {
-              const ex = apiRef.current;
-              if (!ex) return;
-              const updated = ex.getSceneElements().map((el) => {
-                if (el.id !== id) return el;
-                const nextCustom = { ...(el.customData ?? {}) };
-                if (docNote) nextCustom.docNote = docNote;
-                else delete nextCustom.docNote;
-                return {
-                  ...el,
-                  customData: nextCustom,
-                  version: el.version + 1,
-                  updated: Date.now(),
-                } as CanvasElement;
-              });
-              ex.updateScene({ elements: updated, captureUpdate: "IMMEDIATELY" });
-            }}
+            page={docPage}
             className={cn("h-full max-lg:max-h-[80dvh]", view === "doc" && "mx-auto max-w-[760px]")}
           />
         </div>

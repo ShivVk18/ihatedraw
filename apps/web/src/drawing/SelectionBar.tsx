@@ -5,6 +5,7 @@ import {
   ArrowUp,
   ChevronDown,
   Copy,
+  FileText,
   Lock,
   SlidersHorizontal,
   Trash2,
@@ -23,6 +24,8 @@ export type AiContextAction = "edit" | "expand" | "restyle" | "explain";
 
 export interface SelectionBarProps {
   selectedElements: readonly CanvasElement[];
+  /** Shown for a single element while the doc panel is hidden. */
+  onOpenDoc?: () => void;
   onEditProperties: () => void;
   onDuplicateSelected: () => void;
   onReorderSelected: (direction: "forward" | "backward") => void;
@@ -34,6 +37,7 @@ export interface SelectionBarProps {
 
 export function SelectionBar({
   selectedElements,
+  onOpenDoc,
   onEditProperties,
   onDuplicateSelected,
   onReorderSelected,
@@ -56,6 +60,22 @@ export function SelectionBar({
         {selectedElements.length}
       </span>
       <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />
+
+      {onOpenDoc && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onOpenDoc}
+              className="flex h-7 items-center gap-1 rounded px-2 text-[12px] text-foreground/85 hover:bg-muted"
+            >
+              <FileText className="size-3.5" />
+              <span>Why?</span>
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Why it’s here</TooltipContent>
+        </Tooltip>
+      )}
 
       <Tooltip>
         <TooltipTrigger asChild>

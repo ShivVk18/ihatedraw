@@ -3,6 +3,7 @@
  * Used both for export (SVG & PNG) and thumbnail generation without any
  * external canvas library dependency.
  */
+import { textLines } from "./container-text";
 import type { AppState, Arrowhead, BinaryFiles, CanvasElement, StrokeStyle } from "@sketchdoc/core/canvas-types";
 import { canvasColors, canvasTheme } from "@sketchdoc/ui/tokens";
 
@@ -251,8 +252,7 @@ function renderElementSvg(el: CanvasElement, files: BinaryFiles): string {
       }
     }
   } else if (el.type === "text") {
-    const text = el.text ?? "";
-    const lines = text.split("\n");
+    const lines = textLines(el);
     const fontSize = el.fontSize ?? 16;
     const lineHeight = el.lineHeight ?? 1.25;
     const step = fontSize * lineHeight;

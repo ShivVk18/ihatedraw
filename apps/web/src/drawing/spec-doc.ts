@@ -4,6 +4,7 @@
  * section is computed from the current elements on each render.
  */
 import type { CanvasElement } from "@sketchdoc/core/canvas-types";
+import { blocksToMarkdown, hasContent, readBlocks, type DocBlock } from "./element-doc";
 
 export type SpecKind = "component" | "decision" | "note";
 
@@ -16,6 +17,8 @@ export interface SpecSection {
   typeLabel: string;
   title: string;
   body: string;
+  /** The element page's blocks; empty when nothing is written there. */
+  blocks: DocBlock[];
   outgoing: string[];
   incoming: string[];
 }
@@ -150,6 +153,7 @@ export function deriveSpec(elements: readonly CanvasElement[], technical = false
         const firstNl = text.indexOf("\n");
         const title = firstNl === -1 ? text : text.slice(0, firstNl).trim();
         const body = firstNl === -1 ? "" : text.slice(firstNl + 1).trim();
+        const blocks = readBlocks(el);
         return {
           id: el.id,
           number: `${g}.${i + 1}`,
@@ -157,6 +161,7 @@ export function deriveSpec(elements: readonly CanvasElement[], technical = false
           typeLabel: inferTypeLabel(el, text, technical),
           title,
           body,
+          blocks: hasContent(blocks) ? blocks : [],
           outgoing: [...new Set(outgoing.get(el.id) ?? [])],
           incoming: [...new Set(incoming.get(el.id) ?? [])],
         };
@@ -183,6 +188,7 @@ export function specToMarkdown(title: string, groups: readonly SpecGroup[]): str
       if (s.body) out.push("", s.body);
       if (s.outgoing.length) out.push("", `- Calls: ${s.outgoing.join(", ")}`);
       if (s.incoming.length) out.push(`${s.outgoing.length ? "" : "\n"}- Called by: ${s.incoming.join(", ")}`);
+      if (s.blocks.length) out.push("", blocksToMarkdown(s.blocks));
       out.push("");
     }
   }
