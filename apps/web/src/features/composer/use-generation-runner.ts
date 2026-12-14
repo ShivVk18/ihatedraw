@@ -5,7 +5,9 @@
  * and Pip use (send, pause, resume, skip, cancel, replay, undo).
  *
  * Diagram mode runs A's engine (§7): generateDiagram → layoutDiagram (ELK) →
- * placeDiagram → toCanvasElements → animateInsert. The other modes
+ * placeDiagram → toCanvasElements. While the model writes, createDraft shows
+ * each card as it arrives and then glides them into the final layout;
+ * animateInsert draws the rest (Replay, instant and reduced motion). The other modes
  * (flowchart, mindmap, illustration, explain, expand) stream through
  * StreamingConstructionSession. Both paths report through one typed
  * GenerationEmitter that the composer store forwards to Pip.
@@ -15,6 +17,7 @@ import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { buildAgentContext } from "@sketchdoc/core/context";
 import {
   animateInsert,
+  createDraft,
   createFixtureTransport,
   createGeminiTransport,
   createGenerationEmitter,
@@ -50,6 +53,11 @@ import { classifyGenerationError } from "./errors";
 
 /** Per-card pacing, slow enough for Pip to reach each card. */
 const SPEED_STEP_MS = { slow: 700, normal: 420, fast: 180 } as const;
+/** The same while cards stream in: mostly the model sets the pace. */
+const STREAM_STEP_MS = { slow: 350, normal: 120, fast: 50 } as const;
+
+/** How long Gemini may send nothing before another model takes over. Detailed runs and files need more thinking first. */
+const stallMsFor = (quality: "fast" | "detailed", attachments: number) => (quality === "detailed" ? 45_000 : attachments ? 25_000 : 6_000);
 
 /**
  * Test hook: when `window.__sketchdocDiagramFixture` holds canned model
@@ -173,7 +181,7 @@ export function useGenerationRunner(deps: GenerationRunnerDeps): void {
       const s = store.getState();
       const transport =
         fixtureTransport() ??
-        createGeminiTransport({ apiKey: s.apiKey, model: resolveModelForQuality(COMPOSER_PROVIDER, s.model, s.quality) });
+        createGeminiTransport({ apiKey: s.apiKey, model: resolveModelForQuality(COMPOSER_PROVIDER, s.model, s.quality), stallMs: stallMsFor(s.quality, attachments.length) });
       const metrics = new GenerationMetricsTracker();
       // Fetch the layout engine while the model writes, so drawing doesn't wait for it.
       preloadElk();
@@ -181,25 +189,73 @@ export function useGenerationRunner(deps: GenerationRunnerDeps): void {
       h?.select([]);
       const context = buildAgentContext({ board: { mode: boardMode }, profile: prof });
       const output = OUTPUTS[s.output];
-      const { diagram } = await generateDiagram(prompt, context, {
-        transport,
-        quality: s.quality,
-        signal: abort.signal,
-        ...(output.kind ? { kind: output.kind } : {}),
-        ...(output.hint ? { formatHint: output.hint } : {}),
-        ...(attachments.length ? { attachments: attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data })) } : {}),
-      });
-      metrics.markModelCompleted();
-      if (abort.signal.aborted) throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
+      const finished = (ids: string[], stats: RunStats | null) => store.getState().setLastRun({ prompt, mode: "diagram", ids, stats });
 
-      const t0 = performance.now();
-      const graph = placeDiagram(await layoutDiagram(diagram), p.getSceneElements(), p.getViewport());
-      metrics.addLayoutTime(performance.now() - t0);
-      if (abort.signal.aborted) throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
-      const rendered = toCanvasElements(graph, canvasTheme.light);
-      lastRenderRef.current = rendered;
-      emitter.emit.onModelResponse({ cards: rendered.steps.filter((st) => st.kind === "node").length });
-      play(rendered, emitter, metrics, (ids, stats) => store.getState().setLastRun({ prompt, mode: "diagram", ids, stats }));
+      const draft = createDraft(p, {
+        theme: canvasTheme.light,
+        stepMs: STREAM_STEP_MS[s.prefs.speed] ?? STREAM_STEP_MS.normal,
+        undoLabel: "SketchDoc diagram",
+        onFirstCard: () => metrics.markFirstVisibleNode(),
+        events: emitter.emit,
+      });
+      const still = s.prefs.style === "instant" || isReducedMotionActive(s.prefs);
+      const session: PlayableSession = {
+        ...draft,
+        cancel: () => {
+          const ids = draft.cancel();
+          if (!ids.length) return;
+          // Undo can take the kept cards away; there is nothing complete to replay.
+          lastRenderRef.current = null;
+          finished(ids, null);
+        },
+      };
+      sessionRef.current = session;
+      const release = () => {
+        if (sessionRef.current === session) sessionRef.current = null;
+      };
+
+      try {
+        const { diagram } = await generateDiagram(prompt, context, {
+          transport,
+          // Streamed even when nothing moves, so a silent model is noticed early.
+          onPartial: still ? () => {} : draft.update,
+          quality: s.quality,
+          signal: abort.signal,
+          ...(output.kind ? { kind: output.kind } : {}),
+          ...(output.hint ? { formatHint: output.hint } : {}),
+          ...(attachments.length ? { attachments: attachments.map(({ name, mimeType, data }) => ({ name, mimeType, data })) } : {}),
+        });
+        metrics.markModelCompleted();
+        if (abort.signal.aborted) throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
+
+        const t0 = performance.now();
+        const graph = placeDiagram(await layoutDiagram(diagram), draft.sceneWithoutDraft(), p.getViewport());
+        metrics.addLayoutTime(performance.now() - t0);
+        if (abort.signal.aborted) throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
+        const rendered = toCanvasElements(graph, canvasTheme.light);
+        const cards = rendered.steps.filter((st) => st.kind === "node").length;
+        lastRenderRef.current = rendered;
+        emitter.emit.onModelResponse({ cards });
+        if (draft.drawn === 0) {
+          // Nothing streamed: draw it step by step.
+          draft.discard();
+          play(rendered, emitter, metrics, finished);
+          return;
+        }
+        const result = await draft.settle(rendered);
+        if (result.status === "cancelled") throw new DiagramGenerationError("ABORTED", "Generation cancelled.");
+        release();
+        const stats = statsOf(metrics);
+        finished(result.ids, stats);
+        emitter.emit.onDone({ ...stats, cards });
+        endRun();
+      } catch (err) {
+        // Stop keeps the cards already drawn; a failed answer leaves nothing behind.
+        if (abort.signal.aborted) session.cancel();
+        else draft.discard();
+        release();
+        throw err;
+      }
     };
 
     const runStreaming = async (prompt: string, mode: AIGenerationMode, emitter: GenerationEmitter, abort: AbortController) => {
@@ -305,7 +361,8 @@ export function useGenerationRunner(deps: GenerationRunnerDeps): void {
         sessionRef.current?.cancel();
         if (isAbort(err) || abort.signal.aborted) {
           store.getState().endCancelled([]);
-          if (!store.getState().prompt) store.setState({ prompt, attachments });
+          // Cards were kept: the action row has "Edit prompt". Otherwise give the prompt back.
+          if (!store.getState().prompt && !store.getState().lastRun?.ids.length) store.setState({ prompt, attachments });
           endRun();
           return;
         }

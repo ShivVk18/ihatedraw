@@ -16,23 +16,25 @@ const PROMPT = "Plan a 3-day Goa trip";
 type Scene = { sceneData: { elements: Array<{ type: string; text?: string; isDeleted?: boolean; customData?: Record<string, unknown> }> } };
 type GenerateBehaviour = { kind: "ok"; delayMs: number } | { kind: "status"; status: number; body: string } | { kind: "offline" };
 
-/** Mocks Gemini. Returns a setter for what generateContent does, and the generate requests seen. */
+const sse = (text: string) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`;
+
+/** Mocks Gemini. Returns a setter for what streamGenerateContent does, and the generate requests seen. */
 async function mockGemini(page: Page) {
   let behaviour: GenerateBehaviour = { kind: "ok", delayMs: 1200 };
   const requests: Request[] = [];
   await page.route(/generativelanguage\.googleapis\.com\/v1beta\/models\?/, (route) => {
     const key = route.request().headers()["x-goog-api-key"];
     return key === GOOD_KEY
-      ? route.fulfill({ status: 200, json: { models: [{ name: "models/gemini-3-flash-preview" }] } })
+      ? route.fulfill({ status: 200, json: { models: [{ name: "models/gemini-3.6-flash" }] } })
       : route.fulfill({ status: 400, json: { error: { code: 400, message: "API key not valid. Please pass a valid API key.", details: [{ reason: "API_KEY_INVALID" }] } } });
   });
-  await page.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/[^?]+:generateContent/, async (route) => {
+  await page.route(/generativelanguage\.googleapis\.com\/v1beta\/models\/[^?]+:streamGenerateContent/, async (route) => {
     requests.push(route.request());
     const b = behaviour;
     if (b.kind === "offline") return route.abort("internetdisconnected");
     if (b.kind === "status") return route.fulfill({ status: b.status, body: b.body, contentType: "application/json" });
     await new Promise((r) => setTimeout(r, b.delayMs));
-    return route.fulfill({ status: 200, json: { candidates: [{ content: { parts: [{ text: FIXTURE }] } }] } });
+    return route.fulfill({ status: 200, contentType: "text/event-stream", body: sse(FIXTURE) });
   });
   return {
     set: (next: GenerateBehaviour) => {
@@ -80,7 +82,7 @@ test.describe("AI bar", () => {
     await expect(bar.getByTestId("ai-generate")).toBeDisabled();
     await expect(bar.getByTestId("ai-generate")).toHaveCSS("background-color", "rgb(42, 45, 53)");
     await expect(bar.getByTestId("ai-settings-chip")).toHaveAttribute("data-key-state", "none");
-    await expect(bar.getByTestId("ai-settings-chip")).toContainText("Gemini 3 Flash");
+    await expect(bar.getByTestId("ai-settings-chip")).toContainText("Gemini 3.6 Flash");
     await expect(bar.getByTestId("ai-settings-chip")).toContainText("Fast");
     await expect(bar.getByTestId("ai-output-picker")).toHaveText("Diagram");
     // The old separate pill and key chip are gone.
@@ -172,7 +174,7 @@ test.describe("AI bar", () => {
     await expect(bar.getByTestId("ai-bar-tools")).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Pause" })).toBeDisabled();
 
-    await expect(bar.getByTestId("ai-bar-status")).toHaveText(new RegExp(`^Drawing \\d+ of \\d+ cards · ${PROMPT}$`), { timeout: 15_000 });
+    await expect(bar.getByTestId("ai-bar-status")).toHaveText(new RegExp(`^Drawing (card \\d+|\\d+ of \\d+ cards) · ${PROMPT}$`), { timeout: 15_000 });
     await bar.getByRole("button", { name: "Pause" }).click();
     await expect(bar.getByTestId("ai-bar-status")).toHaveText(`Paused · ${PROMPT}`);
     await expect(page.getByTestId("pip")).toHaveAttribute("data-pip-phase", "paused");
@@ -197,8 +199,8 @@ test.describe("AI bar", () => {
     expect(popBox.y + popBox.height).toBeLessThanOrEqual((await bar.boundingBox())!.y + 1);
     await pop.getByRole("radio", { name: "Detailed" }).click();
     await expect(chip).toContainText("Detailed");
-    await pop.getByRole("radio", { name: "Gemini 3 Pro" }).click();
-    await expect(chip).toContainText("Gemini 3 Pro");
+    await pop.getByRole("radio", { name: "Gemini 3.1 Pro" }).click();
+    await expect(chip).toContainText("Gemini 3.1 Pro");
     await expect(page.getByTestId("ai-settings-key")).toContainText("No key yet");
     await expect(page.getByTestId("ai-settings-key")).toContainText("in memory only");
     await page.keyboard.press("Escape");
@@ -248,7 +250,7 @@ test.describe("AI bar", () => {
     await expect(page.getByTestId("pip-beacon")).toBeVisible();
 
     await expect(pip).toHaveAttribute("data-pip-phase", "drawing", { timeout: 15_000 });
-    await expect(page.getByTestId("ai-bar-live")).toHaveText(/Drawing \d+ of \d+ cards/);
+    await expect(page.getByTestId("ai-bar-live")).toHaveText(/Drawing/);
     // Pip is moving: dispatch instead of waiting for it to be still.
     await pip.dispatchEvent("click");
     await expect(pip).toHaveAttribute("data-pip-phase", "paused");
@@ -279,6 +281,55 @@ test.describe("AI bar", () => {
     await expect(pip).toHaveCount(0);
     await expect(host.getByText("Fort Aguada")).toHaveCount(0);
     await expect.poll(agentTexts, { timeout: 20_000 }).toBe(0);
+  });
+
+  test("cards appear while Gemini is still writing, then settle into the finished diagram", async ({ page, boards }) => {
+    await mockGemini(page);
+    // page.route can only answer in one piece, so stream from inside the page.
+    const cut = FIXTURE.indexOf("}", FIXTURE.indexOf("}", FIXTURE.indexOf('"nodes"')) + 1) + 1;
+    await page.addInitScript(
+      ([start, rest]) => {
+        const real = window.fetch;
+        window.fetch = (input, init) => {
+          if (!String(input).includes(":streamGenerateContent")) return real(input, init);
+          const enc = new TextEncoder();
+          const body = new ReadableStream({
+            start(c) {
+              c.enqueue(enc.encode(start));
+              (window as unknown as { finishAnswer(): void }).finishAnswer = () => {
+                c.enqueue(enc.encode(rest));
+                c.close();
+              };
+            },
+          });
+          return Promise.resolve(new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+        };
+      },
+      [sse(FIXTURE.slice(0, cut)), sse(FIXTURE.slice(cut))] as const,
+    );
+    const id = await openBoard(page, boards, "Goa stream");
+    await addKey(page);
+    await send(page);
+    const bar = page.getByTestId("ai-bar");
+    const nodes = (JSON.parse(FIXTURE) as { nodes: Array<{ label: string }> }).nodes;
+    const host = page.getByTestId("sketch-canvas-host");
+    await expect(host.getByText(nodes[0]!.label).first()).toBeVisible();
+    await expect(bar.getByTestId("ai-bar-status")).toHaveText(`Drawing card 2 · ${PROMPT}`);
+    await expect(host.getByText(nodes.at(-1)!.label)).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as { finishAnswer(): void }).finishAnswer());
+    await expect(page.getByTestId("ai-action-row")).toBeVisible({ timeout: 15_000 });
+    const cards = async () => {
+      const scene = (await (await page.request.get(`/api/drawings/${id}`)).json()) as Scene;
+      return scene.sceneData.elements.filter((e) => !e.isDeleted && e.customData?.role === "node").length;
+    };
+    await expect.poll(cards, { timeout: 20_000 }).toBe(nodes.length);
+    // Cards are stacked above the group boxes, not behind them.
+    const roles = ((await (await page.request.get(`/api/drawings/${id}`)).json()) as Scene).sceneData.elements.filter((e) => !e.isDeleted).map((e) => e.customData?.role);
+    expect(roles.lastIndexOf("group")).toBeLessThan(roles.indexOf("node"));
+    // One undo takes the whole diagram away.
+    await page.getByTestId("ai-action-row").getByRole("button", { name: "Undo" }).click();
+    await expect.poll(cards, { timeout: 20_000 }).toBe(0);
   });
 
   test("edit prompt refills the bar and typing hides the action row", async ({ page, boards }) => {
@@ -365,7 +416,7 @@ test.describe("AI bar", () => {
     const chip = bar.getByTestId("ai-settings-chip");
     // innerText skips the hidden model name and separator.
     await expect.poll(() => chip.evaluate((el) => (el as HTMLElement).innerText.trim())).toBe("Fast");
-    await expect(chip.getByText("Gemini 3 Flash")).toBeHidden();
+    await expect(chip.getByText("Gemini 3.6 Flash")).toBeHidden();
   });
 
   test("⌘K and the dock's wand focus the AI bar", async ({ page, boards }) => {

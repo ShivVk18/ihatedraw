@@ -69,9 +69,9 @@ describe("Gemini transport", () => {
 
   it("sends the key in a header and the JSON schema, and drops thought parts", async () => {
     const fetch = vi.fn(async (...args: [RequestInfo | URL, RequestInit?]) => (args.length ? ok("{}") : ok("{}")));
-    const t = createGeminiTransport({ apiKey: "k", model: "gemini-3-flash-preview", fetch: fetch as unknown as typeof globalThis.fetch });
+    const t = createGeminiTransport({ apiKey: "k", model: "gemini-3.6-flash", fetch: fetch as unknown as typeof globalThis.fetch });
     const res = await t(req);
-    expect(res).toEqual({ text: "{}", model: "gemini-3-flash-preview", usage: { inputTokens: 5, outputTokens: 7 } });
+    expect(res).toEqual({ text: "{}", model: "gemini-3.6-flash", usage: { inputTokens: 5, outputTokens: 7 } });
     const init = fetch.mock.calls[0]![1]!;
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe("k");
     const body = JSON.parse(String(init.body));
@@ -115,7 +115,7 @@ describe("Gemini transport", () => {
   it("falls back on 503 and maps errors", async () => {
     const busy = vi.fn().mockResolvedValueOnce(new Response("busy", { status: 503 })).mockResolvedValueOnce(ok("{}"));
     const t = createGeminiTransport({ apiKey: "k", model: "my-model", fetch: busy as unknown as typeof globalThis.fetch });
-    expect((await t(req)).model).toBe("gemini-3-flash-preview");
+    expect((await t(req)).model).toBe("gemini-3.6-flash");
     const denied = createGeminiTransport({ apiKey: "k", model: "m", fetch: (async () => new Response("no", { status: 403 })) as unknown as typeof globalThis.fetch });
     await expect(denied(req)).rejects.toMatchObject({ code: "INVALID_KEY" });
     await expect(createGeminiTransport({ apiKey: " ", model: "m" })(req)).rejects.toBeInstanceOf(DiagramGenerationError);
@@ -150,7 +150,7 @@ describe("streaming short texts", () => {
 
   it("moves on from a model that stalls, and says so when all do", async () => {
     const once = vi.fn().mockImplementationOnce((_u: string, init: RequestInit) => hang(init)).mockImplementation(async () => sse("ok"));
-    expect(await make(once, 20)({ ...ask, onText: () => {} })).toMatchObject({ text: "ok", model: "gemini-3-flash-preview" });
+    expect(await make(once, 20)({ ...ask, onText: () => {} })).toMatchObject({ text: "ok", model: "gemini-3.6-flash" });
     await expect(make((_u: string, init: RequestInit) => hang(init), 20)({ ...ask, onText: () => {} })).rejects.toMatchObject({ code: "TIMEOUT" });
   });
 
@@ -186,7 +186,7 @@ describe("attachments and format hints", () => {
 
   it("sends attachments to Gemini as inlineData on the first user turn", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: krebs.raw }] } }] }), { status: 200 }));
-    const transport = createGeminiTransport({ apiKey: "k", model: "gemini-3-flash-preview", fetch: fetchMock as unknown as typeof fetch });
+    const transport = createGeminiTransport({ apiKey: "k", model: "gemini-3.6-flash", fetch: fetchMock as unknown as typeof fetch });
     await generateDiagram("Diagram this", { mode: "study", level: "college", language: "en" }, {
       transport,
       attachments: [{ name: "a.png", mimeType: "image/png", data: "iVBORw0=" }],

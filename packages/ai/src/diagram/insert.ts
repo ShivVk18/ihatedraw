@@ -48,7 +48,7 @@ export interface InsertSession {
   readonly done: Promise<InsertResult>;
 }
 
-const FIT = { fitToViewport: true, viewportZoomFactor: 0.9, minZoom: 0.45, maxZoom: 1, animate: true, duration: 400 } as const;
+export const FIT = { fitToViewport: true, viewportZoomFactor: 0.9, minZoom: 0.45, maxZoom: 1, animate: true, duration: 400 } as const;
 
 export function animateInsert(canvas: DiagramCanvasPort, rendered: RenderedDiagram, opts: AnimateInsertOptions = {}): InsertSession {
   const stepMs = opts.stepMs ?? DIAGRAM_STEP_MS;
@@ -175,7 +175,7 @@ export function animateInsert(canvas: DiagramCanvasPort, rendered: RenderedDiagr
 }
 
 /** The card itself in a node step: its largest non-text element. */
-function cardOf(els: readonly CanvasElement[]): CanvasElement | undefined {
+export function cardOf(els: readonly CanvasElement[]): CanvasElement | undefined {
   let best: CanvasElement | undefined;
   for (const el of els) {
     if (el.type === "text") continue;
@@ -184,7 +184,7 @@ function cardOf(els: readonly CanvasElement[]): CanvasElement | undefined {
   return best;
 }
 
-function rectOf(el: CanvasElement): SceneRect {
+export function rectOf(el: CanvasElement): SceneRect {
   return { x: el.x, y: el.y, width: el.width, height: el.height };
 }
 

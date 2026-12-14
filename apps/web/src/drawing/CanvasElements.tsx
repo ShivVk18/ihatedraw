@@ -419,7 +419,7 @@ export const CanvasElements = memo(function CanvasElements({ elements, files, ed
   // (not on reload). Keyed on customData.createdBy (ADR-017); the "ai_" id
   // prefix is the old engine's marker. TODO(agent/ai merge): drop the prefix.
   const appearsAsAgent = (el: CanvasElement) =>
-    !el.angle && !initialIds.has(el.id) && (el.customData?.createdBy === "agent" || el.id.startsWith("ai_"));
+    !el.angle && !initialIds.has(el.id) && !el.customData?.settled && (el.customData?.createdBy === "agent" || el.id.startsWith("ai_"));
 
   return (
     <>

@@ -19,7 +19,7 @@ export {
   type ModelTransport,
   type ModelTurn,
 } from "./transport";
-export { DiagramParseError, repairDiagram, type RepairResult } from "./repair";
+export { DiagramParseError, readPartialDiagram, repairDiagram, type PartialDiagram, type RepairResult } from "./repair";
 export { DIAGRAM_SYSTEM_PROMPT, buildContextBlock, buildDiagramUserMessage, diagramResponseJsonSchema } from "./prompt";
 export { layoutDiagram, placeDiagram, RECIPES, type LayoutOptions } from "./layout";
 export { toCanvasElements, createDiagramId, type RenderedDiagram, type RenderOptions, type RenderStep } from "./render";
@@ -32,6 +32,7 @@ export {
   type InsertSession,
   type InsertStatus,
 } from "./insert";
+export { createDraft, type DraftOptions, type DraftSession } from "./draft";
 export {
   createGenerationEmitter,
   type CardProgress,

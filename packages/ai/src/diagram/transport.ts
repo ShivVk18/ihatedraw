@@ -63,7 +63,7 @@ export function httpError(status: number, body: string, provider = "Gemini"): Di
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 /** Tried in order when the chosen model is overloaded, rate-limited or missing. */
-const GEMINI_FALLBACKS = ["gemini-3-flash-preview", "gemini-3.1-flash-lite"] as const;
+const GEMINI_FALLBACKS = ["gemini-3.6-flash", "gemini-3.1-flash-lite"] as const;
 
 export interface GeminiTransportOptions {
   apiKey: string;
@@ -72,7 +72,7 @@ export interface GeminiTransportOptions {
   fetch?: typeof fetch;
   /** Fall back to other Flash models on 503/429/404 (default true). */
   fallback?: boolean;
-  /** Give up on a model that sends nothing for this long, and try the next one (default: wait). */
+  /** Give up on a model that sends nothing for this long, and try the next one (default: wait). The last one gets 4× as long. */
   stallMs?: number;
 }
 
@@ -144,10 +144,11 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
     // One stall timer per request; any sign of life restarts it.
     let stalled: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let patience = opts.stallMs;
     const alive = () => {
       clearTimeout(timer);
       const current = stalled;
-      if (opts.stallMs && current) timer = setTimeout(() => current.abort(), opts.stallMs);
+      if (patience && current) timer = setTimeout(() => current.abort(), patience);
     };
 
     const call = (model: string, cfg: Record<string, unknown>) => {
@@ -164,7 +165,9 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
 
     const models = opts.fallback === false ? [opts.model] : [opts.model, ...GEMINI_FALLBACKS.filter((m) => m !== opts.model)];
     let last: { status: number; text: string } | null = null;
-    for (const model of models) {
+    for (const [i, model] of models.entries()) {
+      // Nobody is left to take over from the last model, so wait longer for it.
+      if (opts.stallMs && models.length > 1 && i === models.length - 1) patience = opts.stallMs * 4;
       try {
         let res = await call(model, config);
         // Older models reject thinkingLevel or responseJsonSchema: adapt once and retry.
