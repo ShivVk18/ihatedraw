@@ -27,6 +27,11 @@ const answerSchema = z.object({
   points: z.array(z.string().trim().max(300)).default([]),
 });
 
+/** A short text needs the quickest model, whatever is picked for diagrams. The transport falls back to Flash. */
+export const EXPLAIN_MODEL = "gemini-3.1-flash-lite";
+/** Silence after which the next model is tried. */
+export const EXPLAIN_STALL_MS = 8_000;
+
 export interface ElementExplanation {
   why: string;
   points: string[];
@@ -37,6 +42,8 @@ export async function explainElement(
   board: { title: string; mode: BoardMode; otherTitles: readonly string[] },
   profile: UserProfile,
   transport: ModelTransport,
+  /** Called with the reason as it is being written. */
+  onWhy?: (soFar: string) => void,
 ): Promise<ElementExplanation> {
   const links = (ls: ElementFacts["from"]) => ls.map((l) => (l.via ? `${l.title} (${l.via})` : l.title)).join(", ") || "nothing";
   const text = [
@@ -55,9 +62,22 @@ export async function explainElement(
     turns: [{ role: "user", text }],
     responseJsonSchema: RESPONSE_SCHEMA as unknown as Record<string, unknown>,
     quality: "fast",
+    thinking: "minimal",
     temperature: 0.3,
+    ...(onWhy ? { onText: (soFar: string) => onWhy(partialWhy(soFar)) } : {}),
   });
   return parseExplanation(res.text);
+}
+
+/** The "why" text inside an answer that is still arriving ("" until it starts). */
+export function partialWhy(json: string): string {
+  const raw = /"why"\s*:\s*"((?:[^"\\]|\\u[0-9a-fA-F]{4}|\\[^u])*)/.exec(json)?.[1];
+  if (!raw) return "";
+  try {
+    return (JSON.parse(`"${raw}"`) as string).trimStart();
+  } catch {
+    return "";
+  }
 }
 
 export function parseExplanation(text: string): ElementExplanation {

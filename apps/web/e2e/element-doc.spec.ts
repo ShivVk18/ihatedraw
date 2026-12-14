@@ -269,14 +269,51 @@ test.describe("element page", () => {
     await expect(page.getByTestId("element-doc").getByRole("heading", { name: "Cache" })).toBeInViewport();
   });
 
+  test("Write with AI shows the reason while it is being written", async ({ page, boards }) => {
+    await page.route(/generativelanguage\.googleapis\.com\/v1beta\/models\?/, (r) => r.fulfill({ status: 200, json: { models: [{ name: "m" }] } }));
+    // A slow answer: the reason at once, the rest only when the test says so.
+    await page.addInitScript(() => {
+      const real = window.fetch;
+      window.fetch = async (input, init) => {
+        if (!String(input).includes(":streamGenerateContent")) return real(input, init);
+        const chunk = (text: string) => new TextEncoder().encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`);
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              c.enqueue(chunk('{"why":"It saves trips'));
+              window.addEventListener("finish-answer", () => {
+                c.enqueue(chunk(' to the database.","points":["Reads hit it first."]}'));
+                c.close();
+              });
+            },
+          }),
+        );
+      };
+    });
+    await open(page, boards);
+    await select(page, "Cache");
+    const doc = page.getByTestId("element-doc");
+    await doc.getByRole("button", { name: "Write with AI" }).click();
+    await page.getByTestId("ai-key-input").fill("AIzaE2eGoodKey");
+    await page.getByTestId("ai-bar").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByTestId("ai-key-input")).toHaveCount(0);
+    await doc.getByRole("button", { name: "Write with AI" }).click();
+    const why = doc.getByRole("textbox", { name: "Why it’s here" });
+    await expect(why).toHaveAttribute("placeholder", "It saves trips");
+    await expect(doc.getByRole("button", { name: "Writing…" })).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("finish-answer")));
+    await expect(why).toHaveValue("It saves trips to the database.");
+    await expect(doc.getByRole("textbox", { name: "Bullet list block" })).toHaveValue("Reads hit it first.");
+  });
+
   test("Write with AI fills an empty page, and never replaces what you typed meanwhile", async ({ page, boards }) => {
     const prompts: string[] = [];
     await page.route(/generativelanguage\.googleapis\.com\/v1beta\/models\?/, (r) => r.fulfill({ status: 200, json: { models: [{ name: "m" }] } }));
-    await page.route(/:generateContent/, async (r) => {
+    await page.route(/flash-lite:streamGenerateContent/, async (r) => {
       prompts.push(r.request().postData() ?? "");
       await new Promise((ok) => setTimeout(ok, 900));
       const text = JSON.stringify({ why: "It saves trips to the database.", points: ["Reads hit it first.", "Writes clear it."] });
-      await r.fulfill({ status: 200, json: { candidates: [{ content: { parts: [{ text }] } }] } });
+      await r.fulfill({ status: 200, contentType: "text/event-stream", body: `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\r\n\r\n` });
     });
     await open(page, boards);
     await select(page, "Cache");

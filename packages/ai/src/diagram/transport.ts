@@ -27,6 +27,10 @@ export interface ModelRequest {
   quality: "fast" | "detailed";
   temperature: number;
   signal?: AbortSignal;
+  /** Overrides how much the model thinks first. "minimal" suits short texts. */
+  thinking?: "minimal" | "low";
+  /** Streams the answer: called with all the text so far. Starts over if another model takes over. */
+  onText?: (soFar: string) => void;
 }
 
 export interface ModelResponse {
@@ -37,7 +41,7 @@ export interface ModelResponse {
 
 export type ModelTransport = (req: ModelRequest) => Promise<ModelResponse>;
 
-export type DiagramErrorCode = "MISSING_KEY" | "INVALID_KEY" | "ABORTED" | "INVALID_OUTPUT" | "RATE_LIMITED" | "NETWORK" | "PROVIDER_ERROR";
+export type DiagramErrorCode = "MISSING_KEY" | "INVALID_KEY" | "ABORTED" | "INVALID_OUTPUT" | "RATE_LIMITED" | "NETWORK" | "TIMEOUT" | "PROVIDER_ERROR";
 
 export class DiagramGenerationError extends Error {
   constructor(
@@ -68,11 +72,46 @@ export interface GeminiTransportOptions {
   fetch?: typeof fetch;
   /** Fall back to other Flash models on 503/429/404 (default true). */
   fallback?: boolean;
+  /** Give up on a model that sends nothing for this long, and try the next one (default: wait). */
+  stallMs?: number;
 }
 
 interface GeminiResponse {
   candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+}
+
+const textOf = (data: GeminiResponse): string =>
+  (data.candidates?.[0]?.content?.parts ?? [])
+    .filter((p) => !p.thought)
+    .map((p) => p.text ?? "")
+    .join("");
+
+/** Reads a `?alt=sse` answer, reporting the text as it grows. */
+async function readStream(res: Response, onText: (soFar: string) => void, onChunk: () => void): Promise<GeminiResponse> {
+  let text = "";
+  let usageMetadata: GeminiResponse["usageMetadata"];
+  let buffer = "";
+  const take = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    const data = JSON.parse(line.slice(5)) as GeminiResponse & { error?: { code?: number; message?: string } };
+    if (data.error) throw httpError(data.error.code ?? 500, data.error.message ?? "");
+    usageMetadata = data.usageMetadata ?? usageMetadata;
+    const more = textOf(data);
+    if (more) onText((text += more));
+  };
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    onChunk();
+    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = buffer.split(/\r?\n/);
+    buffer = done ? "" : lines.pop()!;
+    lines.forEach(take);
+    if (done) break;
+  }
+  return { candidates: [{ content: { parts: [{ text }] } }], ...(usageMetadata ? { usageMetadata } : {}) };
 }
 
 export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransport {
@@ -99,58 +138,78 @@ export function createGeminiTransport(opts: GeminiTransportOptions): ModelTransp
       responseMimeType: "application/json",
       responseJsonSchema: req.responseJsonSchema,
       temperature: req.temperature,
-      ...(req.quality === "fast" ? { thinkingConfig: { thinkingLevel: "low" } } : {}),
+      ...(req.thinking || req.quality === "fast" ? { thinkingConfig: { thinkingLevel: req.thinking ?? "low" } } : {}),
     };
 
-    const call = (model: string, cfg: Record<string, unknown>) =>
-      doFetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
+    // One stall timer per request; any sign of life restarts it.
+    let stalled: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const alive = () => {
+      clearTimeout(timer);
+      const current = stalled;
+      if (opts.stallMs && current) timer = setTimeout(() => current.abort(), opts.stallMs);
+    };
+
+    const call = (model: string, cfg: Record<string, unknown>) => {
+      stalled = opts.stallMs ? new AbortController() : null;
+      alive();
+      const signals = [req.signal, stalled?.signal].filter((s) => s !== undefined);
+      return doFetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:${req.onText ? "streamGenerateContent?alt=sse" : "generateContent"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": opts.apiKey },
         body: body(cfg),
-        ...(req.signal ? { signal: req.signal } : {}),
+        ...(signals.length > 0 ? { signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0]! } : {}),
       });
+    };
 
     const models = opts.fallback === false ? [opts.model] : [opts.model, ...GEMINI_FALLBACKS.filter((m) => m !== opts.model)];
     let last: { status: number; text: string } | null = null;
     for (const model of models) {
-      let res = await call(model, config);
-      // Older models reject thinkingLevel or responseJsonSchema: adapt once and retry.
-      for (let adapt = 0; adapt < 3 && res.status === 400; adapt++) {
-        const text = await res.clone().text();
-        if (/thinking/i.test(text) && "thinkingConfig" in config) {
-          const { thinkingConfig: _drop, ...rest } = config;
-          void _drop;
-          config = rest;
-        } else if (/too many states|schema.*(too (large|complex)|exceed)/i.test(text) && ("responseJsonSchema" in config || "responseSchema" in config)) {
-          // Gemini can't compile the schema: fall back to plain JSON mode. The prompt
-          // describes the format, and repair + validation still guard the result.
-          const { responseJsonSchema: _a, responseSchema: _b, ...rest } = config as Record<string, unknown>;
-          void _a;
-          void _b;
-          config = rest as typeof config;
-        } else if (/responseJsonSchema|response_json_schema/i.test(text) && "responseJsonSchema" in config) {
-          const { responseJsonSchema: schema, ...rest } = config;
-          config = { ...rest, responseSchema: toOpenApiSchema(schema) };
-        } else break;
-        res = await call(model, config);
+      try {
+        let res = await call(model, config);
+        // Older models reject thinkingLevel or responseJsonSchema: adapt once and retry.
+        for (let adapt = 0; adapt < 3 && res.status === 400; adapt++) {
+          const text = await res.clone().text();
+          if (/thinking/i.test(text) && "thinkingConfig" in config) {
+            const { thinkingConfig, ...rest } = config;
+            // Without any setting some models think the longest, so step down first.
+            const minimal = (thinkingConfig as { thinkingLevel?: string }).thinkingLevel === "minimal";
+            config = minimal ? { ...rest, thinkingConfig: { thinkingLevel: "low" } } : rest;
+          } else if (/too many states|schema.*(too (large|complex)|exceed)/i.test(text) && ("responseJsonSchema" in config || "responseSchema" in config)) {
+            // Gemini can't compile the schema: fall back to plain JSON mode. The prompt
+            // describes the format, and repair + validation still guard the result.
+            const { responseJsonSchema: _a, responseSchema: _b, ...rest } = config as Record<string, unknown>;
+            void _a;
+            void _b;
+            config = rest as typeof config;
+          } else if (/responseJsonSchema|response_json_schema/i.test(text) && "responseJsonSchema" in config) {
+            const { responseJsonSchema: schema, ...rest } = config;
+            config = { ...rest, responseSchema: toOpenApiSchema(schema) };
+          } else break;
+          res = await call(model, config);
+        }
+        if (res.ok) {
+          const data = req.onText ? await readStream(res, req.onText, alive) : ((await res.json()) as GeminiResponse);
+          const text = textOf(data);
+          const usage = data.usageMetadata;
+          return {
+            text,
+            model,
+            ...(usage ? { usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 } } : {}),
+          };
+        }
+        last = { status: res.status, text: await res.text() };
+        if (![503, 429, 404].includes(res.status)) break;
+      } catch (err) {
+        // Cancelled by the caller, or a real failure: stop. Stalled: try the next model.
+        if (req.signal?.aborted || !(stalled as AbortController | null)?.signal.aborted) throw err;
+        last = null;
+      } finally {
+        clearTimeout(timer);
       }
-      if (res.ok) {
-        const data = (await res.json()) as GeminiResponse;
-        const text = (data.candidates?.[0]?.content?.parts ?? [])
-          .filter((p) => !p.thought)
-          .map((p) => p.text ?? "")
-          .join("");
-        const usage = data.usageMetadata;
-        return {
-          text,
-          model,
-          ...(usage ? { usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 } } : {}),
-        };
-      }
-      last = { status: res.status, text: await res.text() };
-      if (![503, 429, 404].includes(res.status)) break;
     }
-    throw httpError(last?.status ?? 500, last?.text ?? "");
+    if (!last) throw new DiagramGenerationError("TIMEOUT", "Gemini took too long to answer.");
+    throw httpError(last.status, last.text);
   };
 }
 

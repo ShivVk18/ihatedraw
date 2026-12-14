@@ -21,6 +21,7 @@ export function classifyGenerationError(err: unknown): ErrorKind {
 
 /** One short line for the bar: the real reason when we know it. */
 export function describeGenerationError(err: unknown): string {
+  if (err instanceof DiagramGenerationError && err.code === "TIMEOUT") return "Gemini is taking too long — try again in a moment";
   switch (classifyGenerationError(err)) {
     case "invalid_key":
       return "Gemini refused your key — change it and try again";
