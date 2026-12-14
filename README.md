@@ -4,7 +4,7 @@ A calm, folder-based visual workspace and AI diagramming studio. SketchAI pairs 
 
 ## Features
 
-- **AI Diagram Generation**: Generate structured diagrams from natural-language prompts using Google Gemini 3 (`gemini-3-flash-preview`, `gemini-3.1-flash-lite`) with volatile, in-memory BYOK key handling.
+- **AI Diagram Generation**: Generate structured diagrams from natural-language prompts using Google Gemini 3 (`gemini-3.6-flash`, `gemini-3.1-flash-lite`) with volatile, in-memory BYOK key handling.
 - **Fast & Detailed Modes**: Progressive streaming generation with live construction animation, pause/resume/skip controls, replay, generation undo, and automatic non-overlapping placement for multiple diagrams on one canvas.
 - **Hierarchical Layout & Routing**: Automatic layer inference, compound group containers, text-measured node sizing, diamond boundary snapping, and orthogonal connector routing.
 - **Manual Canvas & Pen Tools**: Selection, freehand Pen & Marker with visual stroke-width presets (`1, 2, 3, 4, 6, 8 px` + custom width), color swatches, opacity control, shapes, elbowed connectors, text, and zoom/fit navigation.

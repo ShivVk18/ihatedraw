@@ -372,12 +372,17 @@ function Chip({ label, icon, onRemove, tone = "file" }: { label: string; icon?: 
   );
 }
 
+/** The total is unknown (0) while the model is still writing. */
+function drawingStatus({ done, total }: { done: number; total: number }): string {
+  return total > 0 ? `Drawing ${Math.min(done + 1, total)} of ${total} cards` : `Drawing card ${done + 1}`;
+}
+
 /** Generating: Pip (or its beacon) + "Drawing 4 of 10 cards · prompt" + Pause / Stop; Row 2 is the progress line. */
 function GeneratingRows({ pipMode }: { pipMode: PipMode }) {
   const s = useComposer();
   const status =
-    s.phase === "drawing" && s.progress.total > 0
-      ? `Drawing ${Math.min(s.progress.done + 1, s.progress.total)} of ${s.progress.total} cards`
+    s.phase === "drawing"
+      ? drawingStatus(s.progress)
       : s.phase === "paused"
         ? "Paused"
         : "Thinking…";

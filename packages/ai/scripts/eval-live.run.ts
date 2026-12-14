@@ -1,7 +1,7 @@
 /**
  * Live eval against Gemini (not in CI; ADR-020: not run in Wave 1).
  *
- *   GEMINI_API_KEY=… [GEMINI_MODEL=gemini-3-flash-preview] [RUNS=3] [RECORD=1] pnpm --filter @sketchdoc/ai eval:live
+ *   GEMINI_API_KEY=… [GEMINI_MODEL=gemini-3.6-flash] [RUNS=3] [RECORD=1] pnpm --filter @sketchdoc/ai eval:live
  *
  * For each cross-field prompt, RUNS times in Fast mode, it measures model,
  * repair and layout time, time to skeleton (model + repair + layout + render)
@@ -22,7 +22,7 @@ import { createGeminiTransport, type ModelTransport } from "../src/diagram/trans
 import { loadFixtures } from "../src/diagram/__tests__/fixtures";
 
 const KEY = process.env.GEMINI_API_KEY ?? "";
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-3-flash-preview";
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.6-flash";
 const RUNS = Number(process.env.RUNS ?? 3);
 
 const pct = (xs: number[], p: number) => {

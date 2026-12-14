@@ -1,7 +1,7 @@
 import { agentContextSchema, type AgentContextInput } from "@sketchdoc/core/context";
 import type { Diagram, DiagramKind } from "@sketchdoc/core/diagram";
 import { DIAGRAM_SYSTEM_PROMPT, buildDiagramUserMessage, buildRepairMessage, diagramResponseJsonSchema } from "./prompt";
-import { DiagramParseError, repairDiagram } from "./repair";
+import { DiagramParseError, readPartialDiagram, repairDiagram, type PartialDiagram } from "./repair";
 import { DiagramGenerationError, type ModelAttachment, type ModelTransport, type ModelTurn } from "./transport";
 
 export interface GenerateDiagramOptions {
@@ -17,6 +17,11 @@ export interface GenerateDiagramOptions {
   /** Files attached to the prompt; sent with the first request. */
   attachments?: readonly ModelAttachment[];
   signal?: AbortSignal;
+  /**
+   * Streams the answer: called each time more nodes are complete. Starts over
+   * (with fewer nodes) when another model takes over or the answer is retried.
+   */
+  onPartial?: (partial: PartialDiagram) => void;
 }
 
 export interface GeneratedDiagram {
@@ -56,6 +61,17 @@ export async function generateDiagram(
     },
   ];
   const responseJsonSchema = diagramResponseJsonSchema(opts.kind);
+  const { onPartial } = opts;
+  let nodesSeen = 0;
+  let length = 0;
+  const onText = (soFar: string) => {
+    if (soFar.length < length) nodesSeen = 0;
+    length = soFar.length;
+    const partial = readPartialDiagram(soFar, opts.kind ? { kind: opts.kind } : {});
+    if (!partial || partial.nodes.length === nodesSeen) return;
+    nodesSeen = partial.nodes.length;
+    onPartial?.(partial);
+  };
   let modelMs = 0;
   let repairMs = 0;
 
@@ -70,6 +86,9 @@ export async function generateDiagram(
         responseJsonSchema,
         quality,
         temperature: 0.2,
+        // The layout engine does the arranging, so long thinking buys little here.
+        ...(quality === "fast" ? { thinking: "minimal" as const } : {}),
+        ...(onPartial ? { onText } : {}),
         ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
         ...(opts.signal ? { signal: opts.signal } : {}),
       });

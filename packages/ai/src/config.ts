@@ -31,8 +31,8 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
   gemini: {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-3-flash-preview",
-    models: ["gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-3-pro-preview"],
+    defaultModel: "gemini-3.6-flash",
+    models: ["gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-3.1-pro-preview"],
     placeholder: "AIza...",
   },
   anthropic: {
@@ -56,7 +56,7 @@ export const AI_PROVIDERS: Record<AIProviderId, ProviderPreset> = {
 };
 
 /** Pro model used for Gemini "Detailed" generations. */
-export const GEMINI_DETAILED_MODEL = "gemini-3-pro-preview";
+export const GEMINI_DETAILED_MODEL = "gemini-3.1-pro-preview";
 
 /**
  * Gemini: Fast runs a Flash model (the picked one, or the default Flash when

@@ -239,65 +239,56 @@ const TREE_ROOT: Partial<Record<DiagramKind, string>> = {
 /* Repair                                                                     */
 /* ------------------------------------------------------------------------- */
 
-export function repairDiagram(raw: unknown, opts: { kind?: DiagramKind } = {}): RepairResult {
-  const json = typeof raw === "string" ? extractJson(raw) : raw;
-  const parsed = diagramModelOutputSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new DiagramParseError("The AI returned a diagram we couldn't read.", formatZodIssues(parsed.error));
+type Note = (msg: string) => void;
+
+function readKind(raw: string | undefined, forcedKind: DiagramKind | undefined, note: Note): DiagramKind {
+  const modelKind = normalizeKind(raw);
+  if (forcedKind) {
+    if (modelKind && modelKind !== forcedKind) note(`kind: model said ${raw}, user asked for ${forcedKind}`);
+    return forcedKind;
   }
-  const repairs: string[] = [];
-  const diagram = repairParsed(parsed.data, opts.kind, repairs);
-  const strict = diagramSchema.safeParse(diagram);
-  if (!strict.success) {
-    throw new DiagramParseError("The AI returned a diagram we couldn't use.", formatZodIssues(strict.error));
+  if (modelKind) {
+    if (raw !== modelKind) note(`kind: "${raw}" read as ${modelKind}`);
+    return modelKind;
   }
-  return { diagram: strict.data, repairs };
+  note(`kind: unknown "${raw ?? ""}", used flowchart`);
+  return "flowchart";
 }
 
-function repairParsed(input: DiagramModelOutput, forcedKind: DiagramKind | undefined, repairs: string[]): Diagram {
-  const note = (msg: string) => repairs.push(msg);
+interface ReadGroups {
+  groups: DiagramGroup[];
+  groupIdMap: Map<string, string>;
+}
 
-  // Kind
-  let kind: DiagramKind;
-  const modelKind = normalizeKind(input.kind);
-  if (forcedKind) {
-    kind = forcedKind;
-    if (modelKind && modelKind !== forcedKind) note(`kind: model said ${input.kind}, user asked for ${forcedKind}`);
-  } else if (modelKind) {
-    kind = modelKind;
-    if (input.kind !== modelKind) note(`kind: "${input.kind}" read as ${modelKind}`);
-  } else {
-    kind = "flowchart";
-    note(`kind: unknown "${input.kind ?? ""}", used flowchart`);
-  }
-  const spec = DIAGRAM_KIND_SPECS[kind];
-
-  // Groups
-  let groups: DiagramGroup[] = [];
+function readGroups(input: DiagramModelOutput["groups"], kind: DiagramKind, note: Note): ReadGroups {
+  const groups: DiagramGroup[] = [];
   const groupIdMap = new Map<string, string>();
-  if (spec.groups !== "none") {
-    const used = new Set<string>();
-    for (const [i, g] of (input.groups ?? []).entries()) {
-      if (groupIdMap.has(g.id)) {
-        note(`group ${g.id}: duplicate dropped`);
-        continue;
-      }
-      let id = slug(g.id, `g${i}`);
-      while (used.has(id)) id = `${id}-${i}`;
-      used.add(id);
-      groupIdMap.set(g.id, id);
-      groups.push({ id, label: clampText(g.label ?? g.id, L.groupLabelChars, 4) || id });
-    }
-  } else if ((input.groups ?? []).length > 0) {
-    note(`groups: ${kind} has no groups, dropped`);
+  if (DIAGRAM_KIND_SPECS[kind].groups === "none") {
+    if ((input ?? []).length > 0) note(`groups: ${kind} has no groups, dropped`);
+    return { groups, groupIdMap };
   }
-  const groupByLabel = new Map(groups.map((g) => [squash(g.label), g.id]));
+  const used = new Set<string>();
+  for (const [i, g] of (input ?? []).entries()) {
+    if (groupIdMap.has(g.id)) {
+      note(`group ${g.id}: duplicate dropped`);
+      continue;
+    }
+    let id = slug(g.id, `g${i}`);
+    while (used.has(id)) id = `${id}-${i}`;
+    used.add(id);
+    groupIdMap.set(g.id, id);
+    groups.push({ id, label: clampText(g.label ?? g.id, L.groupLabelChars, 4) || id });
+  }
+  return { groups, groupIdMap };
+}
 
-  // Nodes
+function readNodes(input: DiagramModelOutput["nodes"], kind: DiagramKind, { groups, groupIdMap }: ReadGroups, note: Note) {
+  const spec = DIAGRAM_KIND_SPECS[kind];
+  const groupByLabel = new Map(groups.map((g) => [squash(g.label), g.id]));
   const nodeIdMap = new Map<string, string>();
   const usedIds = new Set<string>();
-  let nodes: DiagramNode[] = [];
-  for (const [i, n] of input.nodes.entries()) {
+  const nodes: DiagramNode[] = [];
+  for (const [i, n] of input.entries()) {
     if (nodeIdMap.has(n.id)) {
       note(`node ${n.id}: duplicate dropped`);
       continue;
@@ -342,6 +333,89 @@ function repairParsed(input: DiagramModelOutput, forcedKind: DiagramKind | undef
     }
     nodes.push(out);
   }
+  return { nodes, nodeIdMap };
+}
+
+/** The part of a diagram that has arrived so far, cleaned the way the final one will be. */
+export interface PartialDiagram {
+  kind: DiagramKind;
+  groups: DiagramGroup[];
+  nodes: DiagramNode[];
+}
+
+/**
+ * Reads the finished groups and nodes out of an answer that is still being
+ * written. Ids, labels and roles match what repairDiagram gives later, unless
+ * a kind-specific fix changes them. Null until the first node is complete.
+ */
+export function readPartialDiagram(soFar: string, opts: { kind?: DiagramKind } = {}): PartialDiagram | null {
+  const closed = closeJson(soFar);
+  if (!closed) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(closed);
+  } catch {
+    return null; // the final parse reports broken JSON
+  }
+  const parsed = diagramModelOutputSchema.safeParse(json);
+  if (!parsed.success || parsed.data.nodes.length === 0) return null;
+  const quiet = () => {};
+  const kind = readKind(parsed.data.kind, opts.kind, quiet);
+  const read = readGroups(parsed.data.groups, kind, quiet);
+  const { nodes } = readNodes(parsed.data.nodes, kind, read, quiet);
+  return { kind, groups: read.groups, nodes: nodes.slice(0, Math.min(L.maxNodes, DIAGRAM_KIND_SPECS[kind].nodeRange[1])) };
+}
+
+/** Cuts unfinished JSON after its last finished top-level value or list item, and closes it. */
+function closeJson(soFar: string): string | null {
+  const start = soFar.indexOf("{");
+  if (start < 0) return null;
+  const stack: string[] = [];
+  let inString = false;
+  let safe: { end: number; closers: string } | null = null;
+  for (let i = start; i < soFar.length; i++) {
+    const c = soFar[i]!;
+    if (inString) {
+      if (c === "\\") i++;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === "{") stack.push("}");
+    else if (c === "[") stack.push("]");
+    else if (c === "}" || c === "]") {
+      stack.pop();
+      if (stack.length === 0) return soFar.slice(start, i + 1);
+      if (stack.length === 1 || (stack.length === 2 && stack[1] === "]")) safe = { end: i + 1, closers: [...stack].reverse().join("") };
+    } else if (c === "," && stack.length === 1) safe = { end: i, closers: "}" };
+  }
+  return safe && soFar.slice(start, safe.end) + safe.closers;
+}
+
+export function repairDiagram(raw: unknown, opts: { kind?: DiagramKind } = {}): RepairResult {
+  const json = typeof raw === "string" ? extractJson(raw) : raw;
+  const parsed = diagramModelOutputSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new DiagramParseError("The AI returned a diagram we couldn't read.", formatZodIssues(parsed.error));
+  }
+  const repairs: string[] = [];
+  const diagram = repairParsed(parsed.data, opts.kind, repairs);
+  const strict = diagramSchema.safeParse(diagram);
+  if (!strict.success) {
+    throw new DiagramParseError("The AI returned a diagram we couldn't use.", formatZodIssues(strict.error));
+  }
+  return { diagram: strict.data, repairs };
+}
+
+function repairParsed(input: DiagramModelOutput, forcedKind: DiagramKind | undefined, repairs: string[]): Diagram {
+  const note = (msg: string) => repairs.push(msg);
+
+  const kind = readKind(input.kind, forcedKind, note);
+  const spec = DIAGRAM_KIND_SPECS[kind];
+  const read = readGroups(input.groups, kind, note);
+  let groups = read.groups;
+  const { nodeIdMap, ...readN } = readNodes(input.nodes, kind, read, note);
+  let nodes = readN.nodes;
 
   const maxNodes = Math.min(L.maxNodes, spec.nodeRange[1]);
   if (nodes.length > maxNodes) {
