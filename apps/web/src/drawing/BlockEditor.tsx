@@ -224,6 +224,8 @@ export function BlockEditor({
   const [menu, setMenu] = useState<{ id: string; index: number } | null>(null);
 
   const [optionsFor, setOptionsFor] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const active = blocks.find((b) => b.id === activeId);
 
   const focusPending = () => {
     const f = focusNext.current;
@@ -261,7 +263,7 @@ export function BlockEditor({
         return apply({ ...r, focus: { ...r.focus, caret: 0 } });
       }
     }
-    const opening = block.type === "text" && text.startsWith("/");
+    const opening = block.type !== "code" && text.startsWith("/");
     setMenu(opening ? (menu?.id === block.id ? { ...menu, index: 0 } : block.text ? null : { id: block.id, index: 0 }) : null);
     change(blocks.map((b) => (b.id === block.id ? { ...b, text } : b)));
   };
@@ -350,6 +352,30 @@ export function BlockEditor({
     change(blocks.filter((b) => b.id !== id));
   };
 
+  /** The type bar: changes the block being written, or adds one at the end. */
+  const chooseType = (type: DocBlockType) => {
+    const last = blocks.at(-1);
+    const target = active ?? (last && last.type !== "divider" && !last.text ? last : undefined);
+    if (type === "divider" ? target && !target.text : target) {
+      return apply(setType(blocks, target!.id, target!.type === type ? "text" : type));
+    }
+    // A divider never replaces text: it goes below it, with a line to carry on writing.
+    const added = type === "divider" ? [newBlock("divider"), newBlock()] : [newBlock(type)];
+    const i = target ? blocks.indexOf(target) + 1 : blocks.length;
+    apply({ blocks: [...blocks.slice(0, i), ...added, ...blocks.slice(i)], focus: { id: added.at(-1)!.id, caret: 0 } });
+  };
+
+  /** A click on the empty page below the blocks carries on writing there. */
+  const writeBelow = () => {
+    const last = blocks.at(-1);
+    if (last && last.type !== "divider" && !last.text) {
+      focusNext.current = { id: last.id, caret: 0 };
+      return focusPending();
+    }
+    const added = newBlock();
+    apply({ blocks: [...blocks, added], focus: { id: added.id, caret: 0 } });
+  };
+
   const { drag, start: startDrag, wasDrag } = useBlockDrag((id, to) => {
     const moved = moveBlockTo(blocks, id, to);
     if (moved === blocks) return;
@@ -365,15 +391,38 @@ export function BlockEditor({
   return (
     <div
       ref={rootRef}
-      className="relative"
       data-testid="block-editor"
       onBlur={(e) => {
         // React also reports focus moving inside the block menu, which is elsewhere in the page.
         if (!e.currentTarget.contains(e.target) || e.currentTarget.contains(e.relatedTarget)) return;
         setMenu(null);
+        setActiveId(null);
         flush();
       }}
     >
+      {!readOnly && (
+        <div role="toolbar" aria-label="Block type" className="sticky top-0 z-10 -mx-1.5 mb-2 flex gap-0.5 bg-panel py-1">
+          {BLOCK_MENU.map((o) => (
+            <button
+              key={o.type}
+              type="button"
+              aria-label={o.label}
+              aria-pressed={active?.type === o.type}
+              title={o.hint ? `${o.label} (${o.hint})` : o.label}
+              // Keeps the cursor in the block being written.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => chooseType(o.type)}
+              className={cn(
+                "grid size-8 place-items-center rounded-[10px] text-ink-3 transition-colors hover:bg-muted hover:text-ink",
+                active?.type === o.type && "bg-muted text-ink",
+              )}
+            >
+              <o.icon className="size-4" strokeWidth={1.75} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="relative">
       {blocks.map((b, i) => (
         <div key={b.id} data-block={b.id} data-type={b.type} className={cn(
             "relative flex items-start gap-1 rounded-[8px]",
@@ -457,7 +506,8 @@ export function BlockEditor({
               aria-autocomplete="list"
               aria-controls={menuOpen && menu.id === b.id ? listId : undefined}
               aria-activedescendant={menuOpen && menu.id === b.id ? `${listId}-${options[picked]!.type}` : undefined}
-              placeholder={b.type === "heading" ? "Heading" : b.type === "text" && blocks.length === 1 ? "Write more, or type / for blocks" : undefined}
+              placeholder={b.type === "heading" ? "Heading" : b.type === "text" && blocks.length === 1 ? "Write more, or type / for blocks" : b.id === activeId && b.type !== "code" ? "Type / for blocks" : undefined}
+              onFocus={() => setActiveId(b.id)}
               onChange={(e) => onText(b, e.target.value)}
               onKeyDown={readOnly ? undefined : (e) => onKeyDown(e, b)}
               onPaste={readOnly ? undefined : (e) => onPaste(e, b)}
@@ -495,6 +545,8 @@ export function BlockEditor({
           )}
         </div>
       ))}
+      </div>
+      {!readOnly && <div aria-hidden data-testid="write-below" onMouseDown={(e) => e.preventDefault()} onClick={writeBelow} className="min-h-40 cursor-text" />}
     </div>
   );
 }

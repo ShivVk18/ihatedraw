@@ -173,6 +173,39 @@ test.describe("element page", () => {
     await expect(block("two").getByRole("textbox")).toBeFocused();
   });
 
+  test("the block types are always in view: they add, change and toggle blocks", async ({ page, boards }) => {
+    const id = await open(page, boards);
+    await select(page, "Cache");
+    const doc = page.getByTestId("element-doc");
+    const type = (name: string) => doc.getByRole("toolbar", { name: "Block type" }).getByRole("button", { name, exact: true });
+    const blocks = () => doc.locator("[data-block]").evaluateAll((n) => n.map((x) => `${(x as HTMLElement).dataset.type}:${x.querySelector("textarea")?.value ?? ""}`));
+    // Nothing is selected in the page yet: the choice starts the first block.
+    await type("Bullet list").click();
+    await page.keyboard.type("one");
+    await expect(type("Bullet list")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Enter");
+    // "/" also works in an empty bullet.
+    await page.keyboard.type("/to-do");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("two");
+    expect(await blocks()).toEqual(["bullet:one", "todo:two"]);
+    await type("Quote").click();
+    await page.keyboard.type("!");
+    expect(await blocks()).toEqual(["bullet:one", "quote:two!"]);
+    await type("Quote").click();
+    expect(await blocks()).toEqual(["bullet:one", "text:two!"]);
+    await type("Divider").click();
+    await page.keyboard.type("after");
+    expect(await blocks()).toEqual(["bullet:one", "text:two!", "divider:", "text:after"]);
+    // The empty page below is for writing too, and does not pile up empty lines.
+    await doc.getByTestId("write-below").click();
+    await doc.getByTestId("write-below").click();
+    await page.keyboard.type("end");
+    const all = ["bullet:one", "text:two!", "divider:", "text:after", "text:end"];
+    expect(await blocks()).toEqual(all);
+    await expect.poll(async () => (await stored(page, id, "cache"))?.customData?.docBlocks?.map((b) => `${b.type}:${b.text}`), { timeout: 10_000 }).toEqual(all);
+  });
+
   for (const how of ["block menu", "/ menu"] as const) {
     test(`${how} on an empty page: the choice stays while you think what to write`, async ({ page, boards }) => {
       const id = await open(page, boards);
