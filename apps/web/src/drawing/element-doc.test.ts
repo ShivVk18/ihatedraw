@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasElement } from "@sketchdoc/core/canvas-types";
-import { parseExplanation } from "@/features/composer/explain-element";
+import { parseExplanation, partialWhy } from "@/features/composer/explain-element";
 import {
   blocksToMarkdown,
   docOwner,
@@ -134,6 +134,13 @@ describe("what the board knows", () => {
 describe("AI answer", () => {
   it("accepts fenced JSON and caps the points", () => {
     expect(parseExplanation('```json\n{"why":" Holds orders ","points":["a","","b","c","d","e"]}\n```')).toEqual({ why: "Holds orders", points: ["a", "b", "c", "d"] });
+  });
+  it("shows the reason while it is still arriving", () => {
+    const full = '{"why": "Keeps \\"hot\\" data \\u2014 close.", "points": ["a"]}';
+    const seen = [...full].map((_, i) => partialWhy(full.slice(0, i + 1)));
+    expect(seen.at(-1)).toBe('Keeps "hot" data — close.');
+    for (const s of seen) expect('Keeps "hot" data — close.'.startsWith(s)).toBe(true);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]!.length).toBeGreaterThanOrEqual(seen[i - 1]!.length);
   });
   it.each(["not json", '{"why":""}', "[]"])("rejects %s", (t) => expect(() => parseExplanation(t)).toThrow());
 });

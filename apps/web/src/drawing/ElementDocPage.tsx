@@ -8,13 +8,13 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { ArrowLeft, Loader2, Sparkles } from "lucide-react";
 import type { CanvasElement } from "@sketchdoc/core/canvas-types";
 import { createGeminiTransport } from "@sketchdoc/ai/diagram";
-import { resolveModelForQuality } from "@sketchdoc/ai/config";
 import { useLabels } from "@sketchdoc/ui/labels";
+import { cn } from "@sketchdoc/ui/lib/utils";
 import { MonoLabel } from "@sketchdoc/ui/components/mono-label";
 import { useProfile } from "@/features/profile/store";
-import { COMPOSER_PROVIDER, useComposer } from "@/features/composer/store";
+import { useComposer } from "@/features/composer/store";
 import { classifyGenerationError, describeGenerationError } from "@/features/composer/errors";
-import { explainElement } from "@/features/composer/explain-element";
+import { EXPLAIN_MODEL, EXPLAIN_STALL_MS, explainElement } from "@/features/composer/explain-element";
 import { notify } from "@/lib/notifications";
 import { BlockEditor, GrowingText, useDraft } from "./BlockEditor";
 import {
@@ -50,7 +50,7 @@ export function ElementDocPage({ element, elements, boardTitle, sectionNumber, r
   const blocks = useMemo(() => readBlocks(element), [element]);
   const why = useDraft(readWhy(element), (value) => onPatch(element.id, () => ({ why: value })));
   const boardWhy = whyFromBoard(facts);
-  const { writing, write } = useExplain({ facts, elements, boardTitle, onPatch });
+  const { writing, preview, write } = useExplain({ facts, elements, boardTitle, onPatch });
 
   // The canvas listens for shortcuts on the window: Backspace here must not
   // delete the selected card, and letters must not switch tools.
@@ -113,10 +113,11 @@ export function ElementDocPage({ element, elements, boardTitle, sectionNumber, r
             aria-labelledby="element-why"
             value={why.value}
             readOnly={readOnly}
-            placeholder="Add the reason in your own words"
+            // The answer shows here as it arrives; typing over it keeps your own text.
+            placeholder={preview || "Add the reason in your own words"}
             onChange={(e) => why.change(e.target.value)}
             onBlur={why.flush}
-            className="mt-1.5 text-[15px] leading-relaxed text-ink"
+            className={cn("mt-1.5 text-[15px] leading-relaxed text-ink", preview && "[&_textarea]:placeholder:text-ink-2")}
           />
         )}
         {!why.value && boardWhy && (
@@ -223,6 +224,7 @@ function useExplain({
 }) {
   const { mode } = useLabels();
   const [writing, setWriting] = useState(false);
+  const [preview, setPreview] = useState("");
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -245,8 +247,10 @@ function useExplain({
         .slice(0, 60)
         .map((e) => elementFacts(e, elements).title)
         .filter((t) => !t.startsWith("Untitled "));
-      const transport = createGeminiTransport({ apiKey: s.apiKey, model: resolveModelForQuality(COMPOSER_PROVIDER, s.model, "fast") });
-      const answer = await explainElement(facts, { title: boardTitle, mode, otherTitles }, useProfile.getState().profile, transport);
+      const transport = createGeminiTransport({ apiKey: s.apiKey, model: EXPLAIN_MODEL, stallMs: EXPLAIN_STALL_MS });
+      const answer = await explainElement(facts, { title: boardTitle, mode, otherTitles }, useProfile.getState().profile, transport, (soFar) => {
+        if (mounted.current) setPreview(soFar);
+      });
       onPatch(facts.id, (current): ElementDocPatch => {
         const points: DocBlock[] = answer.points.map((p) => newBlock("bullet", p));
         return {
@@ -258,8 +262,11 @@ function useExplain({
       if (classifyGenerationError(err) === "invalid_key") s.setKeyRejected(true);
       notify.error(describeGenerationError(err), { id: "doc-ai-error" });
     } finally {
-      if (mounted.current) setWriting(false);
+      if (mounted.current) {
+        setWriting(false);
+        setPreview("");
+      }
     }
   };
-  return { writing, write: () => void write() };
+  return { writing, preview, write: () => void write() };
 }

@@ -122,6 +122,54 @@ describe("Gemini transport", () => {
   });
 });
 
+describe("streaming short texts", () => {
+  const ask = { system: "s", turns: [{ role: "user" as const, text: "x" }], responseJsonSchema: {}, quality: "fast" as const, temperature: 0, thinking: "minimal" as const };
+  const sse = (...pieces: string[]) =>
+    new Response(
+      new ReadableStream({
+        start(c) {
+          // Cut in odd places, as a network would.
+          const all = new TextEncoder().encode(pieces.map((t) => `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: t }] } }] })}\r\n\r\n`).join(""));
+          for (let i = 0; i < all.length; i += 7) c.enqueue(all.slice(i, i + 7));
+          c.close();
+        },
+      }),
+    );
+  const hang = (init?: RequestInit) => new Promise<Response>((_, no) => init!.signal!.addEventListener("abort", () => no(new DOMException("Aborted", "AbortError"))));
+  const make = (fetch: unknown, stallMs?: number) =>
+    createGeminiTransport({ apiKey: "k", model: "gemini-3.1-flash-lite", fetch: fetch as typeof globalThis.fetch, ...(stallMs ? { stallMs } : {}) });
+
+  it("reports the text as it grows", async () => {
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => sse("नम", "स्ते ", "end"));
+    const seen: string[] = [];
+    expect((await make(fetch)({ ...ask, onText: (t) => seen.push(t) })).text).toBe("नमस्ते end");
+    expect(seen).toEqual(["नम", "नमस्ते ", "नमस्ते end"]);
+    expect(fetch.mock.calls[0]![0]).toContain(":streamGenerateContent?alt=sse");
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+  });
+
+  it("moves on from a model that stalls, and says so when all do", async () => {
+    const once = vi.fn().mockImplementationOnce((_u: string, init: RequestInit) => hang(init)).mockImplementation(async () => sse("ok"));
+    expect(await make(once, 20)({ ...ask, onText: () => {} })).toMatchObject({ text: "ok", model: "gemini-3-flash-preview" });
+    await expect(make((_u: string, init: RequestInit) => hang(init), 20)({ ...ask, onText: () => {} })).rejects.toMatchObject({ code: "TIMEOUT" });
+  });
+
+  it("a cancelled request does not try another model", async () => {
+    const stop = new AbortController();
+    const fetch = vi.fn((_u: string, init: RequestInit) => hang(init));
+    const p = make(fetch, 5_000)({ ...ask, onText: () => {}, signal: stop.signal });
+    stop.abort();
+    await expect(p).rejects.toThrow();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("steps down to low thinking before dropping the setting", async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(new Response("thinking level minimal is not supported", { status: 400 })).mockImplementation(async () => sse("ok"));
+    await make(fetch)({ ...ask, onText: () => {} });
+    expect(JSON.parse(fetch.mock.calls[1]![1].body).generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
+  });
+});
+
 describe("attachments and format hints", () => {
   it("passes attachments and the format hint to the model", async () => {
     const t = createFixtureTransport([krebs.raw]);
